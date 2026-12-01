@@ -22,13 +22,19 @@ const SUGGESTIONS = [
   ...FACULTIES.map(f => `${f.code} TUKE`), 'Partner TUKE', 'Hosť',
 ];
 const KEY = 'ples-attendance';
-const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
+/** The first name for the greeting: the first word that is no title (Ing., prof., … end in a dot). */
+const firstName = (name: string) => {
+  const words = name.trim().split(/\s+/);
+  return (words.find(w => !w.endsWith('.')) ?? words[0] ?? name).replace(/,+$/, '');
+};
+/** Names typed by guests in running text: a non-breaking space after one-letter words (the page's typography rule). */
+const glue = (text: string) => text.replace(/(^|\s)([aikosuvz])\s+/gi, '$1$2 ');
 
 /** The basics of the ball, shown only once attendance is confirmed. */
 function BallInfo() {
   return (
     <section className="ball-info" aria-labelledby="ball-info-title">
-      <h3 id="ball-info-title">Informácie k plesu</h3>
+      <h3 id="ball-info-title">Informácie k&nbsp;plesu</h3>
       <dl>
         <div><dt>Kedy</dt><dd>{BALL_INFO.date}</dd></div>
         <div><dt>Príchod</dt><dd>{BALL_INFO.arrival}</dd></div>
@@ -98,6 +104,8 @@ export default function Onboarding() {
   const open = event?.status === 'open' || event?.status === 'live';
   // the basics stay until the ball is over (also while the event cannot be loaded: they are fixed texts)
   const showInfo = venue.onboarding && event?.status !== 'closed';
+  const names = glue(confirmed.join(', '));
+  const namesEnd = /[.!?]$/.test(names) ? '' : '.'; // „…, PhD." already ends the sentence
   const anotherPerson = () => { setDone(null); setFormOpen(true); };
   const anotherButton = (
     <div className="join-actions">
@@ -127,7 +135,7 @@ export default function Onboarding() {
         <section className="join-card join-done" aria-live="polite">
           <h2>Ďakujeme, {firstName(done.name)}!</h2>
           <p>
-            {done.companion ? `Tvoja účasť aj s doprovodom (${done.companion}) je potvrdená.` : 'Tvoja účasť je potvrdená.'}
+            {done.companion ? `Tvoja účasť aj s doprovodom (${done.companion}) je potvrdená.` : 'Tvoja účasť je potvrdená.'}
             {' '}Uvidíme sa pod hviezdami.
           </p>
           {showInfo && <BallInfo />}
@@ -137,7 +145,7 @@ export default function Onboarding() {
         showInfo && (
           <section className="join-card join-done">
             <h2>Účasť je potvrdená</h2>
-            <p>Z tohto zariadenia: {confirmed.join(', ')}. Uvidíme sa pod hviezdami.</p>
+            <p>Z&nbsp;tohto zariadenia: {names}{namesEnd} Uvidíme sa pod hviezdami.</p>
             <BallInfo />
             {open && anotherButton}
           </section>
@@ -145,7 +153,7 @@ export default function Onboarding() {
       ) : open && (
         <form className="join-card" onSubmit={submit} noValidate>
           {confirmed.length > 0 && (
-            <p className="onboarding-done small">Z tohto zariadenia už je potvrdená účasť: {confirmed.join(', ')}</p>
+            <p className="onboarding-done small">Z&nbsp;tohto zariadenia už je potvrdená účasť: {names}</p>
           )}
           <div className="join-field">
             <label htmlFor="onb-name">Meno a priezvisko</label>

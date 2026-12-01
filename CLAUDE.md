@@ -290,6 +290,9 @@ and switches „Ples prebieha".
   thank-you card; a browser with remembered names opens on „Účasť je potvrdená" (its names + the info), the form behind
   „Potvrdiť účasť ďalšej osoby"; hidden when closed, kept when the event cannot be loaded (fixed texts). Not secret
   (public repo and bundle), web only; a change of the texts = a new web zip. No start time given (only the arrival).
+  With it (review findings): the greeting skips titles („Ing. Ján Novák, PhD." → „Ďakujeme, Ján!"), remembered names
+  get a non-breaking space after one-letter words („s doprovodom") and no second full stop after „PhD.", and the form
+  no longer overflows 24 px at 375 px (the companion pill's hidden checkbox took the text inputs' width: 100%).
   POST `/api/events/:slug/attendees` (zod AttendeeSchema: name/companion 2–120, affiliation 2–160 chars; 8 per device and
   300 per IP per 10 min) → table `dbo.attendees` (migration 0002; `companion_name` from 0003; device/IP as HMACs). Admin:
   GET/DELETE `/api/admin/attendees`, card „Potvrdená účasť (N osôb: X potvrdení, Y s doprovodom)" with the list (column

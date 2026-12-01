@@ -15,7 +15,8 @@
 }
 .join-field { display: grid; gap: 10px; border: 0; padding: 0; margin: 0; min-width: 0; }
 .join-field legend, .join-field > label { font-weight: 700; margin-bottom: 4px; padding: 0; }
-.join-field input:not([type="radio"]), .join-field select, .place-search input {
+/* not the hidden checkbox of an option pill (onboarding's companion): at width 100% it pushed the page 24 px sideways */
+.join-field input:not([type="radio"]):not([type="checkbox"]), .join-field select, .place-search input {
   width: 100%; min-height: 48px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line-strong);
   background: rgba(2, 6, 23, 0.65); color: var(--silver); font: inherit; font-size: 16px; /* 16px: no zoom on iOS */
 }
