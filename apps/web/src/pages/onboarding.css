@@ -1,3 +1,12 @@
 /* The onboarding uses the guest form's look (join.css); the night sky stays behind it. */
 .onboarding .join-field input::placeholder { color: var(--silver-faint); }
+/* the ball's basics in the confirmation card: a label column and the values, like the small print of an invitation */
+.ball-info { display: grid; gap: 12px; padding-top: 18px; border-top: 1px solid var(--line); }
+.ball-info h3 { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.28em; text-transform: uppercase; color: var(--silver-dim); }
+.ball-info dl { display: grid; gap: 10px; margin: 0; }
+.ball-info dl > div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 12px; align-items: baseline; }
+.ball-info dt { color: var(--silver-dim); font-size: 14px; }
+.ball-info dd { margin: 0; color: var(--silver); font-weight: 600; }
+.ball-info dd .muted { font-weight: 400; }
+.ball-info dd a { display: block; width: fit-content; margin-top: 4px; font-weight: 500; color: var(--silver); text-underline-offset: 3px; }
 .onboarding-done { margin: 0; padding: 10px 14px; border-radius: 12px; border: 1px solid rgba(255, 181, 46, 0.35); color: var(--warm); background: rgba(255, 181, 46, 0.07); }

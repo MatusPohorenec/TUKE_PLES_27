@@ -36,6 +36,21 @@ export const VENUES = {
   ples: { key: 'ples', prefix: '', event: 'ples-2027', name: 'Ples TUKE 2027', brand: 'TUKE · Ples 2027', onboarding: true },
   vestibul: { key: 'vestibul', prefix: '/vestibul', event: 'vestibul', name: 'Vestibul TUKE', brand: 'TUKE · Vestibul', onboarding: false },
 } as const;
+/**
+ * What a guest sees on /onboarding once their attendance is confirmed (the organisers, 2026-12-01: confirm first,
+ * then the basics). „Hilton Košice" = DoubleTree by Hilton Košice, Hlavná 1 (hilton.com, booking.com). Non-breaking
+ * spaces after one-letter words and inside the house number.
+ */
+export const BALL_INFO = {
+  date: 'sobota 23. januára 2027',
+  arrival: 'medzi 18:30 a 18:45',
+  place: 'DoubleTree by Hilton Košice',
+  address: 'Hlavná 1',
+  mapUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('DoubleTree by Hilton Košice, Hlavná 1, Košice')}`,
+  dressCode: 'black tie',
+  dressCodeHint: 'smoking, dlhé večerné šaty',
+} as const;
+
 export type VenueKey = keyof typeof VENUES;
 export type Venue = (typeof VENUES)[VenueKey];
 export const VENUE_KEYS = Object.keys(VENUES) as VenueKey[];

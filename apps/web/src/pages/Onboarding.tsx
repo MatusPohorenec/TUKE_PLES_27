@@ -2,10 +2,11 @@
  * Confirmation of attendance (/onboarding). The QR code on the invitations leads here, and before the ball it is the
  * only open page. A name and an affiliation, optionally a companion (doprovod), seen only by the organisers in /admin
  * (personal data, deleted after the ball). One phone may confirm a few people; the names confirmed here are
- * remembered in this browser.
+ * remembered in this browser. A confirmed guest gets the basics of the ball (BALL_INFO: date, arrival, place, dress
+ * code), right after confirming and on every later visit from this browser; the form then opens on request.
  */
 import { useEffect, useState, type FormEvent } from 'react';
-import { FACULTIES, LIMITS } from '@ples/shared/constants';
+import { BALL_INFO, FACULTIES, LIMITS } from '@ples/shared/constants';
 import type { EventInfo } from '@ples/shared';
 import { Starfield } from '../components/Starfield.tsx';
 import { ApiError, api } from '../lib/api.ts';
@@ -23,6 +24,27 @@ const SUGGESTIONS = [
 const KEY = 'ples-attendance';
 const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 
+/** The basics of the ball, shown only once attendance is confirmed. */
+function BallInfo() {
+  return (
+    <section className="ball-info" aria-labelledby="ball-info-title">
+      <h3 id="ball-info-title">Informácie k plesu</h3>
+      <dl>
+        <div><dt>Kedy</dt><dd>{BALL_INFO.date}</dd></div>
+        <div><dt>Príchod</dt><dd>{BALL_INFO.arrival}</dd></div>
+        <div>
+          <dt>Kde</dt>
+          <dd>
+            {BALL_INFO.place}, {BALL_INFO.address}
+            <a href={BALL_INFO.mapUrl} target="_blank" rel="noopener noreferrer">Ukázať na mape →</a>
+          </dd>
+        </div>
+        <div><dt>Dress code</dt><dd>{BALL_INFO.dressCode} <span className="muted">({BALL_INFO.dressCodeHint})</span></dd></div>
+      </dl>
+    </section>
+  );
+}
+
 export default function Onboarding() {
   const venue = useVenue();
   const [event, setEvent] = useState<EventInfo | null>(null);
@@ -35,6 +57,8 @@ export default function Onboarding() {
   const [error, setError] = useState('');
   const [confirmed, setConfirmed] = useState<string[]>(() => store.get<string[]>(`${KEY}-${venue.key}`) ?? []);
   const [done, setDone] = useState<{ name: string; companion: string | null } | null>(null);
+  // a browser that has confirmed before opens on its confirmation (and the ball's basics), the form on request
+  const [formOpen, setFormOpen] = useState(() => confirmed.length === 0);
 
   // loaded again whenever the admin changes the event: when the ball starts, the link to the lights appears by itself
   const version = useEventVersion();
@@ -59,6 +83,7 @@ export default function Onboarding() {
       setConfirmed(list);
       store.set(`${KEY}-${venue.key}`, list);
       setDone({ name: res.name, companion: res.companion });
+      setFormOpen(false);
       setName('');
       setAffiliation('');
       setWithCompanion(false);
@@ -71,6 +96,14 @@ export default function Onboarding() {
   };
 
   const open = event?.status === 'open' || event?.status === 'live';
+  // the basics stay until the ball is over (also while the event cannot be loaded: they are fixed texts)
+  const showInfo = venue.onboarding && event?.status !== 'closed';
+  const anotherPerson = () => { setDone(null); setFormOpen(true); };
+  const anotherButton = (
+    <div className="join-actions">
+      <button type="button" className="button ghost" onClick={anotherPerson}>Potvrdiť účasť ďalšej osoby</button>
+    </div>
+  );
 
   return (
     <>
@@ -97,10 +130,18 @@ export default function Onboarding() {
             {done.companion ? `Tvoja účasť aj s doprovodom (${done.companion}) je potvrdená.` : 'Tvoja účasť je potvrdená.'}
             {' '}Uvidíme sa pod hviezdami.
           </p>
-          <div className="join-actions">
-            <button type="button" className="button ghost" onClick={() => setDone(null)}>Potvrdiť účasť ďalšej osoby</button>
-          </div>
+          {showInfo && <BallInfo />}
+          {anotherButton}
         </section>
+      ) : !formOpen && confirmed.length > 0 ? (
+        showInfo && (
+          <section className="join-card join-done">
+            <h2>Účasť je potvrdená</h2>
+            <p>Z tohto zariadenia: {confirmed.join(', ')}. Uvidíme sa pod hviezdami.</p>
+            <BallInfo />
+            {open && anotherButton}
+          </section>
+        )
       ) : open && (
         <form className="join-card" onSubmit={submit} noValidate>
           {confirmed.length > 0 && (

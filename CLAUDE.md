@@ -283,6 +283,13 @@ and switches „Ples prebieha".
   doprovodom" reveals „Meno a priezvisko doprovodu", one companion per confirmation), button „Záväzne potvrdiť účasť",
   privacy line, thank-you card („… aj s doprovodom (…) je potvrdená. Uvidíme sa pod hviezdami."), „Potvrdiť účasť ďalšej
   osoby"; names confirmed from the browser are remembered (localStorage). During the ball it links to /zapoj-sa.
+  Ball info after confirming (the organisers via the user, 2026-12-01: confirm first, then the basics; spec and plan in
+  docs/superpowers): `BALL_INFO` in constants.ts = Kedy „sobota 23. januára 2027", Príchod „medzi 18:30 a 18:45", Kde
+  „DoubleTree by Hilton Košice, Hlavná 1" (the user: „Hilton Košice"; address from hilton.com) + „Ukázať na mape →"
+  (Google Maps), Dress code „black tie (smoking, dlhé večerné šaty)" (the hint is Claude's, accepted). Shown in the
+  thank-you card; a browser with remembered names opens on „Účasť je potvrdená" (its names + the info), the form behind
+  „Potvrdiť účasť ďalšej osoby"; hidden when closed, kept when the event cannot be loaded (fixed texts). Not secret
+  (public repo and bundle), web only; a change of the texts = a new web zip. No start time given (only the arrival).
   POST `/api/events/:slug/attendees` (zod AttendeeSchema: name/companion 2–120, affiliation 2–160 chars; 8 per device and
   300 per IP per 10 min) → table `dbo.attendees` (migration 0002; `companion_name` from 0003; device/IP as HMACs). Admin:
   GET/DELETE `/api/admin/attendees`, card „Potvrdená účasť (N osôb: X potvrdení, Y s doprovodom)" with the list (column
