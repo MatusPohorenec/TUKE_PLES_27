@@ -672,6 +672,12 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   4 audit rows, and set the status to open („Pred plesom", 18:17 UTC); feedback (0) and the older audit stay, photo
   mode stays auto („Hneď na stenu", the user's choice). The lobby was left alone (switched off; this PC's .env.tuke
   has no MSSQL_VESTIBUL_* keys, so its content was not read). Then 4088419 (the emblem QR) uploaded by the user.
+- 2026-12-01 (native PC, after fast-forwarding main from 45c9d42 to 3b7d187): the organisers asked (forwarded by the
+  user) that a guest who confirms attendance then sees the basics of the ball; the user gave the facts (Hilton Košice,
+  23 January, black tie; arrival 18:30–18:45 from the organisers). Built as the ball info on /onboarding (section
+  „Before the ball"): 01c99c7, plus ac3b319 with the fixes from an independent review (titles in the greeting,
+  one-letter words, „PhD..", a 24 px overflow of the form at 375 px). Verified locally in the pane (375 px: first visit,
+  confirmation, remembered browser, closed, live, API down); the user uploaded both zips (section „Open questions").
 
 ## Open questions / next
 
@@ -696,7 +702,14 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   valid admin session (pane) and „Pred plesom" srdcom.tuke.sk → /onboarding, /mapa → teaser; /admin shows „Náhľad
   stránky" (/?kiosk=0&nahlad=1, new tab); the preview shows the wall with the bar and the golden pill, /?nahlad=1 the
   kiosk wall without pill or comment button, /mapa the map with the pill; „Ukončiť náhľad" → teaser, / → /onboarding.
-- Production: web + API 4088419 since 2026-11-16 evening (the wall's QR as the TUKE emblem; the API code is still the
+- Production: web + API ac3b319 since 2026-12-01 (the ball info on /onboarding; the API code is still the same as
+  fee9789). Verified: /build.txt and health ac3b319 with both databases up, gate `onboarding` (status open, CORS,
+  no-store); the served chunks carry BALL_INFO, the card texts, the .ball-info styles and the fixed checkbox selector;
+  in Chrome the production /onboarding showed the form without the info on a first visit and, with test names put
+  into localStorage (removed again; that browser had none), „Účasť je potvrdená" with the four rows, the Maps link
+  (a Maps tab opened on the hotel during the check), no „PhD..", the non-breaking spaces; no console errors.
+  Nothing was written to the TUKE database. Browsers that confirmed before now open on their confirmation card.
+- Before: web + API 4088419 since 2026-11-16 evening (the wall's QR as the TUKE emblem; the API code is still the
   same as fee9789). Verified: /build.txt and health 4088419 with both databases up, the served Wall chunk is
   byte-identical to the local build and holds both emblem codes (ball and lobby form). The wall itself is hidden from
   visitors while „Pred plesom": look at it through „Náhľad stránky" in /admin. State for the ball: „Pred plesom" since
