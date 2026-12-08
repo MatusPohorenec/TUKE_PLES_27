@@ -2,7 +2,7 @@
   "_comment": "Narration of the ball's ceremonial opening (tools/otvaranie-audio.mjs): an intro before the timeline, 2–3 sentences per milestone year that say the year in words and lead from one milestone to the next, one sentence per archive photo (production id + its caption exactly as in /admin). Texts approved by the user 2026-12-08.",
   "voice": {
     "id": "56AoDkrOh6qfVPDXZ7Pt",
-    "model": "eleven_multilingual_v2"
+    "model": "eleven_v4"
   },
   "music": [
     {
@@ -10,7 +10,6 @@
       "seconds": 0
     }
   ],
-  "intro": "Dobrý večer. Pred sedemdesiatimi piatimi rokmi sa v Košiciach začal písať príbeh, ktorý dnes siaha do celého sveta. Je to príbeh Technickej univerzity v Košiciach. Pozrime sa spolu, ako sa jej svetlo šírilo.",
   "milestones": {
     "1952": "Rok tisícdeväťstopäťdesiatdva. Vzniká Vysoká škola technická v Košiciach, technická vysoká škola pre celý východ Slovenska. Z tohto miesta sa začína šíriť svetlo.",
     "1966": "O štrnásť rokov neskôr, v roku tisícdeväťstošesťdesiatšesť, sa na Letnej začína stavať hlavná budova. V tom istom roku podpisuje škola prvú dohodu so zahraničím, s Univerzitou v Miskolci. Prvé svetlo letí za hranice.",
