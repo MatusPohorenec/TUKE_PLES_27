@@ -13,7 +13,7 @@
 .admin-card p { margin: 0; }
 .admin-wide { grid-column: 1 / -1; }
 .admin-login { max-width: 380px; }
-.admin-login input, .admin-code input {
+.admin-login input, .admin-code input, .archive-fields input {
   min-height: 46px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line-strong);
   background: rgba(2, 6, 23, 0.65); color: var(--silver); font: inherit;
 }
@@ -48,3 +48,21 @@
 .admin-photo-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .admin-photo-actions .button { min-height: 40px; padding: 0 1em; }
 .admin-photos-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+
+/* Archive photos of the opening (AdminArchive.tsx) */
+.archive-add { display: grid; grid-template-columns: minmax(140px, 220px) 1fr; gap: 14px; align-items: start; }
+.archive-file {
+  position: relative; display: grid; place-items: center; min-height: 140px; border-radius: 12px; overflow: hidden; cursor: pointer;
+  border: 1px dashed var(--line); background: rgba(2, 6, 23, 0.4); color: var(--muted, #9fb0d8);
+}
+.archive-file img { display: block; width: 100%; max-height: 220px; object-fit: contain; }
+.archive-file input, .archive-replace input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.archive-replace { position: relative; cursor: pointer; justify-self: start; }
+.archive-add-form, .archive-edit { display: grid; gap: 10px; }
+.archive-fields { display: grid; grid-template-columns: 7em 1fr; gap: 8px 10px; }
+.archive-fields label { display: grid; gap: 4px; font-size: 0.85rem; }
+.archive-fields input { width: 100%; box-sizing: border-box; min-width: 0; }
+.archive-fields .archive-caption { grid-column: 1 / -1; }
+.archive-year-group h3 { margin: 18px 0 8px; font-size: 1.1rem; }
+.admin-photos li.archive-hidden img { opacity: 0.4; }
+@media (max-width: 560px) { .archive-add { grid-template-columns: 1fr; } }

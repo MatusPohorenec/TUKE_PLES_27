@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { DISPLAY_SCENES, FACULTIES, PERSON_ROLES, VENUES, VISIT_KINDS, gateOf, type EventStatus, type Venue, type VenueKey } from '@ples/shared/constants';
 import type { AdminAttendee, AdminFeedback, AdminPin, EventInfo } from '@ples/shared';
+import { AdminArchive } from '../components/AdminArchive.tsx';
 import { AdminPhotos } from '../components/AdminPhotos.tsx';
 import { ApiError, api } from '../lib/api.ts';
 import { plural } from '../lib/format.ts';
@@ -155,6 +156,8 @@ function Console({ venue }: { venue: Venue }) {
       </section>
 
       <AdminPhotos venue={venue} event={event} onMode={photos => patch({ photos })} />
+
+      <AdminArchive venue={venue} event={event} onSwitch={archive => patch({ archive })} />
 
       {venue.onboarding && (
         <section className="admin-card admin-wide">
