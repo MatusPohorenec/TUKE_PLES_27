@@ -539,9 +539,9 @@ with its postcard's fly-in.
   in /admin; /archive lists at most 3 per year and 1977 is at that cap; checked 2026-12-08: 26 listed in 20 years, all
   26 ids match the manifest). Photos added or captions changed in /admin later need a rebuild. `length` (offline, that
   production list of 2026-12-08) gives 363 s with the intro (345 s without; 394 s before feedback 1b; 269 s with the
-  first texts, clips and end), so the music (276.6 s) must be made longer, to ≥ 363 s (`music --seconds 363`, or a
-  second track: the manifest takes 2, crossfaded); a music shorter than the ceremony just ends early (silence under
-  the rest).
+  first texts, clips and end); the music (366.1 s since 2026-12-08, see Music) covers it: its final chord ends at
+  ≈ 359.5 s, as the guests' stars land, and decays under the fade. A music shorter than the ceremony just ends early
+  (silence under the rest).
 - Texts: data/otvaranie-texty.json (voice, intro, milestones, photos by id with their caption; names included):
   rewritten and approved by the user 2026-12-08 (203b1c1: each milestone says its year in words and leads to the
   next, 2–3 sentences; the intro, 40 words, is the festive variant about TUKE's representative ball, 11ee17e).
@@ -567,11 +567,18 @@ with its postcard's fly-in.
   eleven_multilingual_v2 narration robotic (2026-12-08), compared samples of v2, v3 and v4 and chose eleven_v4:
   `voice.model` = eleven_v4 (sent like v2, its settings not handled specially; the model is in the lock's hash, so a
   change of model generates every sentence again).
-- Music: Eleven Music, 3 variants asked for 280 s; the user chose variant 2, which decodes to only 260 s (< the
-  ceremony's 269 s), so it was slowed by 6 % (the script cannot redo this step; run it on the chosen variant, then
-  `build --music` with the result):
-  `ffmpeg -i <variant-2>.mp3 -af atempo=0.94 <slowed>.mp3` (260 s → 276.6 s), then
-  `node tools/otvaranie-audio.mjs build --music <slowed>.mp3`.
+- Music: Eleven Music, 3 variants asked for 280 s; the user chose variant 2 (`.data/otvaranie-hudba/
+  hudba-202612081452-2-280s.mp3`, git-ignored, native PC; 260 s, 3/4 time at ≈ 81 beats/min, a bar = 2.229 s). It was
+  first slowed by 6 % to 276.6 s (atempo 0.94); since the eleven_v4 narration (ceremony 363 s) it is lengthened by
+  repeating whole phrases instead (2026-12-08, tools/otvaranie-hudba.py, numpy + scipy: `analyse` lists the smoothest
+  bar-aligned jumps by the junction's novelty percentile and loudness step, `extend` jumps back with a one-bar
+  equal-power crossfade). Two passages play twice (43.2–109.7 s: the first rise, build and breakdown; 160.9–198.8 s:
+  the sustained part before the climax), the finale stays at the end, and atempo 0.9955 puts the final chord (it ends
+  at 253.5 s of the original) at ≈ 359.5 s of the ceremony: `python tools/otvaranie-hudba.py extend <variant-2>.mp3
+  <out>.wav --bar 2.229 --jump 109.67:43.24 --jump 198.83:160.87 --tempo 0.9955` (260.05 → 366.09 s), then
+  `node tools/otvaranie-audio.mjs build --music <out>.wav`. Both junctions measure as ordinary moments of the track
+  (novelty at its 47th and 61st percentile). For another ceremony length: `analyse <variant-2>.mp3 --gain <s>` suggests
+  jump pairs; aim the final chord at `length` − 3.5 s (the fade starts at `length` − 3 s).
 - Change a sentence, the intro or a photo: edit data/otvaranie-texty.json (a photo's caption there must equal its
   caption in /admin), `node tools/otvaranie-audio.mjs build` (only changed sentences are generated and cost credits),
   check `length` against the music, commit the files, `npm run build:tuke`, the user uploads the web zip (no API
@@ -940,7 +947,8 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   Then the texts were rewritten with an intro and approved by the user, and the narration recorded with eleven_v4
   (38 clips; 203b1c1, 1abaffb, 11ee17e). Then a fix round (the wait for the last sentence read once and capped,
   `voiceWait`) and feedback 1b (the user: „too many silent places"): a photo's sentence starts with its postcard's
-  fly-in, `length` 394 → 363 s.
+  fly-in, `length` 394 → 363 s. Then the music (variant 2) lengthened to 366.1 s by repeating two phrases
+  (tools/otvaranie-hudba.py) instead of the 6 % slowdown.
 
 ## Open questions / next
 
@@ -956,8 +964,8 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   znova". If archive photos change before the ball, rebuild the audio (a changed caption silences its photo).
   Feedback round 1 + 1b (2026-12-08): verify in the browser (the globe's turn to Košice and stillness while near, no
   QR or guests until the end, the guests' finale, the music's fade after it, a photo's sentence with its postcard's
-  fly-in). The texts and the eleven_v4 narration are done (38 clips); still to do: a longer music (`length` 363 s with
-  the intro, the music is 276.6 s).
+  fly-in). The texts, the eleven_v4 narration (38 clips) and the music lengthened to 366.1 s by phrase repeats are
+  done; the user has not heard the lengthened music yet (a new video of the ceremony).
 - Production: web + API b96d03d since 2026-12-08 (archive photos; merged to main, tag `pred-archivom` = 2b0220e =
   before). With the user's OK migration 0005 ran on both TUKE databases; read-only counts before/after identical
   (ball: 6 attendances, 0 lights/photos/feedback, 111 audit rows, „Pred plesom" + photos auto; lobby: empty, draft,
