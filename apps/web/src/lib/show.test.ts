@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  showPhase, sentenceFor, milestoneSentence, photoSlotSeconds, parseManifest, keepClips, sentenceMinimum, yearHolds, SENTENCE_PAD,
+  showPhase, sentenceFor, milestoneSentence, photoSlotSeconds, parseManifest, keepClips, sentenceMinimum, yearHolds, soundHint, SENTENCE_PAD,
   type ShowManifest,
 } from './show.ts';
 
@@ -90,4 +90,13 @@ test('yearHolds: the slots of the first three photos of each year', () => {
   assert.deepEqual([...yearHolds(photos, p => p.s)], [[1970, 6], [1972, 21]]);
   assert.deepEqual([...yearHolds(photos, () => 6)], [[1970, 6], [1972, 18]]);
   assert.equal(yearHolds([], () => 6).size, 0);
+});
+
+test('soundHint: until unlocked and loaded; failed files say so', () => {
+  assert.equal(soundHint({ running: false, files: 'loading' }), 'Zvuk: klikni na stenu');
+  assert.equal(soundHint({ running: true, files: 'loading' }), 'Zvuk: klikni na stenu');
+  assert.equal(soundHint({ running: false, files: 'ready' }), 'Zvuk: klikni na stenu');
+  assert.equal(soundHint({ running: true, files: 'ready' }), null);
+  assert.equal(soundHint({ running: true, files: 'failed' }), 'Zvuk: súbory sa nenačítali');
+  assert.equal(soundHint({ running: false, files: 'failed' }), 'Zvuk: súbory sa nenačítali');
 });

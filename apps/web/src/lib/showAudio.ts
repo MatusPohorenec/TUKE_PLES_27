@@ -15,6 +15,8 @@ const DUCK_DOWN = 0.3;
 const DUCK_UP = 0.8;
 /** Seconds the second track crossfades in before the first one ends. */
 const CROSSFADE = 3;
+/** Seconds a late music start fades in. */
+const LATE_FADE_IN = 1;
 
 export class ShowAudio {
   private ctx: AudioContext | null = null;
@@ -25,6 +27,10 @@ export class ShowAudio {
   private music: string[] = [];
   private sources = new Set<AudioBufferSourceNode>();
   private musicSources = new Set<AudioBufferSourceNode>();
+  /** resolves when every music file has decoded or failed */
+  private musicSettled: Promise<void> | null = null;
+  /** startMusic() came before the music had decoded: it starts (faded in) when it has, unless given up meanwhile */
+  private musicPending = false;
   /** when the last sentence ends (context time) */
   private voiceUntil = 0;
   /** called when the context starts or stops running (the unlock hint follows it) */
@@ -52,7 +58,7 @@ export class ShowAudio {
     if (!ctx) return;
     this.music = m.music.map(c => c.file);
     const files = new Set([...this.music, ...Object.values(m.milestones).map(c => c.file), ...Object.values(m.photos).map(c => c.file)]);
-    await Promise.all([...files].map(async file => {
+    const loads = new Map([...files].map(file => [file, (async () => {
       if (this.buffers.has(file)) return;
       try {
         const res = await fetch(base + file);
@@ -62,8 +68,15 @@ export class ShowAudio {
       } catch {
         // missing or undecodable: left out, its year or photo keeps the silent timing
       }
-    }));
+    })()]));
+    this.musicSettled = Promise.all(this.music.map(f => loads.get(f))).then(() => {
+      if (this.musicPending) this.playMusic(LATE_FADE_IN);
+    });
+    await Promise.all(loads.values());
   }
+
+  /** How many clips decoded. */
+  clips(): number { return this.buffers.size; }
 
   /** Seconds of a decoded clip, null if it did not load. */
   decoded(file: string): number | null { return this.buffers.get(file)?.duration ?? null; }
@@ -75,8 +88,21 @@ export class ShowAudio {
     if (this.ctx && this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
   }
 
-  /** The music from its start: the first track, the second (if any) crossfading in before the first ends. */
+  /**
+   * The music from its start: the first track, the second (if any) crossfading in before the first ends. If the
+   * music is still decoding, it starts when it has (faded in), until giveUpMusic(), fadeOut() or stop().
+   */
   startMusic(): void {
+    if (!this.ctx || !this.unlocked()) return;
+    if (this.music.some(f => this.buffers.has(f))) { this.playMusic(0); return; }
+    this.musicPending = this.musicSettled !== null; // nothing decoded yet: maybe later
+  }
+
+  /** A music still decoding no longer starts (the opening has gone past the point where it fits). */
+  giveUpMusic(): void { this.musicPending = false; }
+
+  private playMusic(fadeIn: number): void {
+    this.musicPending = false;
     const { ctx, duck, fade } = this;
     if (!ctx || !duck || !fade || !this.unlocked()) return;
     this.stopMusic();
@@ -84,15 +110,16 @@ export class ShowAudio {
     fade.gain.cancelScheduledValues(now);
     fade.gain.setValueAtTime(1, now);
     const tracks = this.music.flatMap(f => this.buffers.get(f) ?? []).slice(0, MAX_TRACKS);
+    if (!tracks.length) return;
     // the crossfade between track i and i + 1
     const xf = tracks.slice(1).map((next, i) => Math.min(CROSSFADE, tracks[i]!.duration / 2, next.duration / 2));
     let at = now + 0.05;
     tracks.forEach((buf, i) => {
       const gain = ctx.createGain();
       gain.connect(duck);
-      if (i > 0) {
+      if (i > 0 || fadeIn > 0) {
         gain.gain.setValueAtTime(0, at);
-        gain.gain.linearRampToValueAtTime(1, at + xf[i - 1]!);
+        gain.gain.linearRampToValueAtTime(1, at + (i > 0 ? xf[i - 1]! : fadeIn));
       }
       const out = xf[i] ?? 0;
       if (out) {
@@ -134,6 +161,7 @@ export class ShowAudio {
 
   /** The music fades out over `seconds` and stops (a sentence still speaking finishes). */
   fadeOut(seconds: number): void {
+    this.musicPending = false;
     const { ctx, fade } = this;
     if (!ctx || !fade) return;
     const now = ctx.currentTime;
@@ -147,6 +175,7 @@ export class ShowAudio {
 
   /** Silence at once; the levels are back to normal for the next ceremony (a rehearsal). */
   stop(): void {
+    this.musicPending = false;
     for (const src of this.sources) {
       try { src.stop(); } catch { /* not started */ }
     }

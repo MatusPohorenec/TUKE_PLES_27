@@ -117,3 +117,12 @@ export function yearHolds<T extends { year: number }>(photos: readonly T[], slot
   }
   return holds;
 }
+
+/** The ceremony's audio files: still loading, at least one clip decoded, or nothing to play (no manifest, no clip). */
+export type SoundFiles = 'loading' | 'ready' | 'failed';
+
+/** The technician's note in the waiting picture (?zvuk=1), until the sound is both unlocked and loaded. */
+export function soundHint({ running, files }: { running: boolean; files: SoundFiles }): string | null {
+  if (files === 'failed') return 'Zvuk: súbory sa nenačítali';
+  return running && files === 'ready' ? null : 'Zvuk: klikni na stenu';
+}
