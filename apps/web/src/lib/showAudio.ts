@@ -61,7 +61,8 @@ export class ShowAudio {
     const loads = new Map([...files].map(file => [file, (async () => {
       if (this.buffers.has(file)) return;
       try {
-        const res = await fetch(base + file);
+        // the file names stay when the clips are generated again: IIS revalidates (304) instead of a stale cached clip
+        const res = await fetch(base + file, { cache: 'no-cache' });
         if (!res.ok) return;
         const buf = await ctx.decodeAudioData(await res.arrayBuffer());
         if (buf.duration > 0) this.buffers.set(file, buf);

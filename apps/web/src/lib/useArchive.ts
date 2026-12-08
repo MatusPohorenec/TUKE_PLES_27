@@ -2,7 +2,7 @@
  * The archive photos of the wall's opening: the list from the API and every image decoded in advance, so a photo is
  * on screen the moment its year holds for it. A photo whose image does not load (in 8 s) is left out, so the timeline
  * never holds for a picture that cannot appear. The first opening after the page loads waits for this at most
- * ARCHIVE.firstWaitMs (`settled`); later openings take what is loaded by then (`reload()` before each).
+ * ARCHIVE.firstWaitMs (`settled`); later openings take what is loaded by then (`reload()` before each; `latest()` is the list as last published).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ARCHIVE } from '@ples/shared/constants';
@@ -27,12 +27,15 @@ function decode(img: HTMLImageElement): Promise<boolean> {
   });
 }
 
-export function useArchive(slug: string, enabled: boolean): { photos: ReadyArchivePhoto[]; settled: boolean; reload(): Promise<void> } {
+export function useArchive(slug: string, enabled: boolean): { photos: ReadyArchivePhoto[]; settled: boolean; reload(): Promise<void>; latest(): ReadyArchivePhoto[] } {
   const [photos, setPhotos] = useState<ReadyArchivePhoto[]>([]);
   const [settled, setSettled] = useState(!enabled);
   /** decoded images by id + version: kept, so a reload decodes only new or replaced photos */
   const images = useRef(new Map<string, Promise<boolean>>());
   const alive = useRef(true);
+  /** the list as last published, read at once (the state reaches the page only with its next render) */
+  const published = useRef<ReadyArchivePhoto[]>([]);
+  const latest = useCallback(() => published.current, []);
 
   const reload = useCallback(async () => {
     if (!enabled) return;
@@ -54,7 +57,7 @@ export function useArchive(slug: string, enabled: boolean): { photos: ReadyArchi
         perYear.set(p.year, n + 1);
         return n < ARCHIVE.perYear;
       });
-      if (alive.current) setPhotos(shown);
+      if (alive.current) { published.current = shown; setPhotos(shown); }
     };
     if (!list.length) publish();
     await Promise.all(list.map(async (p, i) => {
@@ -83,5 +86,5 @@ export function useArchive(slug: string, enabled: boolean): { photos: ReadyArchi
     return () => { alive.current = false; clearTimeout(timer); };
   }, [enabled, reload]);
 
-  return { photos, settled, reload };
+  return { photos, settled, reload, latest };
 }

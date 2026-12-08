@@ -71,6 +71,8 @@ export const adminRoutes = new Hono()
 
   .patch('/events/:slug', async c => {
     const input = await readJson(c, EventPatchSchema);
+    // the ceremonial opening is the ball's: the lobby's wall never waits for a start
+    if (input.show && venueOf(c) !== 'ples') fail(400, 'invalid_input', 'Slávnostné otvorenie má len ples.', 'show:venue');
     const ev = await (await dbOf(c)).updateTable('events')
       .set({
         updated_at: sql<Date>`sysutcdatetime()`,

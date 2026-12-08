@@ -141,16 +141,15 @@ export default function Wall() {
   // the guests' photos and the place cards take turns in front (photos first)
   const stage = useRef<Stage>({ photo: false, card: false, archive: false }).current;
   const photos = queryParam('photos') !== '0';
-  // archive photos: loaded before the opening, which holds at their years (read from a ref: a new list must never
-  // restart a running opening, it counts from the next one)
+  // archive photos: loaded before the opening, which holds at their years (read through latest(), not a dependency:
+  // a new list must never restart a running opening, it counts from the next one)
   const archiveOn = queryParam('archive') !== '0';
   const archive = useArchive(slug, archiveOn);
-  const archivePhotos = useRef(archive.photos);
-  archivePhotos.current = archive.photos;
   // the photos the running opening planned its holds for: ArchiveMoments plays exactly these (also on a replay)
   const openingArchive = useRef<readonly ReadyArchivePhoto[]>([]);
   const reloadArchive = useRef(archive.reload);
   reloadArchive.current = archive.reload;
+  const latestArchive = archive.latest; // stable: the list as last published, also before its render
 
   // the ceremony's sound (?zvuk=1 only): loaded during the waiting picture; `ceremony` is set while the narrated
   // opening runs (the clips that decoded, planned into its timing), `played` keeps every clip to once per ceremony
@@ -221,7 +220,7 @@ export default function Wall() {
     ceremony.current = null;
     played.current.clear();
     ceremonyNext.current = true;
-    void reloadArchive.current(); // the waiting may last a while: the ceremony gets the archive as it is by then
+    void reloadArchive.current(); // decodes the photos uploaded before the waiting; the start reloads once more
   }, [waiting]);
   useEffect(() => {
     // after the guests are taken from the scene, so an answer still on its way draws nothing over the clean globe
@@ -279,7 +278,7 @@ export default function Wall() {
 
     /** m: the ceremony's decoded clips (its timing), null for a silent opening with the normal timing */
     const begin = (m: ShowManifest | null) => {
-      openingArchive.current = archivePhotos.current;
+      openingArchive.current = latestArchive();
       ceremony.current = a && m && manifest.current ? { audio: a, m, all: manifest.current } : null;
       openingSlot.current = m ? p => photoSlotSeconds(sentenceFor(m, p)) : undefined;
       scene.setYearHolds(holdsOf(openingArchive.current, openingSlot.current));
@@ -300,9 +299,12 @@ export default function Wall() {
     begun.current = false;
     setHolding(true);
     const loaded = audioLoaded.current;
+    // the waiting may have lasted a while: the ceremony takes the archive as it is at the start (photos whose image
+    // has not decoded within the wait below are left out, as at any opening)
+    const fresh = reloadArchive.current();
     (async () => {
       // still decoding: wait a moment (whatever is ready then sets the timing; late music still starts)
-      await Promise.race([loaded, sleep(SOUND_WAIT_MS)]);
+      await Promise.race([Promise.all([loaded, fresh]), sleep(SOUND_WAIT_MS)]);
       if (cancelled) return;
       const m = manifest.current ? keepClips(manifest.current, f => a.decoded(f)) : null;
       if (m) {
@@ -331,7 +333,7 @@ export default function Wall() {
       if (ceremony.current?.audio === a || (musicOn && !ceremony.current)) a.fadeOut(1);
       if (ceremony.current?.audio === a) ceremony.current = null;
     };
-  }, [scene, data, onYear, archive.settled, showInfo.known, waiting, sound]);
+  }, [scene, data, onYear, archive.settled, showInfo.known, waiting, sound, latestArchive]);
 
   // the cycle: opening, hold (the map: a while; the globe: a few turns), the lights go out, the other view
   useEffect(() => {

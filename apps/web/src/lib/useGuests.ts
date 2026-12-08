@@ -13,6 +13,7 @@ import type { EventInfo, LivePin, LiveTotals, PhotoFeed } from '@ples/shared';
 import type { WallScene } from '../globe/core.ts';
 import { api } from './api.ts';
 import { usePoll } from './usePoll.ts';
+import { eventFromSummary } from './feed.ts';
 
 /** Same place = same star; summary and live feed both carry the place coordinates. */
 export const pinKey = (p: { countryCode: string; lat: number; lon: number }) => `${p.countryCode}:${p.lat.toFixed(2)},${p.lon.toFixed(2)}`;
@@ -62,7 +63,11 @@ export function useGuests(scene: WallScene | null, slug: string, { intervalMs = 
         seen.current = Math.max(seen.current, s.cursor);
         shown.current = s.totals.pins;
         synced.current = Date.now();
-        if (!fed.current) { setEvent(s.event); setTotals(s.totals); }
+        if (!fed.current) {
+          // the event comes from the feed once known: this summary may predate an admin's change (eventFromSummary)
+          setEvent(e => eventFromSummary(e, s.event));
+          setTotals(s.totals);
+        }
       } else {
         const live = await api.live(slug);
         if (current.current !== scene) return;

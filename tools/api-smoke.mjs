@@ -282,17 +282,24 @@ check('bad archive id 400', (await call('PATCH', '/admin/archive/abc', { hidden:
 check('missing archive photo 404', (await call('DELETE', '/admin/archive/00000000-0000-0000-0000-000000000000')).status === 404);
 
 // ---------------------------------------------------------------- ceremonial opening (show state)
-const startShow = ev.json.show;
-const showWait = await call('PATCH', `/admin${EV}`, { show: 'waiting' });
-check('show waiting', showWait.json?.show === 'waiting' && showWait.json.showStartedAt === null && (await call('GET', EV)).json.show === 'waiting', JSON.stringify(showWait.json));
-await new Promise(r => setTimeout(r, 2100)); // /live is shared for 2 s
-check('live carries show waiting', (await call('GET', `${EV}/live`)).json.event?.show === 'waiting');
-const showGo = await call('PATCH', `/admin${EV}`, { show: 'started' });
-check('show started has a time', showGo.json?.show === 'started' && typeof showGo.json.showStartedAt === 'string'
-  && Math.abs(Date.now() - Date.parse(showGo.json.showStartedAt)) < 60_000, JSON.stringify(showGo.json));
-check('show rearm clears the time', (await call('PATCH', `/admin${EV}`, { show: 'waiting' })).json?.showStartedAt === null);
-check('bad show 400', (await call('PATCH', `/admin${EV}`, { show: 'bad' })).status === 400);
-check('show restored', (await call('PATCH', `/admin${EV}`, { show: startShow })).json?.show === startShow);
+// only the ball has it: the lobby's event refuses show and keeps its state
+if (venueKey === 'ples') {
+  const startShow = ev.json.show;
+  const showWait = await call('PATCH', `/admin${EV}`, { show: 'waiting' });
+  check('show waiting', showWait.json?.show === 'waiting' && showWait.json.showStartedAt === null && (await call('GET', EV)).json.show === 'waiting', JSON.stringify(showWait.json));
+  await new Promise(r => setTimeout(r, 2100)); // /live is shared for 2 s
+  check('live carries show waiting', (await call('GET', `${EV}/live`)).json.event?.show === 'waiting');
+  const showGo = await call('PATCH', `/admin${EV}`, { show: 'started' });
+  check('show started has a time', showGo.json?.show === 'started' && typeof showGo.json.showStartedAt === 'string'
+    && Math.abs(Date.now() - Date.parse(showGo.json.showStartedAt)) < 60_000, JSON.stringify(showGo.json));
+  check('show rearm clears the time', (await call('PATCH', `/admin${EV}`, { show: 'waiting' })).json?.showStartedAt === null);
+  check('bad show 400', (await call('PATCH', `/admin${EV}`, { show: 'bad' })).status === 400);
+  check('show restored', (await call('PATCH', `/admin${EV}`, { show: startShow })).json?.show === startShow);
+} else {
+  const showBefore = (await call('GET', `/admin${EV}`)).json?.show;
+  check('show refused outside the ball 400', (await call('PATCH', `/admin${EV}`, { show: 'waiting' })).status === 400);
+  check('show unchanged outside the ball', (await call('GET', `/admin${EV}`)).json?.show === showBefore, String(showBefore));
+}
 
 // ---------------------------------------------------------------- guests' photos (the ball night)
 const startPhotos = ev.json.photos;

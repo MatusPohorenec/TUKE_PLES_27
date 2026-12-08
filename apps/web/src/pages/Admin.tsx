@@ -111,6 +111,9 @@ function Console({ venue }: { venue: Venue }) {
   const [attendees, setAttendees] = useState<AdminAttendee[]>([]);
   const [error, setError] = useState('');
   const [code, setCode] = useState('');
+  // „Pripraviť znova" during the ball asks first in the page (the wall goes dark and the opening plays again)
+  const [confirmReset, setConfirmReset] = useState(false);
+  useEffect(() => { if (event?.show !== 'started' || event.status !== 'live') setConfirmReset(false); }, [event?.show, event?.status]);
 
   const load = useCallback(() => {
     Promise.all([
@@ -151,7 +154,15 @@ function Console({ venue }: { venue: Venue }) {
                 <p className="muted">
                   Otvorenie spustené o {event.showStartedAt ? new Date(event.showStartedAt).toLocaleTimeString('sk-SK', { hour: '2-digit', minute: '2-digit' }) : '–'}.
                 </p>
-                <button className="button" type="button" onClick={() => patch({ show: 'waiting' })}>Pripraviť znova</button>
+                {confirmReset ? (
+                  <div className="admin-photo-actions">
+                    <span className="small">Stena sa vráti do čakania a otvorenie so zvukom sa po ďalšom spustení prehrá znova. Pokračovať?</span>
+                    <button className="button" type="button" onClick={() => { setConfirmReset(false); void patch({ show: 'waiting' }); }}>Áno, pripraviť znova</button>
+                    <button className="button ghost" type="button" onClick={() => setConfirmReset(false)}>Zrušiť</button>
+                  </div>
+                ) : (
+                  <button className="button" type="button" onClick={() => (event.status === 'live' ? setConfirmReset(true) : void patch({ show: 'waiting' }))}>Pripraviť znova</button>
+                )}
               </>
             ) : (
               <>
