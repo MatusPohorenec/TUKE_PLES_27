@@ -19,8 +19,9 @@ import './photo-moments.css';
 
 const CARD_WAIT_MS = 1500; // a place card on screen gets this long to leave
 
+/** photos: the list the running opening planned its holds for (set by Wall right before setCooperation) */
 export function ArchiveMoments({ scene, photos, stage, obstacles }: {
-  scene: WallScene | null; photos: ReadyArchivePhoto[]; stage: Stage; obstacles: () => Box[];
+  scene: WallScene | null; photos: { readonly current: readonly ReadyArchivePhoto[] }; stage: Stage; obstacles: () => Box[];
 }) {
   const [shown, setShown] = useState<{ photo: ReadyArchivePhoto; size: { pw: number; ph: number } } | null>(null);
   const card = useRef<HTMLElement>(null);
@@ -30,8 +31,6 @@ export function ArchiveMoments({ scene, photos, stage, obstacles }: {
     const wait = rendered.current;
     if (shown && wait && wait.id === shown.photo.id) { rendered.current = null; wait.resolve(); }
   }, [shown]);
-  const photosRef = useRef(photos);
-  photosRef.current = photos;
   const obstaclesRef = useRef(obstacles);
   obstaclesRef.current = obstacles;
 
@@ -63,7 +62,7 @@ export function ArchiveMoments({ scene, photos, stage, obstacles }: {
       const live = () => run === me;
       if (year <= lastYear) scale = 1;
       lastYear = year;
-      const list = photosRef.current.filter(p => p.year === year).slice(0, ARCHIVE.perYear);
+      const list = photos.current.filter(p => p.year === year).slice(0, ARCHIVE.perYear);
       if (!list.length) return;
       stage.archive = true;
       const holdStart = performance.now();
@@ -120,7 +119,7 @@ export function ArchiveMoments({ scene, photos, stage, obstacles }: {
       if (scene.onHold) scene.onHold = undefined;
       clear();
     };
-  }, [scene, stage]);
+  }, [scene, stage, photos]);
 
   if (!shown) return null;
   const style = { '--pw': `${shown.size.pw}px`, '--ph': `${shown.size.ph}px` } as CSSProperties;

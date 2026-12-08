@@ -25,7 +25,7 @@ import { QrCode } from '../components/QrCode.tsx';
 import { Starfield } from '../components/Starfield.tsx';
 import { useGlobeData } from '../lib/useGlobeData.ts';
 import { useGuests } from '../lib/useGuests.ts';
-import { holdsOf, useArchive } from '../lib/useArchive.ts';
+import { holdsOf, useArchive, type ReadyArchivePhoto } from '../lib/useArchive.ts';
 import { plural } from '../lib/format.ts';
 import { Link, kioskMode, queryParam, useVenue } from '../lib/router.tsx';
 import { pageOf } from '../lib/venue.ts';
@@ -103,6 +103,8 @@ export default function Wall() {
   const archive = useArchive(slug, archiveOn);
   const archivePhotos = useRef(archive.photos);
   archivePhotos.current = archive.photos;
+  // the photos the running opening planned its holds for: ArchiveMoments plays exactly these (also on a replay)
+  const openingArchive = useRef<readonly ReadyArchivePhoto[]>([]);
   const reloadArchive = useRef(archive.reload);
   reloadArchive.current = archive.reload;
 
@@ -133,7 +135,8 @@ export default function Wall() {
     if (!scene || !data || !archive.settled) return;
     scene.onCoopChange = setVisible;
     scene.onYear = onYear;
-    scene.setYearHolds(holdsOf(archivePhotos.current));
+    openingArchive.current = archivePhotos.current;
+    scene.setYearHolds(holdsOf(openingArchive.current));
     // after a change of scene the opening waits for the cross-fade, and the flat map first flies in to Košice
     const flat = scene instanceof MapScene;
     scene.setCooperation(data.places, switched.current ? { reveal: true, delay: flat ? 4 : 2.4, zoomIn: flat } : { reveal: true });
@@ -282,7 +285,7 @@ export default function Wall() {
       <div className="globe-host" ref={ref} />
       {!kiosk && <GlobeTooltip scene={scene} host={ref.current} />}
       <PlaceSpotlight scene={scene} obstacles={obstacles} stage={stage} />
-      {archiveOn && <ArchiveMoments scene={scene} photos={archive.photos} stage={stage} obstacles={obstacles} />}
+      {archiveOn && <ArchiveMoments scene={scene} photos={openingArchive} stage={stage} obstacles={obstacles} />}
       {photos && <PhotoMoments scene={scene} slug={slug} feed={guests.photos} stage={stage} obstacles={obstacles} venue={venue} />}
 
       <header className="wall-title title-block" ref={titleRef}>

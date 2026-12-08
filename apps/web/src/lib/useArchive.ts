@@ -44,7 +44,21 @@ export function useArchive(slug: string, enabled: boolean): { photos: ReadyArchi
     } catch {
       return; // the API is down: keep what is loaded
     }
-    const ready = await Promise.all(list.map(async p => {
+    // published as each image is ready (in the list's order), so an opening that starts while one image is still
+    // loading takes the others instead of none
+    const ready: (ReadyArchivePhoto | null)[] = list.map(() => null);
+    const publish = () => {
+      const perYear = new Map<number, number>();
+      const shown = ready.filter((p): p is ReadyArchivePhoto => {
+        if (!p) return false;
+        const n = perYear.get(p.year) ?? 0;
+        perYear.set(p.year, n + 1);
+        return n < ARCHIVE.perYear;
+      });
+      if (alive.current) setPhotos(shown);
+    };
+    if (!list.length) publish();
+    await Promise.all(list.map(async (p, i) => {
       const src = archiveUrl(slug, p.id, p.v);
       const key = `${p.id}/${p.v}`;
       let done = images.current.get(key);
@@ -56,16 +70,9 @@ export function useArchive(slug: string, enabled: boolean): { photos: ReadyArchi
         // a failed image is tried again at the next reload
         done.then(ok => { if (!ok) images.current.delete(key); });
       }
-      return (await done) ? { ...p, src } : null;
+      if (await done) ready[i] = { ...p, src };
+      publish();
     }));
-    const perYear = new Map<number, number>();
-    const shown = ready.filter((p): p is ReadyArchivePhoto => {
-      if (!p) return false;
-      const n = perYear.get(p.year) ?? 0;
-      perYear.set(p.year, n + 1);
-      return n < ARCHIVE.perYear;
-    });
-    if (alive.current) setPhotos(shown);
   }, [slug, enabled]);
 
   useEffect(() => {
