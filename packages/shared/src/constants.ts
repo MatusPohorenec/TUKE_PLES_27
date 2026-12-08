@@ -160,6 +160,12 @@ export type DisplayScene = (typeof DISPLAY_SCENES)[number]['code'];
  */
 export const PHOTO_MODES = ['off', 'review', 'auto'] as const;
 export type PhotoMode = (typeof PHOTO_MODES)[number];
+/**
+ * The wall's ceremonial opening (the operator switches it in /admin): off: no ceremony · waiting: the dark rotating
+ * globe, guests' lights gathered but hidden · started: the opening runs from `showStartedAt`.
+ */
+export const SHOW_STATES = ['off', 'waiting', 'started'] as const;
+export type ShowState = (typeof SHOW_STATES)[number];
 /** place: the guest in one of the places they lit · ball: at the ball right now (shown at Košice) */
 export const PHOTO_KINDS = ['place', 'ball'] as const;
 export type PhotoKind = (typeof PHOTO_KINDS)[number];

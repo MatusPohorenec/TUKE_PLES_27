@@ -10,7 +10,7 @@
  * UNIQUEIDENTIFIER -> string, JSON in NVARCHAR(MAX) -> string (see toJson / fromJson).
  */
 import type { ColumnType, Generated, Insertable, Selectable } from 'kysely';
-import type { DisplayScene, EventStatus, FacultyCode, PersonRole, PhotoKind, PhotoMode, PhotoStatus, VisitKind } from '@ples/shared';
+import type { DisplayScene, EventStatus, FacultyCode, PersonRole, PhotoKind, PhotoMode, PhotoStatus, ShowState, VisitKind } from '@ples/shared';
 
 /** Column filled by a DEFAULT constraint (SYSUTCDATETIME()): optional on insert. */
 type CreatedAt = ColumnType<Date, Date | undefined, Date>;
@@ -130,6 +130,10 @@ export interface EventsTable {
   photo_mode: ColumnType<PhotoMode, PhotoMode | undefined, PhotoMode>;
   /** archive photos in the wall's opening on/off (migration 0005; undefined on an older database) */
   archive_on: ColumnType<boolean, boolean | undefined, boolean>;
+  /** ceremonial opening: off · waiting · started (migration 0006; undefined on an older database) */
+  show_state: ColumnType<ShowState, ShowState | undefined, ShowState | null>;
+  /** when /admin started the opening (UTC); null unless show_state = started */
+  show_started_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
 }
 
 /** One sent form. Holds the optional facts about the person; no name, no e-mail. */

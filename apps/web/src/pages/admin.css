@@ -66,3 +66,7 @@
 .archive-year-group h3 { margin: 18px 0 8px; font-size: 1.1rem; }
 .admin-photos li.archive-hidden img { opacity: 0.4; }
 @media (max-width: 560px) { .archive-add { grid-template-columns: 1fr; } }
+
+.admin-show { display: grid; gap: 8px; justify-items: start; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.admin-show h3 { margin: 0; font-size: 1rem; }
+.admin-show p { margin: 0; }

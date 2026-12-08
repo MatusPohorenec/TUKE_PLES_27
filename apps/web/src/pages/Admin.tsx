@@ -143,6 +143,28 @@ function Console({ venue }: { venue: Venue }) {
           ))}
         </div>
         {event && <p className="muted">{statuses[event.status].hint}</p>}
+        {event && venue.key === 'ples' && (event.status === 'open' || event.status === 'live') && (
+          <div className="admin-show">
+            <h3>Slávnostné otvorenie</h3>
+            {event.show === 'started' ? (
+              <>
+                <p className="muted">
+                  Otvorenie spustené o {event.showStartedAt ? new Date(event.showStartedAt).toLocaleTimeString('sk-SK', { hour: '2-digit', minute: '2-digit' }) : '–'}.
+                </p>
+                <button className="button" type="button" onClick={() => patch({ show: 'waiting' })}>Pripraviť znova</button>
+              </>
+            ) : (
+              <>
+                {event.show === 'waiting' && (
+                  <p className="muted">Stena ukazuje tmavú točiacu sa zemeguľu. Svetlá hostí sa zbierajú, ukážu sa až na konci otvorenia.</p>
+                )}
+                <button className="button" type="button" onClick={() => patch({ show: event.show === 'waiting' ? 'started' : 'waiting' })}>
+                  {event.show === 'waiting' ? 'Ples práve začína' : 'Čaká na začiatok'}
+                </button>
+              </>
+            )}
+          </div>
+        )}
         {event && gateOf(event.status) !== 'open' && (
           <p className="admin-preview muted small">
             <a className="chip" href={previewHref(venueHref('/'))} target="_blank" rel="noopener">Náhľad stránky</a>

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import {
-  ARCHIVE, TUKE_FOUNDED, DISPLAY_SCENES, EVENT_STATUSES, FACULTIES, LIMITS, PERSON_ROLES, PHOTO_MODES, PHOTO_STATUSES, VISIT_KINDS,
-  type DisplayScene, type EventStatus, type GateState, type GroupCode, type PhotoKind, type PhotoMode, type PhotoStatus, type VisitKind,
+  ARCHIVE, TUKE_FOUNDED, DISPLAY_SCENES, EVENT_STATUSES, FACULTIES, LIMITS, PERSON_ROLES, PHOTO_MODES, PHOTO_STATUSES, SHOW_STATES, VISIT_KINDS,
+  type DisplayScene, type EventStatus, type GateState, type GroupCode, type PhotoKind, type PhotoMode, type PhotoStatus, type ShowState, type VisitKind,
 } from './constants.ts';
 
 const codes = <T extends readonly { code: string }[]>(list: T) => list.map(x => x.code) as unknown as [T[number]['code'], ...T[number]['code'][]];
@@ -59,6 +59,8 @@ export const EventPatchSchema = z.object({
   photos: z.enum(PHOTO_MODES).optional(),
   /** archive photos in the wall's opening on/off */
   archive: z.boolean().optional(),
+  /** the ceremonial opening: off, waiting or started */
+  show: z.enum(SHOW_STATES).optional(),
 });
 export type EventPatch = z.infer<typeof EventPatchSchema>;
 
@@ -140,6 +142,10 @@ export interface EventInfo {
   photos: PhotoMode;
   /** archive photos in the wall's opening */
   archive: boolean;
+  /** ceremonial opening: off, waiting (dark globe) or started */
+  show: ShowState;
+  /** when the opening was started (ISO), null unless show is started */
+  showStartedAt: string | null;
 }
 
 export interface LivePin {

@@ -79,6 +79,10 @@ export const adminRoutes = new Hono()
         ...(input.code !== undefined ? { code_hash: input.code ? sha256(input.code.toUpperCase()) : null } : {}),
         ...(input.photos ? { photo_mode: input.photos } : {}),
         ...(input.archive !== undefined ? { archive_on: input.archive } : {}),
+        ...(input.show ? {
+          show_state: input.show,
+          show_started_at: input.show === 'started' ? sql<Date>`sysutcdatetime()` : null,
+        } : {}),
       })
       .where('slug', '=', c.req.param('slug'))
       .outputAll('inserted')
