@@ -779,7 +779,9 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   Checked: public /archive lists the 20 with CORS, a JPEG without EXIF, the 2D preview shows 1952 and 1956 postcards.
   Later that day 6 more (the user: events and visits, not only buildings), all from Haló TU: 2012 the 60th
   anniversary, 2018 President Kiska in the Aula Maxima, 2020 Ulysseus (Brussels) and President Čaputová in TECHNICOM,
-  2022 Expo Dubai and the 70th anniversary assembly: 26 visible in 19 years (+156 s). Too small in Haló TU (ask TUKE for
+  2022 Expo Dubai and the 70th anniversary assembly; then for 2027 the #tuke sign at sunset (Haló TU 2022/23 cover,
+  caption „… dnes – 75 rokov od založenia“; swap it for an official 75th visual if TUKE makes one): 27 visible in
+  20 years (+162 s; the dataset's latest `since` is 2027, so the timeline reaches 2027 even in 2026). Too small in Haló TU (ask TUKE for
   originals): NASA astronaut D. Metcalf-Lindenburger at LF (Oct 2017), Ivan Bella (2018), President Schuster at SvF
   (18. 4. 2023). 8a8da52 (web only, not yet uploaded): the 2D camera no longer eases out to the world while the wall
   waits for its data and the archive, so the first opening no longer jumps back in to Košice. Videos of the opening:
