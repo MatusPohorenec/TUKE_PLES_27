@@ -5,6 +5,11 @@
       "seconds": 276.63
     }
   ],
+  "intro": {
+    "file": "intro.mp3",
+    "seconds": 17.76,
+    "text": "Vážené dámy, vážení páni, vitajte na reprezentačnom plese Technickej univerzity v Košiciach! Dnešná noc patrí sedemdesiatim piatim rokom svetla, ktoré z Košíc letí do celého sveta. Skôr než sa roztočí prvý tanec, pozrime sa spolu, ako sa to celé začalo."
+  },
   "milestones": {
     "1952": {
       "file": "m1952.mp3",

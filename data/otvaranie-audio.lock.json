@@ -3,6 +3,11 @@
   "voice": "56AoDkrOh6qfVPDXZ7Pt",
   "model": "eleven_v4",
   "sentences": {
+    "intro.mp3": {
+      "hash": "079a49d4cc559ff4c535af62e31306357970f5a1c4463f2c2459f93396acaff0",
+      "seconds": 17.76,
+      "speechEnd": 17.84
+    },
     "m1952.mp3": {
       "hash": "b75cf0107ea4f9f8c7fa75308aacd4fb543de15c28a2d4c91121597fe4c70a42",
       "seconds": 11.68,
