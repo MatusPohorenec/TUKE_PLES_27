@@ -1,5 +1,10 @@
 {
-  "music": [],
+  "music": [
+    {
+      "file": "hudba-1.mp3",
+      "seconds": 276.63
+    }
+  ],
   "milestones": {
     "1952": {
       "file": "m1952.mp3",

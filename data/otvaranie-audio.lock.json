@@ -189,5 +189,11 @@
       "speechEnd": 4.644
     }
   },
-  "music": []
+  "music": [
+    {
+      "file": "hudba-1.mp3",
+      "source": "hudba-2-predlzena-277s.mp3",
+      "seconds": 276.63
+    }
+  ]
 }
