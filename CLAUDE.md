@@ -425,7 +425,7 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   Total ≈ 54 s (≈ 37 s until the 1966–1989 milestones and the longer hold of 2026-11-04). If no place has a year, the
   reveal falls back to distance order over 24 s.
 - Year counter + milestone caption (`MILESTONES` in packages/shared/constants.ts, sources in its comment: 1952 VŠT, 1966
-  main building begun, 1969 Elektrotechnická fakulta, 1972 main building with the aula, 1976 Stavebná fakulta, 1985 first
+  main building begun, 1969 Elektrotechnická fakulta, 1972 main building with the aula, 1977 Stavebná fakulta (1976 until 2026-12-08), 1985 first
   robotized workplace in ČSSR, 1989 students' strike, 1991 TUKE, 2004 EU, 2020 Ulysseus, 2027 75 rokov; each ~2.6 s on
   screen, 3 lines at 1280×720) at the top of the counters column (`.wall-year` inside `.wall-stats`); captions carry their own year
   („2004 · …") and stay 3.2 s; on phones only the year, top right. It fades 3 s after the last landing and leaves the layout.
@@ -667,7 +667,7 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   gallery 0, /live photos 0, its JPEG and thumb 404. Production then: no lights, no photos, 2 attendances.
   Then, to fill the empty years (the user: „strašne hluché miesta"; only Praha 1980, Budapest 1982 and Jena 1984 lit
   before 1990): two research rounds (no freely licensed historical photos online; TUKE's own sets, see Open questions),
-  milestones 1966, 1969, 1972, 1976, 1985 and 1989 with sources, MILESTONE_HOLD 2.4 s, and the 1966 Miskolc agreement as
+  milestones 1966, 1969, 1972, 1976 (now 1977), 1985 and 1989 with sources, MILESTONE_HOLD 2.4 s, and the 1966 Miskolc agreement as
   the first light (dataset 2026-11-04+6a6c8a7d, patched in). Local wall test (2D, 1280×720): Miskolc lands first (1966;
   Hungary lit, 1 country / 1 place / 10 institutions by 1972), each milestone ~2.6 s on screen, the opening ≈ 54 s. The
   first run showed the old dataset: the browser answered /globe from its cache (stale-while-revalidate), so the web now
