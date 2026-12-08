@@ -60,6 +60,31 @@ Stena pri otváraní prebehne roky 1952 → 2027. V `/admin` je karta **Archívn
 
 Pred prvým nasadením tejto verzie treba na oboch databázach TUKE migráciu `0005_archive_photos.sql` (`npm run db:migrate -- --env .env.tuke`, a to isté s `--venue vestibul`; bez seedu). Migrácia len pridáva tabuľku a stĺpec, existujúce údaje (potvrdenia účasti, svetlá, fotky hostí) nemení. Bez nej API beží ďalej, len archív je prázdny.
 
+### Slávnostné otvorenie s hudbou a komentárom
+
+Na začiatku plesu stena ukáže najprv tmavú točiacu sa zemeguľu (čakanie), a keď organizátor v `/admin` stlačí **Ples práve začína**, prebehne jedno slávnostné otvorenie s hudbou a vetou pri každom míľniku a archívnej fotke (každý zvuk práve raz). Potom stena striedá 2D a 3D ako doteraz, bez zvuku. Zvuk sa prehráva len na stene otvorenej s `?zvuk=1`.
+
+**PC pri LED stene (raz, pred plesom):**
+
+1. Chrome spustiť s `--autoplay-policy=no-user-gesture-required` (napr. v skratke: `chrome.exe --kiosk --autoplay-policy=no-user-gesture-required https://srdcom.tuke.sk/?zvuk=1`); celá obrazovka / kiosk, okno Chrome musí byť v popredí.
+2. Zvuk z PC idú do ozvučenia haly (výstup PC = vstup mixu).
+3. Pred plesom (stav „Pred plesom") sa treba na tom PC prihlásiť do `/admin` a stenu otvoriť ako `https://srdcom.tuke.sk/?nahlad=1&zvuk=1`; počas plesu stačí `/?zvuk=1`.
+4. Počas čakania stena načíta hudbu a vety. Malý nápis vľavo dole: **„Zvuk: klikni na stenu"** = prehliadač zvuk ešte nepustil (klikni myšou alebo stlač kláves; s autoplay prepínačom sa nezobrazí), **„Zvuk: súbory sa nenačítali"** = chýba `/audio/otvaranie/manifest.json` alebo súbory (otvorenie by bežalo bez zvuku). Bez nápisu je všetko v poriadku.
+
+**Skúška:** v `/admin` stav „Ples prebieha" (alebo stav „Pred plesom" a náhľad `/?nahlad=1&zvuk=1` na stene) → karta **Slávnostné otvorenie** → stena ukazuje čakanie → **Ples práve začína** spustí otvorenie (hudba sa rozbehne asi o 3 s skôr ako prvá veta, trvá asi 4,5 minúty) → po skúške **Pripraviť znova** vráti stenu do čakania. Obnovenie stránky po štarte ukáže už bežnú stenu bez zvuku (to je správne). Skúšku treba spraviť s ozvučením haly (hlasitosť hudby voči vetám; hudba sa počas vety sama stlmí na 35 %).
+
+**Zvuk sa mení takto** (potrebný je `ELEVENLABS_API_KEY` v lokálnom `.env`, nikdy ho necommitovať; generuje sa len to, čo sa zmenilo):
+
+```bash
+# texty viet: data/otvaranie-texty.json (popis fotky tam sa musí rovnať popisu v /admin)
+node tools/otvaranie-audio.mjs build                   # vety + manifest.json do apps/web/public/audio/otvaranie/
+node tools/otvaranie-audio.mjs length                  # očakávaná dĺžka otvorenia v sekundách
+node tools/otvaranie-audio.mjs music --seconds 280     # varianty hudby do .data/otvaranie-hudba/
+node tools/otvaranie-audio.mjs build --music <subor>.mp3
+```
+
+Aktuálna hudba je variant 2 spomalený na 276,6 s: `ffmpeg -i <variant-2>.mp3 -af atempo=0.94 <spomalena>.mp3`, potom `build --music <spomalena>.mp3` (tento krok skript nerobí). Po zmene súborov: commit, `npm run build:tuke` a nahrať len webový zip. Pred prvým nasadením treba na oboch databázach TUKE migráciu `0006_show.sql` (`npm run db:migrate -- --env .env.tuke`, a to isté s `--venue vestibul`); bez nej stena beží ako predtým (bez čakania a otvorenia).
+
 ## Štruktúra
 
 ```

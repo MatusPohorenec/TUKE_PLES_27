@@ -1,6 +1,6 @@
 # The ball's ceremonial opening with music and narration – design
 
-2026-12-08. Status: draft, waiting for the user's approval. ElevenLabs: Creator plan (bought by the user 2026-12-08: commercial
+2026-12-08. Status: approved 2026-12-08, built on branch slavnostne-otvorenie. ElevenLabs: Creator plan (bought by the user 2026-12-08: commercial
 use, API access incl. Eleven Music, ~124 k credits a month).
 
 ## Intent

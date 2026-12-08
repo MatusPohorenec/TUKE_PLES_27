@@ -66,7 +66,9 @@ apps/web         Vite + React 19 + TypeScript; globe = globe.gl 2.46 + three r18
                    (summary + shared live feed), useArchive.ts (archive list + decoded images, holdsOf), usePoll.ts (pauses in hidden tabs), useGlobeData.ts, router.tsx (tiny
                    router, ignores a trailing slash; Link keeps paths inside the open venue; useVenue), venue.ts
                    (currentVenue, pageOf, venueHref), gate.ts (useGate, pageAllowed, refreshGate), format.ts (Slovak
-                   plural, number format), device.ts, photo.ts (resize + re-encode a guest's photo in the browser)
+                   plural, number format), device.ts, photo.ts (resize + re-encode a guest's photo in the browser),
+                   show.ts (pure logic of the ceremony: showPhase, manifest, photo slots; tested), showAudio.ts (Web Audio:
+                   music, sentences, ducking, fade), useShow.ts (the wall's phase from the event)
 apps/api         Hono 4 REST API under /api (routes: gate, globe, events, photos, gazetteer, admin, feedback), the same routes again
                  under /api/vestibul on the lobby's database; server.ts = the one entry (local port 8787, or the iisnode
                  named pipe in PORT; loads App_Data/.env under iisnode; strips a leading /app.js); app.ts (CORS by
@@ -82,9 +84,11 @@ packages/db      MS SQL Server via Kysely 0.27 + tedious 19: migrations/*.sql (T
 packages/shared  constants.ts (ORIGIN, TUKE_FOUNDED, MILESTONES, VENUES, CATEGORY_GROUPS, CATEGORIES, LIMITS …), api.ts (zod
                  schemas, response types); `@ples/shared/constants` has no zod, for the browser bundle
 data/            tuke_cooperation.json (+ .csv) = the versioned dataset (source of truth for hard facts), raw/, evidence/
+                 otvaranie-texty.json (texts of the ceremony's sentences) + otvaranie-audio.lock.json (what was recorded)
 scripts/         Python pipeline that builds the dataset (order in data/README.md)
 tools/           dev.mjs (web + api), build-tuke.mjs (deploy/ + zips), iis/iisnode.yml + iis/env.example (template of
-                 App_Data/.env), mssql-dev-setup.mjs (local SQL Server login/database + .env), api-smoke.mjs
+                 App_Data/.env), mssql-dev-setup.mjs (local SQL Server login/database + .env), api-smoke.mjs,
+                 otvaranie-audio.mjs (ElevenLabs: narration + music of the ceremonial opening)
 qr/              invitation QR codes for https://srdcom.tuke.sk/onboarding/ (SVG + PNG: plain, TUKE emblem in the
                  centre, shaped as the emblem), A6 mockups navrhy/1–13, foil plates navrhy/tlac/*.svg (black = foil);
                  qr/zdroj = generators, own QR encoder, readers, stress test (Slovak CITAJ-MA.md: fix its paths first);
@@ -442,6 +446,95 @@ people (Facebook groups, TASR) need their author's permission first. Candidates:
   the admin card at 375 px and 1280 px (add, edit, replace, reorder, hide, delete, switch, the lobby's own empty card).
   Deployed 2026-12-08 (section „Open questions").
 
+## Ceremonial opening with music and narration (built 2026-12-08, branch `slavnostne-otvorenie`; spec + plan in docs/superpowers)
+
+The user (2026-12-08, after the organisers asked for music and spoken info): one ceremonial opening at the start of the
+ball, with epic music and one spoken sentence per milestone and per archive photo, each played exactly once; the rest of
+the evening stays silent (a band plays in the hall). Before it the hall sees a calm waiting picture. Everything audible
+is generated in advance and served as static files from the TUKE web server (the user: no dependence on ElevenLabs at
+the ball). Branch not merged or deployed yet (see „Open questions / next").
+- Show state: `ShowState` / `SHOW_STATES` (`off` | `waiting` | `started`) in packages/shared/constants.ts; migration 0006
+  (`dbo.events.show_state` NVARCHAR(10) default 'off' + CHECK, `show_started_at` DATETIME2(3); purely additive; the
+  UPDATE sets only `ples-2027` to `waiting`). The ball starts in `waiting`, the lobby stays `off`. EventInfo carries
+  `show` (+ `showStartedAt`), so /live and the event bring it; PATCH `/admin/events/:slug` takes `show`. Without 0006
+  the API runs on and the wall behaves as before (`show` missing = off).
+- Admin (Admin.tsx, ball only, while the status is „Pred plesom" or „Ples prebieha"): card „Slávnostné otvorenie":
+  waiting → the hint „Stena ukazuje tmavú točiacu sa zemeguľu. Svetlá hostí sa zbierajú, ukážu sa až na konci
+  otvorenia." and the button „Ples práve začína"; started → „Otvorenie spustené o HH:MM." + „Pripraviť znova"
+  (back to waiting, for rehearsals); off → „Čaká na začiatok" (switch to waiting). The wall follows within ~2 s.
+- Phases (useShow.ts + `showPhase` in show.ts): `normal` | `waiting` | `ceremony`. closed → always normal; show
+  waiting → waiting; show started → ceremony only in a page that has seen the waiting picture (`sawWaiting`, kept for
+  the page's life), else normal: a reload after the start (or a page opened later) runs the normal wall. `known` is false
+  until the first event arrives (or `ARCHIVE.firstWaitMs` 5 s passed: API down → normal), so a page opening in the
+  waiting picture never starts the normal opening first. Rehearsal: with the status open an admin preview
+  (`/?nahlad=1&zvuk=1`) sees the same phases; „Pripraviť znova" then „Ples práve začína" plays the ceremony again.
+- Waiting picture (Wall.tsx `waiting`/`dark`; GlobeScene.setWaiting): always the 3D globe at base rotation speed, nothing
+  lit except Košice's star, counters, year, cards, archive and guest photos hidden, title and QR visible; the guests'
+  lights are collected (the form works) but not drawn (`setGuests([])`, so a light sent meanwhile stays hidden); the
+  archive list is reloaded for the ceremony. Waiting again after a start clears the globe from 3D or 2D. The ceremony
+  continues the turning globe (camera longitude continuous, measured) and the cycle goes on from the globe.
+- Ceremony (Wall.tsx; the one opening after the waiting picture, no cross-fade delay): the guests' gold lights are its
+  finale as in every opening. With sound: timeline starts `MUSIC_INTRO_MS` 3 s after the music (so the music opens before
+  the 1952 sentence); a milestone year holds at least its clip + `SENTENCE_PAD` 0.6 s (`sentenceMinimum` → planYears
+  minimum); an archive photo's slot = max(`ARCHIVE.photoSeconds`, enterMs + leaveMs + clip + 0.6 s + gapMs) =
+  `photoSlotSeconds` (a 3.95 s clip gives 2 + 3.95 + 0.6 + 0.5 = 7.05 s), its sentence starts when the card has flown
+  in (after `ARCHIVE.enterMs`); `yearHolds` sums the slots of the first 3 photos per year. A sentence plays only while
+  the photo still has the caption it was recorded for (`sentenceFor`: a caption changed in /admin makes that photo
+  silent until the audio is rebuilt). Each sentence and the music play once; later rounds (2D, 3D, the cycle) run silent
+  with the normal timing. Music is lowered to 35 % (`DUCK`; down 0.3 s, up 0.8 s) while a sentence is spoken; after the
+  last landing + `FINALE_SECONDS` the music fades out over `MUSIC_FADE_S` 3 s (≈ 8.6 s after the last landing, measured).
+  If the audio is not unlocked at the start (Chrome without the flag, nobody clicked), the ceremony runs with today's
+  silent timing instead of the show timing (no long silent holds). A start while the files still decode waits for them
+  at most `SOUND_WAIT_MS` 4 s (the waiting picture stays, `holding`); what decodes later still plays when its moment
+  comes (late music fades in over 1 s, only before the reveal ends). No manifest or no decoded clip: silent timing.
+- Sound only with `?zvuk=1` (the LED playback PC; other browsers never fetch audio). During the waiting picture the wall
+  fetches `manifest.json` (`cache: 'no-cache'`) and decodes every clip (ShowAudio: one AudioContext, graph music →
+  duck → fade → master, sentences → master; at most `MAX_TRACKS` 2 music tracks crossfaded 3 s). A click or key on
+  the wall unlocks a suspended context. The technician's hint in the waiting picture (`.wall-sound-hint`, `soundHint`):
+  „Zvuk: klikni na stenu" until the context runs and the files have loaded, „Zvuk: súbory sa nenačítali" when the
+  manifest or every clip failed; no hint when all is well.
+- Audio files: apps/web/public/audio/otvaranie/ (committed, ships in the web zip): `manifest.json` (`music: [{file,
+  seconds}]`, `milestones: { "<year>": {file, seconds, text} }`, `photos: { "<archive photo id>": {file, seconds,
+  caption, text} }`; `parseManifest` drops entries without file/length), `hudba-1.mp3`, `m<year>.mp3`, one MP3 per photo.
+  37 sentence clips of 2.97–5.38 s, 2.42 MB; music 276.6 s; the whole ceremony ≈ 269 s (`length` mode; the 20 visible
+  archive photos at the time of the build). Photos added or captions changed in /admin later need a rebuild.
+- Texts: data/otvaranie-texty.json (voice, milestones, photos by id with their caption; approved by the user
+  2026-12-08, names included). The lock data/otvaranie-audio.lock.json records which sentence was made from which text,
+  so both PCs skip unchanged sentences.
+- Generator tools/otvaranie-audio.mjs (ElevenLabs; modes `voices`, `samples`, `build [--voice id] [--music file[,file]]
+  [--force]`, `length [--archive url|file]`, `music --seconds n [--variants 3]`; header documents them). Key:
+  `ELEVENLABS_API_KEY` only in the local `.env`, sent only in the `xi-api-key` header, never printed or committed. The key
+  has no `voices_write`; library voices work by id with `language_code: sk`. Speech is normalised to −16 LUFS, music to −20.
+- Voice: Cassidy `56AoDkrOh6qfVPDXZ7Pt`. The user rejected Simona, Dušan and Andrej; Cassidy was found with
+  `/v1/similar-voices` on a 36 s clip of last year's ball video (from 1:42), isolated with `/v1/audio-isolation`
+  (Juniper `aMSt68OGf4xUZAnLpTU8` and Daniela `IZipF5JhqPlWzpduTV0E` were the next candidates).
+- Music: Eleven Music, 3 variants asked for 280 s; the user chose variant 2, which decodes to only 260 s (< the
+  ceremony's 269 s), so it was slowed by 6 % (the script cannot redo this step; run it on the chosen variant, then
+  `build --music` with the result):
+  `ffmpeg -i <variant-2>.mp3 -af atempo=0.94 <slowed>.mp3` (260 s → 276.6 s), then
+  `node tools/otvaranie-audio.mjs build --music <slowed>.mp3`.
+- Change a sentence or photo: edit data/otvaranie-texty.json (a photo's caption there must equal its caption in
+  /admin), `node tools/otvaranie-audio.mjs build` (only changed sentences are generated and cost credits), commit the
+  files, `npm run build:tuke`, the user uploads the web zip (no API change, no migration).
+- Verified 2026-12-08 (native PC, pane at 1280×720, `/?nahlad=1&zvuk=1&cycle=fast`, local DB; placeholder tones first,
+  then the real audio with 4 local archive photos): manifest + MP3 200 during waiting; waiting shows only the globe and
+  Košice, a light sent meanwhile not drawn; start → opening within ~1 s, camera continuous; music 1.7 s after the start
+  (the 1952 sentence 3 s later), 11 milestone clips once each at their year, ducking 0.35 / 1 per sentence, fade ramp at
+  97.8 s ≈ 8.6 s after the last landing, later rounds with no new sources; a photo's postcard entered at 10.96 s with
+  its sentence at 12.16 s and left at 17.5 s (clip 3.95 + pad + leave); a photo with an edited caption silent; a
+  milestone and a photo sentence never overlap; waiting again from 3D and from 2D clears the globe; started + reload →
+  2D normal opening; manifest removed → „Zvuk: súbory sa nenačítali"; no long tasks at the start (one
+  59 ms mid-opening). The „klikni na stenu" hint could not be tested (the pane's AudioContext runs without a gesture).
+  Real gaps were shorter than planned only where the pane dropped frames (22 fps).
+- Deferred minors: smoke restore reads `show` from an earlier ev; the admin time uses the browser's time zone; /live
+  shows `show` up to 2 s late; useShow reuses `ARCHIVE.firstWaitMs`; the ceremony page ref never resets; `R` during
+  waiting replays an empty reveal; hidden counters follow /live totals; a late postcard (> 0.6 s) can cut a sentence;
+  no Web Audio → the hint never hides; Wall.tsx holds ~110 lines of sound state (could be a `useShowSound` hook);
+  a duplicated sleep helper; ShowAudio untested; a manifest fetch slower than 4 s → silent ceremony without late music;
+  a partly decoded music set plays only the decoded tracks; a redundant fadeOut(1) on cleanup; the texts file's
+  `music[0].seconds` is unused; `length` ignores `--voice`; a music-only lock change was not re-measured; the
+  `ShowManifest.music` type is not a 1–2 tuple.
+
 ## The wall (/) – behaviour as built
 
 **The cycle** (default without `?view`; Wall.tsx `CYCLE`, on site `?hold=<min>`, `?turns=<n>`, test `?cycle=fast` = 15 s
@@ -760,9 +853,22 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   Then, at the user's request, historical photos for the empty years: research on Facebook/Instagram/LinkedIn (the
   user's login), Haló TU, faculty pages (candidates in `.data/fotky-milniky-kandidati.md`), and the archive photos
   feature (section „Archive photos in the opening") on branch `archivne-fotky`.
+  Then, at the user's request (organisers wanted music and spoken info), the ceremonial opening with music and
+  narration (section „Ceremonial opening with music and narration") on branch `slavnostne-otvorenie`: the waiting
+  picture + „Ples práve začína" in /admin (migration 0006), narration (voice Cassidy, 37 clips) and music generated
+  with ElevenLabs and served as static files; built and verified locally, not deployed yet.
 
 ## Open questions / next
 
+- Ceremonial opening (branch `slavnostne-otvorenie`, not merged or deployed): before the upload migration 0006 on both
+  TUKE databases with the user's OK (`npm run db:migrate -- --env .env.tuke`, and `--venue vestibul`; read-only counts
+  before/after unchanged; the ball's event becomes `waiting`, the lobby's `off`), then `npm run build:tuke`, the user
+  uploads both zips; check health + /build.txt, `/audio/otvaranie/manifest.json` 200 and an MP3 200 as `audio/mpeg`
+  from srdcom.tuke.sk, the ball's event `show: 'waiting'`, the lobby's `'off'`. Note: with the ball „Ples prebieha"
+  and `waiting`, visitors see only the dark globe, so set „Pred plesom" or the show off if that is not wanted
+  before the night. The LED PC setup (README „Zvuk na LED stene") and a full rehearsal in the admin preview
+  (`/?nahlad=1&zvuk=1`, with the hall's PA: levels of music vs. sentences) are still to do; after the rehearsal „Pripraviť
+  znova". If archive photos change before the ball, rebuild the audio (a changed caption silences its photo).
 - Production: web + API b96d03d since 2026-12-08 (archive photos; merged to main, tag `pred-archivom` = 2b0220e =
   before). With the user's OK migration 0005 ran on both TUKE databases; read-only counts before/after identical
   (ball: 6 attendances, 0 lights/photos/feedback, 111 audit rows, „Pred plesom" + photos auto; lobby: empty, draft,
