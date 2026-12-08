@@ -472,7 +472,7 @@ ended: the waiting picture and the ceremony run on the flat map (`?view=3d` keep
   behaves as before (`show` missing = off), but `db:seed` fails (its MERGE names `show_state`) and a PATCH of `show`
   fails: run 0006 before seeding or using the new web/API.
 - Admin (Admin.tsx, ball only, while the status is „Pred plesom" or „Ples prebieha"): card „Slávnostné otvorenie":
-  waiting → the hint „Stena ukazuje tmavú mapu sveta, svieti len Košice. QR kód sa ukáže až po skončení otvorenia,
+  waiting → the hint „Stena ukazuje tmavú mapu sveta, svietia len Košice. QR kód sa ukáže až po skončení otvorenia,
   spolu so svetlami hostí." (since feedback 2 (2026-12-08); round 1 said „tmavú točiacu sa zemeguľu a QR kód") and the
   button „Ples práve začína"; started → „Otvorenie spustené o HH:MM." + „Pripraviť znova" (back to waiting, for
   rehearsals); off → „Čaká na začiatok" (switch to waiting). The wall follows within ~2 s.
