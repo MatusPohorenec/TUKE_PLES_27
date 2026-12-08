@@ -1,6 +1,7 @@
 /**
  * The flat map's camera as pure functions (no three.js; tested in zoom.test.ts): how a part of the world fills the
- * screen area, and the ceremonial opening's zoom from the whole world to the start around Košice. The zoom looks even
+ * screen area, where a point of it is on screen, and the ceremonial opening's zoom from the whole world to the start
+ * around Košice. The zoom looks even
  * whatever the screen's shape: the scale changes geometrically (every moment zooms by the same factor at the same
  * pace) about the one point of the map that stays put on screen, so it never kinks where a box stops fitting by its
  * height and starts fitting by its width.
@@ -15,6 +16,17 @@ export interface Shot { scale: number; x: number; y: number }
 /** A box as large as it fits into an area of w × h pixels, its middle in the area's middle. */
 export function fit(box: Box, w: number, h: number): Shot {
   return { scale: Math.min(w / (box.x1 - box.x0), h / (box.y1 - box.y0)), x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2 };
+}
+
+/** The screen area the map is fitted into: its top left corner inside the map's element and its size, in pixels. */
+export interface Area { x: number; y: number; w: number; h: number }
+
+/**
+ * Where a point of the map (scene units) is on screen while the camera shows a shot in an area: pixels from the top
+ * left of the map's element, y down (the shot's middle in the area's middle, scale pixels per unit, north up).
+ */
+export function toScreen(shot: Shot, area: Area, x: number, y: number): { x: number; y: number } {
+  return { x: area.x + area.w / 2 + (x - shot.x) * shot.scale, y: area.y + area.h / 2 - (y - shot.y) * shot.scale };
 }
 
 /** The box of the area's shape that a shot shows (fit() of it gives the shot back). */

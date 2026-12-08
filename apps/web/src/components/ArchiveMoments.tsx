@@ -5,9 +5,11 @@
  * decoded before the opening (useArchive). A postcard rises where it is free (placeCard: never over the title, the
  * counters with the year, the QR code or the buttons; as few lit places covered as possible) and fades out where it
  * is: an archive photo belongs to a year, not to a place, so it does not fly out of a star and the globe never stops
- * or turns for it. One size for all photos of an opening (the smallest that fitted), so they do not jump. Guests'
- * photos and place cards wait while one is up (`stage.archive`); when the lights go out, the scene changes or the
- * page leaves, a shown photo goes at once.
+ * or turns for it. Since feedback 2 fix (2026-12-08) it never covers Košice's star either (its ring is an obstacle,
+ * WallScene.originPoints: on the flat map also along the ceremony's zoom to where it lands): on the zoomed map of the
+ * early decades that star is the only light. One size for all photos of an opening (the smallest that fitted), so
+ * they do not jump. Guests' photos and place cards wait while one is up (`stage.archive`); when the lights go out, the
+ * scene changes or the page leaves, a shown photo goes at once.
  *
  * slotOf: the seconds of a photo's share of the hold, as the opening planned it (holdsOf with the same function;
  * default ARCHIVE.photoSeconds); the postcard is fully in for the slot minus its fly-in, fly-out and the gap. onEnter:
@@ -18,7 +20,7 @@ import { ARCHIVE } from '@ples/shared/constants';
 import type { WallScene } from '../globe/core.ts';
 import type { ReadyArchivePhoto } from '../lib/useArchive.ts';
 import type { Box, Stage } from './PlaceSpotlight.tsx';
-import { pictureSize, placeCard, SCALES, tiltOf } from './postcard.ts';
+import { pictureSize, placeCard, ringBox, SCALES, tiltOf } from './postcard.ts';
 import './photo-moments.css';
 
 const CARD_WAIT_MS = 1500; // a place card on screen gets this long to leave
@@ -92,7 +94,10 @@ export function ArchiveMoments({ scene, photos, stage, obstacles, slotOf, onEnte
         if (!live()) return;
         const el = card.current;
         const lit = [...scene.visibleCoop(), ...scene.guestPlaces()].map(q => scene.screenPoint(q.lat, q.lon)).filter(q => q.facing > 0);
-        const spot = el && placeCard(el.offsetWidth, el.offsetHeight, [], obstaclesRef.current(), lit, flat ? null : scene.disc(),
+        // Košice's star stays visible: on the zoomed map of the early decades it is the only light, and the ceremony's
+        // zoom may still be carrying it to where it lands (its ring an obstacle, so it does not pull the card near)
+        const keep = [...obstaclesRef.current(), ...scene.originPoints().map(ringBox)];
+        const spot = el && placeCard(el.offsetWidth, el.offsetHeight, [], keep, lit, flat ? null : scene.disc(),
           SCALES.filter(s => s <= scale + 1e-9));
         if (el && spot) {
           scale = spot.scale;

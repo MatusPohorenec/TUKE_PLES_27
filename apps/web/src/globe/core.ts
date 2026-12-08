@@ -179,6 +179,16 @@ export abstract class WallScene {
   turnIn(_seconds: number): number { return 0; }
 
   /**
+   * Košice's star on screen (client pixels) while a postcard placed now is up, for an archive photo to keep clear of:
+   * where it is now while it faces the viewer (nothing when it is hidden); the flat map adds its way to where the
+   * ceremonial opening's zoom lands while that flies.
+   */
+  originPoints(): { x: number; y: number }[] {
+    const p = this.screenPoint(ORIGIN.lat, ORIGIN.lon);
+    return p.facing > 0 ? [{ x: p.x, y: p.y }] : [];
+  }
+
+  /**
    * The waiting picture before the ceremonial opening (on) and its end (off): nothing is lit meanwhile (the wall clears
    * the scene); the flat map shows the whole world, still, the globe turns slowly.
    */

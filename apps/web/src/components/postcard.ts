@@ -31,6 +31,12 @@ export function pictureSize(photo: { width: number; height: number }, flat: bool
   return { pw: Math.round(pw), ph: Math.round(ph) };
 }
 
+/**
+ * The box around a light on screen (RING px each way) that a postcard leaves free so the light stays visible: a
+ * guest's light along its way (placeCard's `light`), and Košice's star under an archive photo (ArchiveMoments passes
+ * it with the obstacles, which also keeps it from pulling the postcard towards Košice).
+ */
+export const ringBox = (p: { x: number; y: number }): Box => ({ left: p.x - RING, top: p.y - RING, right: p.x + RING, bottom: p.y + RING });
 export const overlaps = (a: Box, b: Box, pad = 0) => a.left < b.right + pad && a.right > b.left - pad && a.top < b.bottom + pad && a.bottom > b.top - pad;
 export const distance = (x: number, y: number, b: Box) => Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom));
 export const inside = (x: number, y: number, b: Box) => x > b.left && x < b.right && y > b.top && y < b.bottom;
@@ -64,7 +70,7 @@ export function placeCard(w: number, h: number, light: { x: number; y: number }[
     const r0 = Math.max(0, Math.floor(b.top / CELL)), r1 = Math.min(rows, Math.ceil(b.bottom / CELL));
     return sat[r1 * stride + c1]! - sat[r0 * stride + c1]! - sat[r1 * stride + c0]! + sat[r0 * stride + c0]!;
   };
-  const rings: Box[] = light.map(p => ({ left: p.x - RING, top: p.y - RING, right: p.x + RING, bottom: p.y + RING }));
+  const rings: Box[] = light.map(ringBox);
   const near = light[Math.floor(light.length / 2)]; // the postcard stays near the middle of the light's way
   let best: { x: number; y: number; scale: number } | null = null;
   let bestCost = Infinity;

@@ -14,12 +14,13 @@ import type { GlobePlace } from '@ples/shared';
 import { ArcLayer, ARC_SEGMENTS, type ArcPath } from './arcs.ts';
 import { GUEST_ARC_STYLE, GUEST_STAR_WHITE, WallScene, seconds, type CountryFeature } from './core.ts';
 import { StarLayer } from './stars.ts';
-import { between, boxOf, ease, fit, geometric, type Box, type Shot } from './zoom.ts';
+import { between, boxOf, ease, fit, geometric, toScreen, type Area, type Box, type Shot } from './zoom.ts';
 
 type XY = [number, number];
 
 /** ms the ceremonial opening's zoom takes from the whole world to the start around Košice (faceStart) */
 export const START_ZOOM_MS = 6000;
+const ORIGIN_WAY_STEPS = 12; // Košice's way during that zoom as 13 points (an archive photo keeps clear of all of them)
 const WIDTH = 2000; // width of the projected world in scene units
 const CAMERA_Z = 500;
 const Z = { ocean: 0, land: 1, borders: 2, arcs: 3, stars: 4, guests: 4.5 };
@@ -225,7 +226,7 @@ export class MapScene extends WallScene {
   }
 
   /** The screen area the map may use: below the title, above the bottom limit, inside the side gutters. */
-  private area(): { x: number; y: number; w: number; h: number } {
+  private area(): Area {
     const w = this.el.clientWidth, h = this.el.clientHeight;
     const gutter = Math.max(16, Math.min(40, w * 0.03));
     const top = this.title ? this.title.el.getBoundingClientRect().bottom - this.el.getBoundingClientRect().top + 16 : 16;
@@ -276,6 +277,26 @@ export class MapScene extends WallScene {
     const a = this.area();
     this.view = boxOf(this.shotAt(a, seconds()).shot, a.w, a.h);
     this.flight = null;
+  }
+
+  /**
+   * Košice's star on screen while a postcard placed now is up: where it is now and, while the ceremonial opening's zoom
+   * flies, along the rest of the zoom to where it lands (the camera's shots ahead, through zoom.ts toScreen), so the
+   * zoom cannot carry it under an archive photo placed mid-flight (a silent ceremony starts its timeline at once).
+   */
+  override originPoints(): { x: number; y: number }[] {
+    const rect = this.el.getBoundingClientRect();
+    // client pixels per pixel of the element, as screenPoint has them (a scene layer may be scaled while it fades in)
+    const sx = rect.width / Math.max(1, this.el.clientWidth), sy = rect.height / Math.max(1, this.el.clientHeight);
+    const a = this.area();
+    const [ox, oy] = this.lonLat(ORIGIN.lon, ORIGIN.lat);
+    const now = seconds();
+    const end = this.flight ? this.flight.start + START_ZOOM_MS / 1000 : now;
+    const steps = end > now ? ORIGIN_WAY_STEPS : 0;
+    return Array.from({ length: steps + 1 }, (_, i) => {
+      const p = toScreen(this.shotAt(a, steps ? now + ((end - now) * i) / steps : now).shot, a, ox, oy);
+      return { x: rect.left + p.x * sx, y: rect.top + p.y * sy };
+    });
   }
 
   /**

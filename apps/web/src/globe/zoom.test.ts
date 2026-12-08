@@ -2,7 +2,7 @@
 // opening's zoom from the whole world to the start around Košice (eased, the scale geometric, about a fixed point).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { between, boxOf, ease, fit, geometric, type Box, type Shot } from './zoom.ts';
+import { between, boxOf, ease, fit, geometric, toScreen, type Box, type Shot } from './zoom.ts';
 
 const close = (got: number, want: number, eps = 1e-9) => assert.ok(Math.abs(got - want) <= eps * Math.max(1, Math.abs(want)), `${got} ≠ ${want}`);
 const sameShot = (got: Shot, want: Shot, eps = 1e-9) => { close(got.scale, want.scale, eps); close(got.x, want.x, eps); close(got.y, want.y, eps); };
@@ -103,4 +103,40 @@ test('between: equal scales pan straight, in step with the eased progress', () =
 
 test('between: zooming out runs the same path backwards', () => {
   for (const e of steps(10)) sameShot(between(fit(START, W, H), fit(WORLD, W, H), 1 - e), between(fit(WORLD, W, H), fit(START, W, H), e), 1e-9);
+});
+
+// the screen area inside the map's element (below the title, beside the gutters): W × H px from (40, 60)
+const AREA = { x: 40, y: 60, w: W, h: H };
+
+test('toScreen: the shot\'s middle in the area\'s middle, scale px per unit, east to the right, north up', () => {
+  const shot = { scale: 2, x: 30, y: -10 };
+  assert.deepEqual(toScreen(shot, AREA, 30, -10), { x: 540, y: 310 });
+  assert.deepEqual(toScreen(shot, AREA, 31, -10), { x: 542, y: 310 });
+  assert.deepEqual(toScreen(shot, AREA, 30, -9), { x: 540, y: 308 });
+});
+
+test('toScreen: a fitted box fills the area along its binding axis', () => {
+  const world = fit(WORLD, W, H); // the height binds
+  close(toScreen(world, AREA, 0, WORLD.y1).y, AREA.y);
+  close(toScreen(world, AREA, 0, WORLD.y0).y, AREA.y + H);
+  const start = fit(START, W, H); // the width binds
+  close(toScreen(start, AREA, START.x0, 0).x, AREA.x);
+  close(toScreen(start, AREA, START.x1, 0).x, AREA.x + W);
+});
+
+test('toScreen: where the zoom lands the start box\'s middle (Košice) is in the area\'s middle, and it goes there straight', () => {
+  const k = { x: (START.x0 + START.x1) / 2, y: (START.y0 + START.y1) / 2 };
+  const at = (p: number) => toScreen(flight(p), AREA, k.x, k.y);
+  assert.deepEqual(at(1), { x: AREA.x + W / 2, y: AREA.y + H / 2 });
+  const a = at(0), b = at(1);
+  const span = Math.hypot(b.x - a.x, b.y - a.y);
+  let last = 0;
+  for (const p of steps(40)) {
+    const q = at(p);
+    // on the straight line from where it was to where the zoom lands, further along at every step
+    assert.ok(Math.abs((q.x - a.x) * (b.y - a.y) - (q.y - a.y) * (b.x - a.x)) < 1e-6 * span * span, `straight at ${p}`);
+    const along = Math.hypot(q.x - a.x, q.y - a.y);
+    assert.ok(along >= last - 1e-9 && along <= span + 1e-9, `on its way at ${p}`);
+    last = along;
+  }
 });
