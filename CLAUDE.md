@@ -502,8 +502,9 @@ the ball). Branch not merged or deployed yet (see „Open questions / next").
   seconds}]`, `milestones: { "<year>": {file, seconds, text} }`, `photos: { "<archive photo id>": {file, seconds,
   caption, text} }`; `parseManifest` drops entries without file/length), `hudba-1.mp3`, `m<year>.mp3`, one MP3 per photo.
   37 sentence clips of 2.97–5.38 s, 2.42 MB; music 276.6 s; the whole ceremony ≈ 269 s (`length` mode): 11 milestone
-  sentences + 26 photo sentences, one for each of the 26 photos production `/archive` listed at build time (it lists
-  at most 3 per year; 27 were visible in /admin). Photos added or captions changed in /admin later need a rebuild.
+  sentences + 26 photo sentences, one for each of the 26 photos production `/archive` listed at build time (27 were
+  visible in /admin; /archive lists at most 3 per year and 1977 is at that cap; checked 2026-12-08: 26 listed in 20
+  years, all 26 ids match the manifest). Photos added or captions changed in /admin later need a rebuild.
 - Texts: data/otvaranie-texty.json (voice, milestones, photos by id with their caption; approved by the user
   2026-12-08, names included). The lock data/otvaranie-audio.lock.json records which sentence was made from which text,
   so both PCs skip unchanged sentences.
