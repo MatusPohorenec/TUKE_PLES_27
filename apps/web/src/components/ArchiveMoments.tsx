@@ -10,8 +10,8 @@
  * page leaves, a shown photo goes at once.
  *
  * slotOf: the seconds of a photo's share of the hold, as the opening planned it (holdsOf with the same function;
- * default ARCHIVE.photoSeconds); the postcard stays up for the slot minus its fly-in, fly-out and the gap. onShown:
- * the postcard has entered (the ceremonial opening speaks its sentence then).
+ * default ARCHIVE.photoSeconds); the postcard is fully in for the slot minus its fly-in, fly-out and the gap. onEnter:
+ * the postcard starts to fly in (the ceremonial opening speaks its sentence from then on, see photoSlotSeconds).
  */
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { ARCHIVE } from '@ples/shared/constants';
@@ -24,9 +24,9 @@ import './photo-moments.css';
 const CARD_WAIT_MS = 1500; // a place card on screen gets this long to leave
 
 /** photos: the list the running opening planned its holds for (set by Wall right before setCooperation) */
-export function ArchiveMoments({ scene, photos, stage, obstacles, slotOf, onShown }: {
+export function ArchiveMoments({ scene, photos, stage, obstacles, slotOf, onEnter }: {
   scene: WallScene | null; photos: { readonly current: readonly ReadyArchivePhoto[] }; stage: Stage; obstacles: () => Box[];
-  slotOf?: (p: ReadyArchivePhoto) => number; onShown?: (p: ReadyArchivePhoto) => void;
+  slotOf?: (p: ReadyArchivePhoto) => number; onEnter?: (p: ReadyArchivePhoto) => void;
 }) {
   const [shown, setShown] = useState<{ photo: ReadyArchivePhoto; size: { pw: number; ph: number } } | null>(null);
   const card = useRef<HTMLElement>(null);
@@ -40,8 +40,8 @@ export function ArchiveMoments({ scene, photos, stage, obstacles, slotOf, onShow
   obstaclesRef.current = obstacles;
   const slotRef = useRef(slotOf);
   slotRef.current = slotOf;
-  const shownRef = useRef(onShown);
-  shownRef.current = onShown;
+  const enterRef = useRef(onEnter);
+  enterRef.current = onEnter;
 
   useEffect(() => {
     if (!scene) return;
@@ -80,7 +80,8 @@ export function ArchiveMoments({ scene, photos, stage, obstacles, slotOf, onShow
         const slotMs = slot(photo) * 1000;
         const slotStart = slotEnd;
         slotEnd = slotStart + slotMs; // the hold's share of this photo
-        const showMs = slotMs - ARCHIVE.enterMs - ARCHIVE.leaveMs - ARCHIVE.gapMs; // ARCHIVE.showMs for a normal slot
+        // fully in: ARCHIVE.showMs for a normal slot, never less for any slot of photoSlotSeconds (≥ ARCHIVE.photoSeconds)
+        const showMs = Math.max(0, slotMs - ARCHIVE.enterMs - ARCHIVE.leaveMs - ARCHIVE.gapMs);
         // a place card gives way first (it sees stage.archive)
         for (let waited = 0; stage.card && waited < CARD_WAIT_MS; waited += 100) { await sleep(100); if (!live()) return; }
         const flat = scene.flat();
@@ -104,12 +105,10 @@ export function ArchiveMoments({ scene, photos, stage, obstacles, slotOf, onShow
           el.classList.add('on');
           el.animate([{ transform: from, opacity: 0 }, { transform: to, opacity: 1 }],
             { duration: ARCHIVE.enterMs, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+          enterRef.current?.(photo); // its sentence starts with the fly-in
           // rendering and measuring took a moment: shown that much shorter, so it has gone before the year moves on
           const late = Math.min(showMs / 2, Math.max(0, performance.now() - slotStart));
-          await sleep(ARCHIVE.enterMs);
-          if (!live()) return;
-          shownRef.current?.(photo);
-          await sleep(showMs - late);
+          await sleep(ARCHIVE.enterMs + showMs - late);
           if (!live()) return;
           el.animate([{ transform: to, opacity: 1 }, { transform: `${at} scale(${spot.scale * 0.96}) rotate(${tiltOf(photo.id)}deg)`, opacity: 0 }],
             { duration: ARCHIVE.leaveMs, easing: 'cubic-bezier(0.5, 0, 0.75, 0)', fill: 'forwards' });

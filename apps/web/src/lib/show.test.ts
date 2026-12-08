@@ -1,6 +1,7 @@
 // npm test: the pure logic of the ceremonial opening (phase, sentence lookup, photo slot length).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { ARCHIVE } from '@ples/shared/constants';
 import {
   showPhase, sentenceFor, milestoneSentence, photoSlotSeconds, parseManifest, keepClips, sentenceMinimum, yearHolds, soundHint, voiceWait,
   SENTENCE_PAD, type ShowManifest,
@@ -35,10 +36,12 @@ test('milestoneSentence', () => {
   assert.equal(milestoneSentence(null, 1966), null);
 });
 
-test('photoSlotSeconds', () => {
-  assert.equal(photoSlotSeconds(null), 6);
-  assert.equal(photoSlotSeconds({ file: 'x', seconds: 2 }), 6);
-  assert.ok(Math.abs(photoSlotSeconds({ file: 'x', seconds: 7 }) - 10.1) < 1e-9);
+test('photoSlotSeconds: the sentence from the fly-in on, a pause, the fly-out and the gap; at least the normal time', () => {
+  const close = (got: number, want: number) => assert.ok(Math.abs(got - want) < 1e-9, `${got} ≠ ${want}`);
+  assert.equal(photoSlotSeconds(null), ARCHIVE.photoSeconds); // no sentence: the normal time
+  close(photoSlotSeconds({ file: 'x', seconds: 3.95 }), 6); // 3.95 + 0.6 + 0.8 + 0.5 = 5.85 → 6 (was 7.05)
+  close(photoSlotSeconds({ file: 'x', seconds: 7.12 }), 9.02); // 7.12 + 0.6 + 0.8 + 0.5 (was 10.22)
+  assert.equal(photoSlotSeconds({ file: 'x', seconds: 1 }), ARCHIVE.photoSeconds); // a short clip: the normal time
 });
 
 test('parseManifest', () => {

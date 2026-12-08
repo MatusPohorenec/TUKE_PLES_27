@@ -33,11 +33,13 @@ export function milestoneSentence(m: ShowManifest | null, year: number): ShowCli
 /** Silence kept around a sentence, seconds. */
 export const SENTENCE_PAD = 0.6;
 
-/** How long a photo's slot lasts: its normal time, or the sentence with the card's fly-in and fly-out around it. */
+/**
+ * How long a photo's slot lasts: its normal time, or its sentence (spoken from the moment the postcard starts to fly
+ * in), a pause, the card's fly-out and the gap, never shorter than the normal time.
+ */
 export function photoSlotSeconds(sentence: ShowClip | null): number {
   if (!sentence) return ARCHIVE.photoSeconds;
-  return Math.max(ARCHIVE.photoSeconds,
-    (ARCHIVE.enterMs + ARCHIVE.leaveMs) / 1000 + sentence.seconds + SENTENCE_PAD + ARCHIVE.gapMs / 1000);
+  return Math.max(ARCHIVE.photoSeconds, sentence.seconds + SENTENCE_PAD + (ARCHIVE.leaveMs + ARCHIVE.gapMs) / 1000);
 }
 
 /**

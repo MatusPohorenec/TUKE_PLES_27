@@ -200,7 +200,8 @@ export default function Wall() {
     return seconds;
   }, []);
   const archiveSlot = useCallback((p: ReadyArchivePhoto) => openingSlot.current?.(p) ?? ARCHIVE.photoSeconds, []);
-  const archiveShown = useCallback((p: ReadyArchivePhoto) => {
+  /** a photo's postcard starts to fly in: its sentence starts with it (photoSlotSeconds plans the slot so) */
+  const archiveEnter = useCallback((p: ReadyArchivePhoto) => {
     const c = ceremony.current;
     if (c) sayOnce(`photo:${p.id}`, sentenceFor(c.all, p));
   }, [sayOnce]);
@@ -533,7 +534,7 @@ export default function Wall() {
       {!kiosk && <GlobeTooltip scene={scene} host={ref.current} />}
       {!dark && <PlaceSpotlight scene={scene} obstacles={obstacles} stage={stage} />}
       {archiveOn && !dark && (
-        <ArchiveMoments scene={scene} photos={openingArchive} stage={stage} obstacles={obstacles} slotOf={archiveSlot} onShown={archiveShown} />
+        <ArchiveMoments scene={scene} photos={openingArchive} stage={stage} obstacles={obstacles} slotOf={archiveSlot} onEnter={archiveEnter} />
       )}
       {/* the guests' photos come after the ceremonial opening and its guests' finale */}
       {photos && !dark && !ceremonyRunning && ceremonyStep === 'none' && (
