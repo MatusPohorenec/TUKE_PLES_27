@@ -777,6 +777,14 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   the TASR 1951 photo sits at 1952 (the timeline starts there, the caption says 1951). Captions/credits name the
   authors; the prepared files and their list stay off the repo (session scratchpad, `.data/` candidates file).
   Checked: public /archive lists the 20 with CORS, a JPEG without EXIF, the 2D preview shows 1952 and 1956 postcards.
+  Later that day 6 more (the user: events and visits, not only buildings), all from Haló TU: 2012 the 60th
+  anniversary, 2018 President Kiska in the Aula Maxima, 2020 Ulysseus (Brussels) and President Čaputová in TECHNICOM,
+  2022 Expo Dubai and the 70th anniversary assembly: 26 visible in 19 years (+156 s). Too small in Haló TU (ask TUKE for
+  originals): NASA astronaut D. Metcalf-Lindenburger at LF (Oct 2017), Ivan Bella (2018), President Schuster at SvF
+  (18. 4. 2023). 8a8da52 (web only, not yet uploaded): the 2D camera no longer eases out to the world while the wall
+  waits for its data and the archive, so the first opening no longer jumps back in to Košice. Videos of the opening:
+  record with the page clock slowed (scratchpad record_slow.mjs: performance.now/rAF/timers scaled, CDP
+  Animation.setPlaybackRate) and speed the frames up again; in real time the screencast drops to 7–20 fps.
   Facebook photo pages: Chrome blocks repeated `<a download>`; fetching from the fbcdn image page itself works.
   Deferred minors from the final review (2026-12-08): a transient DB error in GET /archive is cached 10 s as empty;
   years past the timeline counted in +X s; the JPEG route ignores ?v; an interrupted play() leaves a pending
