@@ -1,7 +1,8 @@
-// npm test: the timeline of the wall's opening (planYears), with and without archive holds.
+// npm test: the timeline of the wall's opening (planYears), with and without archive holds, and when its light first
+// leaves Europe (firstFarLanding: the globe keeps still until then).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planYears, type TimelinePlace } from './timeline.ts';
+import { firstFarLanding, planYears, type TimelinePlace } from './timeline.ts';
 
 /** The schedule loop of core.ts before the archive (2026-12-08), verbatim: the oracle for "no holds". */
 function oldLoop(start: number, first: number, last: number, perYear: Map<number, TimelinePlace[]>, milestones: Set<number>) {
@@ -87,4 +88,32 @@ test('minimum never shortens a longer year', () => {
   const { years } = planYears({ ...base, perYear: new Map(), milestones: new Set([1957]), holds: new Map(), minimum: new Map([[1957, 1]]) });
   const y = years.find(s => s.year === 1957)!;
   assert.ok(Math.abs(y.end - y.start - 2.4) < 1e-9);
+});
+
+const places: TimelinePlace[] = [
+  { id: 'miskolc', distanceKm: 80 },
+  { id: 'praha', distanceKm: 530 },
+  { id: 'lisboa', distanceKm: 2900 },
+  { id: 'tokyo', distanceKm: 8900 },
+  { id: 'boston', distanceKm: 7100 },
+];
+
+test('firstFarLanding: all near → Infinity', () => {
+  const land = new Map([['miskolc', 14], ['praha', 40], ['lisboa', 90]]);
+  assert.equal(firstFarLanding(places.slice(0, 3), land, 3000), Infinity);
+  assert.equal(firstFarLanding([], new Map(), 3000), Infinity);
+});
+
+test('firstFarLanding: the earliest landing of a far place, whatever lands near before or after it', () => {
+  // an earlier near place (Miskolc 14) and a later near place (Lisboa 130) do not count; Boston lands before Tokyo
+  const land = new Map([['miskolc', 14], ['praha', 40], ['tokyo', 125], ['boston', 110], ['lisboa', 130]]);
+  assert.equal(firstFarLanding(places, land, 3000), 110);
+  // the limit itself is near: a place exactly NEAR_KM away does not start the turning
+  assert.equal(firstFarLanding([{ id: 'x', distanceKm: 3000 }], new Map([['x', 5]]), 3000), Infinity);
+});
+
+test('firstFarLanding: a far place without a landing time is ignored', () => {
+  const land = new Map([['miskolc', 14], ['tokyo', 125]]); // Boston has no landing
+  assert.equal(firstFarLanding(places, land, 3000), 125);
+  assert.equal(firstFarLanding(places, new Map([['miskolc', 14]]), 3000), Infinity);
 });

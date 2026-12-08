@@ -52,3 +52,19 @@ export function planYears({ start, first, last, perYear, milestones, holds, mini
   }
   return { years, land };
 }
+
+/**
+ * When the first place farther than `nearKm` from Košice lands (seconds on the scene's clock), Infinity if none does.
+ * The globe keeps still on Europe until shortly before then: for decades the light reaches only Central Europe (before
+ * 1990 Miskolc, Praha, Budapest, Jena), and an opening lasts minutes since the archive photos. A place without a landing
+ * time is left out.
+ */
+export function firstFarLanding(places: readonly TimelinePlace[], land: ReadonlyMap<string, number>, nearKm: number): number {
+  let first = Infinity;
+  for (const p of places) {
+    if (p.distanceKm <= nearKm) continue;
+    const at = land.get(p.id);
+    if (at !== undefined && at < first) first = at;
+  }
+  return first;
+}

@@ -100,3 +100,21 @@ test('soundHint: until unlocked and loaded; failed files say so', () => {
   assert.equal(soundHint({ running: true, files: 'failed' }), 'Zvuk: súbory sa nenačítali');
   assert.equal(soundHint({ running: false, files: 'failed' }), 'Zvuk: súbory sa nenačítali');
 });
+
+test('parseManifest: the intro only when it has a file and a length', () => {
+  const intro = { file: 'intro.mp3', seconds: 12.5, text: 'Úvod.' };
+  assert.deepEqual(parseManifest({ intro })?.intro, intro);
+  assert.deepEqual(parseManifest({ intro: { file: 'intro.mp3', seconds: 9 } })?.intro, { file: 'intro.mp3', seconds: 9, text: '' });
+  for (const bad of [null, 'intro.mp3', { file: '', seconds: 3 }, { file: 'intro.mp3' }, { file: 'intro.mp3', seconds: 0 }, { seconds: 4 }]) {
+    const m = parseManifest({ intro: bad, music: [] })!;
+    assert.equal('intro' in m, false, JSON.stringify(bad));
+  }
+  assert.equal('intro' in parseManifest({})!, false);
+});
+
+test('keepClips: the intro stays only when it has decoded, with its decoded length', () => {
+  const m: ShowManifest = { music: [], intro: { file: 'intro.mp3', seconds: 12, text: 'Úvod.' }, milestones: {}, photos: {} };
+  assert.deepEqual(keepClips(m, f => (f === 'intro.mp3' ? 12.4 : null)).intro, { file: 'intro.mp3', seconds: 12.4, text: 'Úvod.' });
+  assert.equal('intro' in keepClips(m, () => null), false);
+  assert.equal('intro' in keepClips({ music: [], milestones: {}, photos: {} }, () => 3), false);
+});

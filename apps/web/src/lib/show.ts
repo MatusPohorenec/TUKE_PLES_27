@@ -12,9 +12,10 @@ export function showPhase(i: { show: ShowState; status: EventStatus; sawWaiting:
 }
 
 export interface ShowClip { file: string; seconds: number }
-/** music: 1–2 tracks, crossfaded */
+/** music: 1–2 tracks, crossfaded; intro: a few words about TUKE after the music's opening, before the timeline starts */
 export interface ShowManifest {
   music: ShowClip[];
+  intro?: ShowClip & { text: string };
   milestones: Record<string, ShowClip & { text: string }>;
   photos: Record<string, ShowClip & { caption: string; text: string }>;
 }
@@ -55,13 +56,15 @@ const textOf = (v: unknown, key: string) => {
 
 /**
  * The fetched manifest.json, checked: entries without a file name or a length are left out, a missing part is empty
- * (music may also be one clip instead of a list). null if it is no object at all, so lookups never throw.
+ * (music may also be one clip instead of a list), the intro is there only when it is valid. null if it is no object at
+ * all, so lookups never throw.
  */
 export function parseManifest(json: unknown): ShowManifest | null {
   if (!json || typeof json !== 'object' || Array.isArray(json)) return null;
   const raw = json as Record<string, unknown>;
   const list = Array.isArray(raw.music) ? raw.music : raw.music ? [raw.music] : [];
   const music = list.map(clipOf).filter((c): c is ShowClip => c !== null);
+  const intro = clipOf(raw.intro);
   const entries = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.entries(v) : []);
   const milestones: ShowManifest['milestones'] = {};
   for (const [year, v] of entries(raw.milestones)) {
@@ -74,7 +77,7 @@ export function parseManifest(json: unknown): ShowManifest | null {
     const caption = c && (v as Record<string, unknown>).caption;
     if (c && typeof caption === 'string') photos[id] = { ...c, caption, text: textOf(v, 'text') };
   }
-  return { music, milestones, photos };
+  return { music, ...(intro ? { intro: { ...intro, text: textOf(raw.intro, 'text') } } : {}), milestones, photos };
 }
 
 /**
@@ -89,8 +92,10 @@ export function keepClips(m: ShowManifest, durationOf: (file: string) => number 
   };
   const pick = <T extends ShowClip>(r: Record<string, T>) =>
     Object.fromEntries(Object.entries(r).flatMap(([k, c]) => { const k2 = keep(c); return k2 ? [[k, k2]] : []; })) as Record<string, T>;
+  const intro = m.intro ? keep(m.intro) : null;
   return {
     music: m.music.map(keep).filter((c): c is ShowClip => c !== null).slice(0, MAX_TRACKS),
+    ...(intro ? { intro } : {}),
     milestones: pick(m.milestones),
     photos: pick(m.photos),
   };
