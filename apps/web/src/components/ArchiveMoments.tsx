@@ -66,8 +66,10 @@ export function ArchiveMoments({ scene, photos, stage, obstacles }: {
       const list = photosRef.current.filter(p => p.year === year).slice(0, ARCHIVE.perYear);
       if (!list.length) return;
       stage.archive = true;
+      const holdStart = performance.now();
       for (const [i, photo] of list.entries()) {
-        const slotEnd = performance.now() + ARCHIVE.photoSeconds * 1000; // the hold's share of this photo
+        const slotStart = holdStart + i * ARCHIVE.photoSeconds * 1000;
+        const slotEnd = slotStart + ARCHIVE.photoSeconds * 1000; // the hold's share of this photo
         // a place card gives way first (it sees stage.archive)
         for (let waited = 0; stage.card && waited < CARD_WAIT_MS; waited += 100) { await sleep(100); if (!live()) return; }
         const flat = scene.flat();
@@ -91,7 +93,9 @@ export function ArchiveMoments({ scene, photos, stage, obstacles }: {
           el.classList.add('on');
           el.animate([{ transform: from, opacity: 0 }, { transform: to, opacity: 1 }],
             { duration: ARCHIVE.enterMs, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
-          await sleep(ARCHIVE.enterMs + ARCHIVE.showMs);
+          // rendering and measuring took a moment: shown that much shorter, so it has gone before the year moves on
+          const late = Math.min(ARCHIVE.showMs / 2, Math.max(0, performance.now() - slotStart));
+          await sleep(ARCHIVE.enterMs + ARCHIVE.showMs - late);
           if (!live()) return;
           el.animate([{ transform: to, opacity: 1 }, { transform: `${at} scale(${spot.scale * 0.96}) rotate(${tiltOf(photo.id)}deg)`, opacity: 0 }],
             { duration: ARCHIVE.leaveMs, easing: 'cubic-bezier(0.5, 0, 0.75, 0)', fill: 'forwards' });

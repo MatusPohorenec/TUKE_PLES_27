@@ -141,7 +141,8 @@ export default function Wall() {
 
   // the cycle: opening, hold (the map: a while; the globe: a few turns), the lights go out, the other view
   useEffect(() => {
-    if (fixedView || !scene || !data) return;
+    // the opening waits for the archive (at most ARCHIVE.firstWaitMs): the cycle starts with it, not before
+    if (fixedView || !scene || !data || !archive.settled) return;
     // right after the view changed the old scene is still the current one: wait for the new one
     if (view === '3d' ? !(scene instanceof GlobeScene) : !(scene instanceof MapScene)) return;
     const timing = cycleTiming();
@@ -176,7 +177,7 @@ export default function Wall() {
       setCycleView(v => (v === '2d' ? '3d' : '2d'));
     })();
     return () => { cancelled = true; for (const id of timers) clearTimeout(id); };
-  }, [fixedView, scene, data, view]);
+  }, [fixedView, scene, data, view, archive.settled]);
 
   useEffect(() => {
     if (!switching) return;
