@@ -44,6 +44,7 @@ export const eventInfo = (ev: EventRow): EventInfo => ({
   slug: ev.slug, name: ev.name, status: ev.status, requiresCode: Boolean(ev.code_hash), displayScene: ev.display_scene,
   // without migration 0004 the column is missing: no photos
   photos: ev.photo_mode ?? 'off',
+  archive: ev.archive_on ?? false, // undefined before migration 0005
 });
 
 /** The access code of the QR link, when the event has one. */

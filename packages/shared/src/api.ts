@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  DISPLAY_SCENES, EVENT_STATUSES, FACULTIES, LIMITS, PERSON_ROLES, PHOTO_MODES, PHOTO_STATUSES, VISIT_KINDS,
+  ARCHIVE, TUKE_FOUNDED, DISPLAY_SCENES, EVENT_STATUSES, FACULTIES, LIMITS, PERSON_ROLES, PHOTO_MODES, PHOTO_STATUSES, VISIT_KINDS,
   type DisplayScene, type EventStatus, type GateState, type GroupCode, type PhotoKind, type PhotoMode, type PhotoStatus, type VisitKind,
 } from './constants.ts';
 
@@ -57,11 +57,26 @@ export const EventPatchSchema = z.object({
   /** New access code printed in the QR link; empty string removes the code. */
   code: z.string().trim().max(64).optional(),
   photos: z.enum(PHOTO_MODES).optional(),
+  /** archive photos in the wall's opening on/off */
+  archive: z.boolean().optional(),
 });
 export type EventPatch = z.infer<typeof EventPatchSchema>;
 
 export const PinPatchSchema = z.object({ status: z.enum(['visible', 'hidden']) });
 export const PhotoPatchSchema = z.object({ status: z.enum(PHOTO_STATUSES) });
+/**
+ * An archive photo's fields (POST /admin/archive, multipart: `meta` = this as JSON, `photo` and `thumb` = JPEG files;
+ * PATCH /admin/archive/:id: any of them, as JSON or with new files as multipart).
+ */
+export const ArchiveMetaSchema = z.object({
+  year: z.number().int().min(TUKE_FOUNDED).max(ARCHIVE.maxYear),
+  caption: z.string().trim().min(2).max(ARCHIVE.captionChars),
+  credit: z.string().trim().max(ARCHIVE.creditChars).optional(),
+  sort: z.number().int().min(0).max(999).optional(),
+});
+export type ArchiveMeta = z.infer<typeof ArchiveMetaSchema>;
+export const ArchivePatchSchema = ArchiveMetaSchema.partial().extend({ hidden: z.boolean().optional() });
+export type ArchivePatch = z.infer<typeof ArchivePatchSchema>;
 export const FeedbackPatchSchema = z.object({ status: z.enum(['new', 'accepted', 'rejected', 'done']) });
 
 // ---------- responses
@@ -123,6 +138,8 @@ export interface EventInfo {
   displayScene: DisplayScene;
   /** guests' photos: off, review (shown once approved), auto (shown at once) */
   photos: PhotoMode;
+  /** archive photos in the wall's opening */
+  archive: boolean;
 }
 
 export interface LivePin {
@@ -184,6 +201,12 @@ export interface SummaryResponse { event: EventInfo; cursor: number; places: Sum
 export interface SubmitResponse { submissionId: string; pins: LivePin[]; undoUntil: string }
 
 export interface PhotoUploadResponse { id: string; status: PhotoStatus; undoUntil: string }
+
+/** An archive photo in the opening. `v` changes whenever the photo changes (part of its image URL). */
+export interface ArchivePhoto { id: string; year: number; caption: string; credit: string | null; width: number; height: number; sort: number; v: string }
+/** GET /events/:slug/archive: the visible photos, at most ARCHIVE.perYear per year, in the order of the timeline. */
+export interface ArchiveList { on: boolean; photos: ArchivePhoto[] }
+export interface AdminArchivePhoto extends ArchivePhoto { hidden: boolean; createdAt: string }
 
 export interface AdminPin extends LivePin { status: 'visible' | 'hidden'; role: string | null; faculty: string | null }
 export interface AdminPhoto extends Omit<WallPhoto, 'approvedAt'> { status: PhotoStatus; approvedAt: string | null }

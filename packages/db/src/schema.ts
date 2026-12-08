@@ -128,6 +128,8 @@ export interface EventsTable {
   updated_at: CreatedAt;
   /** off: no photos · review: on the wall once an admin approved them · auto: at once */
   photo_mode: ColumnType<PhotoMode, PhotoMode | undefined, PhotoMode>;
+  /** archive photos in the wall's opening on/off (migration 0005; undefined on an older database) */
+  archive_on: ColumnType<boolean, boolean | undefined, boolean>;
 }
 
 /** One sent form. Holds the optional facts about the person; no name, no e-mail. */
@@ -199,6 +201,24 @@ export interface PhotosTable {
 }
 
 /** Comments from reviewers (pripomienky) sent from the prototype. */
+/** Archive photos of TUKE shown at their year during the wall's opening (migration 0005). */
+export interface ArchivePhotosTable {
+  id: Generated<string>;
+  event_id: number;
+  year: number;
+  caption: string;
+  credit: string | null;
+  sort: ColumnType<number, number | undefined, number>;
+  hidden: ColumnType<boolean, boolean | undefined, boolean>;
+  width: number;
+  height: number;
+  image: Buffer;
+  thumb: Buffer;
+  created_at: CreatedAt;
+  /** bumped on every change: the cache key of the image URLs */
+  updated_at: ColumnType<Date, Date | undefined, Date>;
+}
+
 export interface FeedbackTable {
   id: Generated<number>;
   page: string;
@@ -212,7 +232,8 @@ export type FeedbackStatus = 'new' | 'accepted' | 'rejected' | 'done';
 
 export interface AdminAuditTable {
   id: Generated<number>;
-  /** login_ok, login_fail, event_update, pin_status, feedback_status, attendee_delete, photo_status, photo_delete, photos_delete_all */
+  /** login_ok, login_fail, event_update, pin_status, feedback_status, attendee_delete, photo_status, photo_delete, photos_delete_all,
+   *  archive_add, archive_edit, archive_delete */
   action: string;
   target: string | null;
   payload: JsonText | null;
@@ -247,6 +268,7 @@ export interface Database {
   pins: PinsTable;
   attendees: AttendeesTable;
   photos: PhotosTable;
+  archive_photos: ArchivePhotosTable;
   feedback: FeedbackTable;
   admin_audit: AdminAuditTable;
   app_settings: AppSettingsTable;

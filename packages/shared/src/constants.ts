@@ -198,3 +198,29 @@ export const LIMITS = {
   /** newest approved photos in the live feed; the wall loads the whole list when the count changes otherwise */
   photoWindow: 12,
 } as const;
+
+/**
+ * Archive photos of TUKE in the wall's opening: when the timeline reaches a year with photos it holds and shows them
+ * one at a time, at most `perYear` per year. One photo takes `photoSeconds` = enter + show + leave + gap. The first
+ * opening after the wall loads waits at most `firstWaitMs` for them (later openings never wait).
+ */
+export const ARCHIVE = {
+  perYear: 3,
+  photoSeconds: 6,
+  enterMs: 1200,
+  showMs: 3500,
+  leaveMs: 800,
+  gapMs: 500,
+  perVenue: 300,
+  firstWaitMs: 5000,
+  captionChars: 200,
+  creditChars: 200,
+  maxYear: 2100,
+} as const;
+
+/** Seconds the archive adds to an opening: every year holds for its photos, at most ARCHIVE.perYear of them. */
+export function archiveHoldSeconds(countsPerYear: ReadonlyMap<number, number>): number {
+  let total = 0;
+  for (const n of countsPerYear.values()) total += Math.min(ARCHIVE.perYear, n) * ARCHIVE.photoSeconds;
+  return total;
+}
