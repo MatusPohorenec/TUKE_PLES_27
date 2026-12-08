@@ -156,7 +156,7 @@ export class GlobeScene extends WallScene {
   }
 
   /** The waiting picture before the ceremonial opening: nothing is lit, the globe turns at its base speed. */
-  setWaiting(on: boolean): void {
+  override setWaiting(on: boolean): void {
     const r = this.rotation;
     r.waiting = on;
     if (!on) return;
@@ -169,7 +169,7 @@ export class GlobeScene extends WallScene {
    * The ceremonial opening starts: the globe turns from wherever the waiting picture left it to START_VIEW (Košice in
    * the middle) and keeps still there until its reveal lets it turn.
    */
-  faceStart(): void {
+  override faceStart(): void {
     this.rotation.parked = true;
     this.turnHome(START_TURN_MS);
   }

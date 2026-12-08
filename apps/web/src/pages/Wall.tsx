@@ -10,13 +10,15 @@
  * The opening holds at the years that have archive photos of TUKE (uploaded in /admin) and shows them; ?archive=0
  * leaves them out (the opening then runs as before).
  *
- * The ceremonial opening (the event's `show`, useShow): while it is `waiting` the wall shows the dark globe turning,
- * nothing lit or counted, only the title and the QR (also over ?view=2d); when the admin starts it, this page plays the
- * opening on that globe and the cycle goes on from there (its turns, then the flat map). At the start the globe turns
- * to its home view over Europe (GlobeScene.faceStart) and stays still until the light leaves Europe; the QR panel,
- * the guests' lights, their counter and their photos stay away until the ceremony has ended (its timeline through,
- * the sentence speaking then finished, CEREMONY_TAIL). Then the guests' lights fly in as its own finale while the QR
- * panel and the guests' counter fade back in. A page opened after the start runs as normal.
+ * The ceremonial opening (the event's `show`, useShow): while it is `waiting` the wall shows the dark world map from
+ * above, still, with only Košice's star and the title (nothing counted, no QR; ?view=3d: the dark globe turning);
+ * when the admin starts it, this page plays the opening there and the cycle goes on from it (the map's hold, then the
+ * globe). At the start the map zooms in to Košice over START_ZOOM_MS (MapScene.faceStart, during the music's opening)
+ * and widens with the light as in every opening (the globe turns to its home view over Europe, GlobeScene.faceStart,
+ * and stays still until the light leaves Europe). The QR panel (a phone's join button) stays away from the waiting
+ * picture on, the guests' lights, their counter and their photos from the start, until the ceremony has ended (its
+ * timeline through, the sentence speaking then finished, CEREMONY_TAIL). Then the guests' lights fly in as its own
+ * finale while the QR panel and the guests' counter fade in. A page opened after the start runs as normal.
  *
  * Sound only with ?zvuk=1 (the LED playback PC): during the waiting picture the wall loads the music and the spoken
  * sentences (public/audio/otvaranie, ShowAudio) and, while the browser keeps audio locked, shows a small hint (a click
@@ -24,8 +26,9 @@
  * recorded), then the timeline with a sentence at each milestone and archive photo (each once), holding the timeline
  * for them; the music fades once the guests' finale has landed (with no guests, after the tail). A start while the
  * files are still decoding waits for them a moment (SOUND_WAIT_MS); meanwhile the waiting picture stays (`holding`),
- * the globe already turning home. Every other opening is silent with the normal timing, and so is the ceremony when
- * audio is still locked or nothing loaded (it keeps the ceremony's picture: no QR or guests until its end).
+ * the map already zooming in (the globe turning home). Every other opening is silent with the normal timing, and so
+ * is the ceremony when audio is still locked or nothing loaded (it keeps the ceremony's picture: no QR or guests until
+ * its end).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ARCHIVE, ORIGIN } from '@ples/shared/constants';
@@ -45,7 +48,7 @@ import { useGlobeData } from '../lib/useGlobeData.ts';
 import { useGuests } from '../lib/useGuests.ts';
 import { useShow } from '../lib/useShow.ts';
 import {
-  keepClips, milestoneSentence, parseManifest, photoSlotSeconds, sentenceFor, sentenceMinimum, soundHint, voiceWait, SENTENCE_PAD,
+  keepClips, milestoneSentence, parseManifest, photoSlotSeconds, sentenceFor, sentenceMinimum, soundHint, voiceWait, wallView, SENTENCE_PAD,
   type ShowClip, type ShowManifest, type SoundFiles,
 } from '../lib/show.ts';
 import { ShowAudio } from '../lib/showAudio.ts';
@@ -122,7 +125,7 @@ export default function Wall() {
   const showInfo = useShow(guests.event);
   const waiting = showInfo.known && showInfo.phase === 'waiting';
   // the ceremony has been started but waits for its sound (decoding, the music's intro, the intro sentence): the
-  // waiting picture's globe, turned to Košice, with only Košice's star
+  // waiting picture's map, zoomed in to Košice (the globe turned to it), with only Košice's star
   const [holding, setHolding] = useState(false);
   const dark = waiting || holding;
   /** the next opening is the ceremony (set by the waiting picture, taken by the opening) */
@@ -133,16 +136,18 @@ export default function Wall() {
   // before the opening has taken it, so no guest light reaches the scene in between.
   const [ceremonyStep, setCeremonyStep] = useState<'none' | 'running' | 'guests'>('none');
   const ceremonyRunning = ceremonyStep === 'running' || (ceremonyNext.current && showInfo.phase === 'ceremony');
-  /** read by the cycle (its turns count once the ceremony has ended) and by the cards' obstacles (no QR panel meanwhile) */
+  /** read by the cycle: its hold (the map) or its turns (the globe) count once the ceremony has ended */
   const ceremonyOn = useRef(false);
   ceremonyOn.current = ceremonyRunning;
-  // a page that has shown the ceremony opens it on the globe and runs the cycle from there (?view=2d included)
-  const ceremonyPage = useRef(false);
-  if (showInfo.phase !== 'normal') ceremonyPage.current = true;
-  const fixedView: View | null = ceremonyPage.current && queryView === '2d' ? null : queryView;
-  // no scene until the phase is known: a page that opens in the waiting picture starts on the globe right away
-  const view: View | null = !showInfo.known ? null : waiting ? '3d' : fixedView ?? cycleView;
-  const { ref, scene } = useGlobeScene({ view });
+  // the QR panel and a phone's join button wait for the end of the ceremonial opening: hidden in the waiting picture
+  // and during the ceremony, back with the guests' finale (no obstacle for cards meanwhile)
+  const joinHidden = dark || ceremonyRunning;
+  const joinAway = useRef(false);
+  joinAway.current = joinHidden;
+  // no scene until the phase is known; the waiting picture and the ceremony after it run on the flat map unless ?view
+  // keeps one view (a page that opens in the waiting picture starts on the whole world right away, wide)
+  const view = wallView({ known: showInfo.known, waiting, fixed: queryView, cycle: cycleView });
+  const { ref, scene } = useGlobeScene({ view, wide: waiting });
   useEffect(() => { setGuestScene(showInfo.known && !dark && !ceremonyRunning ? scene : null); }, [scene, showInfo.known, dark, ceremonyRunning]);
   /** the cycle has changed the scene: the next openings start after the cross-fade */
   const switched = useRef(false);
@@ -232,11 +237,12 @@ export default function Wall() {
   }, [year]);
 
   // the waiting picture: nothing lit or counted (also when the admin prepares it again after a start); the next
-  // opening is the ceremony on the globe, with no cross-fade delay, and the cycle goes on from the globe
+  // opening is the ceremony on the flat map (?view=3d: the globe), with no cross-fade delay, and the cycle goes on
+  // from the map
   useEffect(() => {
     if (!waiting) return;
     switched.current = false;
-    setCycleView('3d');
+    setCycleView('2d');
     // a rehearsal („Pripraviť znova"): silence, and the next start speaks everything again
     audio.current?.stop();
     ceremony.current = null;
@@ -245,15 +251,16 @@ export default function Wall() {
     void reloadArchive.current(); // decodes the photos uploaded before the waiting; the start reloads once more
   }, [waiting]);
   useEffect(() => {
-    // after the guests are taken from the scene, so an answer still on its way draws nothing over the clean globe
+    // after the guests are taken from the scene, so an answer still on its way draws nothing over the clean map
     if (!waiting || !scene || guestScene) return;
     scene.onCoopChange = setVisible;
     scene.onYear = onYear;
     scene.setCooperation([]);
     scene.setGuests([]);
   }, [waiting, scene, guestScene, onYear]);
-  // the waiting picture turns the globe; from the ceremony's start it keeps still (GlobeScene.faceStart) until its reveal
-  useEffect(() => { if (scene instanceof GlobeScene) scene.setWaiting(waiting); }, [scene, waiting]);
+  // the waiting picture shows the whole world on the flat map (the globe turns); at the ceremony's start both go to
+  // Košice (faceStart: the map zooms in, the globe turns) and keep still there until its reveal moves them
+  useEffect(() => { scene?.setWaiting(waiting); }, [scene, waiting]);
 
   // ?zvuk=1: the audio is decoded during the waiting picture (once per page), so the start loads nothing
   useEffect(() => {
@@ -316,10 +323,11 @@ export default function Wall() {
       return () => { cancelled = true; };
     }
 
-    // the ceremonial opening: the globe turns to Košice (during the music's intro), the QR panel and the guests stay
-    // away until it has ended. With sound the clips that decoded set its timing (a year waits for its sentence, a photo
-    // stays up for its sentence); without (no ?zvuk=1, audio still locked, nothing loaded) it keeps the normal timing.
-    if (scene instanceof GlobeScene) scene.faceStart();
+    // the ceremonial opening: the flat map zooms in to Košice (the globe turns to it) during the music's opening, the QR
+    // panel and the guests stay away until it has ended. With sound the clips that decoded set its timing (a year waits
+    // for its sentence, a photo stays up for its sentence); without (no ?zvuk=1, audio still locked, nothing loaded) it
+    // keeps the normal timing (its timeline starts at once: the map's zoom flies on into it).
+    scene.faceStart();
     setCeremonyStep('running');
     const a = sound && audio.current?.unlocked() ? audio.current : null;
     const loaded = a ? audioLoaded.current : null;
@@ -379,7 +387,7 @@ export default function Wall() {
       cancelled = true;
       for (const id of timers) clearTimeout(id);
       setHolding(false);
-      setCeremonyStep('none'); // e.g. „Pripraviť znova": the waiting picture shows the QR panel again
+      setCeremonyStep('none'); // e.g. „Pripraviť znova": back to the waiting picture (which keeps the QR panel away)
       // the opening was replaced (or the waiting picture is back): no sound runs on into the next one
       if (a && musicOn) a.fadeOut(1);
       if (a && ceremony.current?.audio === a) ceremony.current = null;
@@ -389,7 +397,7 @@ export default function Wall() {
   // the cycle: opening, hold (the map: a while; the globe: a few turns), the lights go out, the other view
   useEffect(() => {
     // the opening waits for the archive (at most ARCHIVE.firstWaitMs): the cycle starts with it, not before
-    if (fixedView || !scene || !data || !archive.settled || !showInfo.known || waiting) return;
+    if (queryView || !scene || !data || !archive.settled || !showInfo.known || waiting) return;
     // right after the view changed the old scene is still the current one: wait for the new one
     if (view === '3d' ? !(scene instanceof GlobeScene) : !(scene instanceof MapScene)) return;
     const timing = cycleTiming();
@@ -401,8 +409,9 @@ export default function Wall() {
     });
     const until = async (done: () => boolean) => { while (!cancelled && !done()) await sleep(1000); };
     (async () => {
-      // a ceremony waiting for its sound has not begun yet (its globe is still the waiting picture); the turns count
-      // once the ceremony has ended (its guests' finale flies during the first turn, as after any opening)
+      // a ceremony waiting for its sound has not begun yet (its map still shows only Košice); the hold (the map) or
+      // the turns (the globe) count once the ceremony has ended (its guests' finale flies as they begin, as after any
+      // opening)
       await until(() => begun.current && !scene.revealing() && !ceremonyOn.current);
       if (scene instanceof GlobeScene) {
         scene.resetTurns();
@@ -426,7 +435,7 @@ export default function Wall() {
       setCycleView(v => (v === '2d' ? '3d' : '2d'));
     })();
     return () => { cancelled = true; for (const id of timers) clearTimeout(id); };
-  }, [fixedView, scene, data, view, archive.settled, showInfo.known, waiting]);
+  }, [queryView, scene, data, view, archive.settled, showInfo.known, waiting]);
 
   useEffect(() => {
     if (!switching) return;
@@ -477,9 +486,9 @@ export default function Wall() {
   }, []);
 
   // what the cards keep clear of: the title text while it is visible, the counters, the QR code (not while the
-  // ceremonial opening has hidden it) and the buttons
+  // ceremonial opening keeps it away) and the buttons
   const obstacles = useCallback(
-    (): Box[] => [...titleBoxes(), ...boxesOf(['.wall-stats', ...(ceremonyOn.current ? [] : ['.wall-join']), '.wall-nav', '.feedback-open'])],
+    (): Box[] => [...titleBoxes(), ...boxesOf(['.wall-stats', ...(joinAway.current ? [] : ['.wall-join']), '.wall-nav', '.feedback-open'])],
     [titleBoxes],
   );
 
@@ -571,7 +580,7 @@ export default function Wall() {
       </section>
 
       {collecting && (
-        <aside className="wall-join" ref={joinRef} aria-hidden={ceremonyRunning || undefined}>
+        <aside className="wall-join" ref={joinRef} aria-hidden={joinHidden || undefined}>
           <QrCode value={joinUrl} size={kiosk ? 150 : 112} plain={queryParam('qr') === 'plain'} />
           <div>
             <b>Pridaj svoje svetlo</b>
@@ -585,7 +594,12 @@ export default function Wall() {
         </aside>
       )}
 
-      {phoneJoin && <Link className="button wall-join-phone" href={`/zapoj-sa${code ? `?k=${encodeURIComponent(code)}` : ''}`}>Pridaj svoje svetlo</Link>}
+      {phoneJoin && (
+        <Link
+          className="button wall-join-phone" href={`/zapoj-sa${code ? `?k=${encodeURIComponent(code)}` : ''}`}
+          aria-hidden={joinHidden || undefined} tabIndex={joinHidden ? -1 : undefined}
+        >Pridaj svoje svetlo</Link>
+      )}
 
       {!kiosk && (
         <nav className="wall-nav">

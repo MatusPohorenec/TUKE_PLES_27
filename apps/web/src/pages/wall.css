@@ -34,8 +34,9 @@
   transform: scale(var(--join-scale, 1)); transform-origin: top right; transition: transform 0.6s ease, opacity 0.7s ease;
 }
 .wall.view-2d:not(.kiosk) .wall-join { top: calc(env(safe-area-inset-top, 0px) + 70px); }
-/* the ceremonial opening: the QR panel (on a phone the join button) leaves at its start and comes back at its end,
-   when the guests' lights fly in (the waiting picture before it shows the QR) */
+/* the ceremonial opening: the QR panel (on a phone the join button) stays away through the waiting picture and the
+   ceremony and comes at its end, when the guests' lights fly in */
+.wall.waiting .wall-join, .wall.waiting .wall-join-phone,
 .wall.ceremony .wall-join, .wall.ceremony .wall-join-phone { opacity: 0; pointer-events: none; transition: opacity 1s ease; }
 .wall-join b { display: block; font: italic 600 clamp(20px, 1.8vw, 30px)/1.1 var(--font-display); color: var(--warm); }
 .wall-join span { display: block; color: var(--silver-dim); font-size: 13px; margin-top: 4px; }

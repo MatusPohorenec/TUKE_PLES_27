@@ -16,13 +16,17 @@ const loadCountries = () => (countries ??= fetch('/geo/countries-110m.json').the
  * Mounts the scene into the returned ref; the scene is null until the country outlines are loaded. Each scene lives
  * in its own layer inside the ref: when the view changes, the new scene fades in over the old one, which is
  * disposed once it has faded out (the flat map turns into the globe and back). view null: no scene yet (the wall
- * waits for the event, which decides between the flat map and the globe).
+ * waits for the event, which decides between the flat map and the globe). wide: a new flat map starts on the whole
+ * world (the wall's waiting picture) instead of around Košice, so not even its first frame shows Europe close up.
  */
-export function useGlobeScene(opts: { autoRotateSpeed?: number; altitude?: number; view?: View | null } = {}) {
+export function useGlobeScene(opts: { autoRotateSpeed?: number; altitude?: number; view?: View | null; wide?: boolean } = {}) {
   const ref = useRef<HTMLDivElement>(null);
   const [scene, setScene] = useState<WallScene | null>(null);
   const view = opts.view === undefined ? '3d' : opts.view;
   const leaving = useRef(new Set<{ scene: WallScene; timer: number }>());
+  // read when a scene is made (a change makes none)
+  const wide = useRef(false);
+  wide.current = opts.wide ?? false;
 
   useEffect(() => {
     if (view === null) return;
@@ -36,7 +40,7 @@ export function useGlobeScene(opts: { autoRotateSpeed?: number; altitude?: numbe
     loadCountries().then(features => {
       if (!alive || !host) return;
       host.appendChild(layer);
-      created = view === '2d' ? new MapScene(layer, features) : new GlobeScene(layer, features, opts);
+      created = view === '2d' ? new MapScene(layer, features, { wide: wide.current }) : new GlobeScene(layer, features, opts);
       setScene(created);
       // two frames: the layer is in the page at opacity 0 before it starts to fade in
       requestAnimationFrame(() => requestAnimationFrame(() => layer.classList.remove('entering')));

@@ -178,6 +178,17 @@ export abstract class WallScene {
   /** Degrees of longitude the view turns in the given time at its current speed (a map that does not turn: 0). */
   turnIn(_seconds: number): number { return 0; }
 
+  /**
+   * The waiting picture before the ceremonial opening (on) and its end (off): nothing is lit meanwhile (the wall clears
+   * the scene); the flat map shows the whole world, still, the globe turns slowly.
+   */
+  setWaiting(_on: boolean): void {}
+  /**
+   * The ceremonial opening starts: the view goes to where its timeline begins (the flat map zooms in to Košice, the
+   * globe turns to it) and keeps still there until the reveal moves it.
+   */
+  faceStart(): void {}
+
   /** Starts the frame loop; a map calls it at the end of its constructor, once its layers exist. */
   protected startLoop(): void {
     let last = performance.now();

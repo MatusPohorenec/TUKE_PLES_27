@@ -2,6 +2,8 @@
  * The flat view: the same wall on a world map (Natural Earth projection) instead of the globe, made to compare
  * which reads better. Nothing hides behind a horizon and the picture does not turn. While the light spreads the
  * view starts on Central Europe and widens as the cooperation reaches further, then shows the whole world.
+ * The ceremonial opening's waiting picture shows the whole world, still; at the ceremony's start the view zooms in
+ * to the start around Košice (faceStart, START_ZOOM_MS) and the reveal widens it from there.
  * Arcs and stars use the same shaders as the globe (arcs.ts, stars.ts); timeline, guests and country colours
  * are shared (core.ts).
  */
@@ -10,12 +12,14 @@ import { geoNaturalEarth1, geoPath, type GeoPermissibleObjects, type GeoProjecti
 import { ORIGIN } from '@ples/shared/constants';
 import type { GlobePlace } from '@ples/shared';
 import { ArcLayer, ARC_SEGMENTS, type ArcPath } from './arcs.ts';
-import { GUEST_ARC_STYLE, GUEST_STAR_WHITE, WallScene, type CountryFeature } from './core.ts';
+import { GUEST_ARC_STYLE, GUEST_STAR_WHITE, WallScene, seconds, type CountryFeature } from './core.ts';
 import { StarLayer } from './stars.ts';
+import { between, boxOf, ease, fit, geometric, type Box, type Shot } from './zoom.ts';
 
 type XY = [number, number];
-interface Box { x0: number; y0: number; x1: number; y1: number }
 
+/** ms the ceremonial opening's zoom takes from the whole world to the start around Košice (faceStart) */
+export const START_ZOOM_MS = 6000;
 const WIDTH = 2000; // width of the projected world in scene units
 const CAMERA_Z = 500;
 const Z = { ocean: 0, land: 1, borders: 2, arcs: 3, stars: 4, guests: 4.5 };
@@ -64,11 +68,18 @@ export class MapScene extends WallScene {
   /** the part of the world on screen now, and the part the view moves to */
   private view: Box;
   private target: Box;
+  /** the waiting picture before the ceremonial opening: the whole world, still */
+  private waiting = false;
+  /** the view has left its first place (an opening or the ceremony's zoom ran): the waiting picture eases out then */
+  private moved = false;
+  /** the ceremonial opening's zoom (faceStart): from a part of the world to the start around Košice, since start (s) */
+  private flight: { from: Box; to: Box; start: number } | null = null;
   private readonly placeXY = new Map<string, XY>();
   private readonly density = new Map<string, number>();
   private readonly disposables: { dispose(): void }[] = [];
 
-  constructor(private readonly el: HTMLElement, countries: CountryFeature[]) {
+  /** wide: the view starts on the whole world (the wall's waiting picture) instead of around Košice */
+  constructor(private readonly el: HTMLElement, countries: CountryFeature[], { wide = false }: { wide?: boolean } = {}) {
     super();
     const land = countries.filter(f => f.properties.iso2 !== 'AQ'); // nothing to light in Antarctica
     const collection = { type: 'FeatureCollection', features: land } as unknown as GeoPermissibleObjects;
@@ -109,7 +120,7 @@ export class MapScene extends WallScene {
     this.coopStars.setRays(0.45); // hundreds of rays crossing over Europe read as one white blot
     this.guestStars.setRays(0.6);
 
-    this.view = this.startBox();
+    this.view = wide ? { ...this.world } : this.startBox();
     this.target = { ...this.view };
     this.ro = new ResizeObserver(() => { this.renderer.setSize(el.clientWidth, el.clientHeight); this.placeCamera(); });
     this.ro.observe(el);
@@ -223,21 +234,19 @@ export class MapScene extends WallScene {
     return { x: gutter, y: top, w: Math.max(1, w - 2 * gutter), h: Math.max(1, bottom - top) };
   }
 
-  /** Puts `this.view` into the screen area, as large as fits. */
-  private placeCamera(): void {
+  /** Puts `this.view` into the screen area, as large as fits (while the ceremonial opening's zoom flies: its shot at t). */
+  private placeCamera(t = seconds()): void {
     const a = this.area();
-    const b = this.view;
-    const bw = b.x1 - b.x0, bh = b.y1 - b.y0;
-    const s = Math.min(a.w / bw, a.h / bh); // pixels per scene unit
+    const { shot, zoom } = this.shotAt(a, t);
+    const s = shot.scale; // pixels per scene unit
     const w = this.el.clientWidth, h = this.el.clientHeight;
-    const cx = (b.x0 + b.x1) / 2 + w / (2 * s) - (a.x + a.w / 2) / s;
-    const cy = (b.y0 + b.y1) / 2 - h / (2 * s) + (a.y + a.h / 2) / s;
+    const cx = shot.x + w / (2 * s) - (a.x + a.w / 2) / s;
+    const cy = shot.y - h / (2 * s) + (a.y + a.h / 2) / s;
     this.camera.left = -w / (2 * s); this.camera.right = w / (2 * s);
     this.camera.top = h / (2 * s); this.camera.bottom = -h / (2 * s);
     this.camera.position.set(cx, cy, CAMERA_Z);
     this.camera.updateProjectionMatrix();
     // the whole world shows Europe small: smaller stars and the dense ones dimmer; close up both as on the globe
-    const zoom = (this.world.x1 - this.world.x0) / bw;
     const size = Math.min(1, 0.55 * Math.pow(zoom, 0.4));
     const dim = Math.min(1, Math.max(0, (2.5 - zoom) / 1.5));
     this.coopStars?.setSizeScale(size);
@@ -246,15 +255,48 @@ export class MapScene extends WallScene {
   }
 
   /**
+   * What the camera shows at time t (s) in a screen area: `this.view` as large as fits, or while the ceremonial
+   * opening's zoom flies, its shot (zoom.ts: eased, the scale geometric about the point that stays put on screen).
+   * zoom: world widths per view width, which the stars' size and dimming follow (during the zoom just as smoothly).
+   */
+  private shotAt(a: { w: number; h: number }, t: number): { shot: Shot; zoom: number } {
+    const width = this.world.x1 - this.world.x0;
+    const f = this.flight;
+    if (!f) return { shot: fit(this.view, a.w, a.h), zoom: width / (this.view.x1 - this.view.x0) };
+    const e = ease((t - f.start) / (START_ZOOM_MS / 1000));
+    return {
+      shot: between(fit(f.from, a.w, a.h), fit(f.to, a.w, a.h), e),
+      zoom: geometric(width / (f.from.x1 - f.from.x0), width / (f.to.x1 - f.to.x0), e),
+    };
+  }
+
+  /** Stops the ceremonial opening's zoom where it is on screen: the view goes on from there. */
+  private endFlight(): void {
+    if (!this.flight) return;
+    const a = this.area();
+    this.view = boxOf(this.shotAt(a, seconds()).shot, a.w, a.h);
+    this.flight = null;
+  }
+
+  /**
    * While the light spreads the view holds Košice and every place whose beam is on its way (from a third of
    * the flight, so the view widens as the beam flies), with some room around them, and only ever widens;
-   * afterwards it shows the whole world.
+   * afterwards it shows the whole world. The ceremonial opening's zoom goes first (a reveal that begins meanwhile
+   * widens the view from its end); the waiting picture before it shows the whole world.
    */
   private follow(t: number, dt: number): void {
+    const f = this.flight;
+    if (f) {
+      if (t < f.start + START_ZOOM_MS / 1000) { this.placeCamera(t); return; }
+      this.flight = null; // landed on the start around Košice
+      this.view = { ...f.to };
+      this.placeCamera(t);
+    }
     // before the first opening (the wall waits for its data and the archive photos) the view stays at its start
-    // around Košice: easing out to the world there would make the opening jump back in when it begins
-    let goal: Box = this.coop.length ? this.world : this.view;
-    if (this.revealing()) {
+    // around Košice: easing out to the world there would make the opening jump back in when it begins (so does the
+    // ceremonial opening's zoom until its timeline begins)
+    let goal: Box = this.waiting || this.coop.length ? this.world : this.view;
+    if (this.revealing() && !this.waiting) {
       const [ox, oy] = this.lonLat(ORIGIN.lon, ORIGIN.lat);
       const g = { x0: ox, x1: ox, y0: oy, y1: oy }; // Košice and every place whose beam is a third of the way there
       for (const p of this.coop) {
@@ -294,7 +336,11 @@ export class MapScene extends WallScene {
 
   // ---------------------------------------------------------------- WallScene
 
-  /** zoomIn: the opening starts on the whole world and the view flies to Košice first (after the globe, in the cycle). */
+  /**
+   * zoomIn: the opening starts on the whole world and the view flies to Košice first (after the globe, in the cycle).
+   * While the ceremonial opening's zoom flies the view goes on with it (no jump) and the reveal widens it from there;
+   * the waiting picture keeps the whole world (an empty replay with R).
+   */
   override setCooperation(places: GlobePlace[], options: { reveal?: boolean; delay?: number; zoomIn?: boolean } = {}): void {
     this.placeXY.clear();
     for (const p of places) this.placeXY.set(p.id, this.lonLat(p.lon, p.lat));
@@ -306,13 +352,38 @@ export class MapScene extends WallScene {
       for (let j = 0; j < xy.length; j++) if (j !== i && Math.hypot(xy[j]![0] - xy[i]![0], xy[j]![1] - xy[i]![1]) < DENSE_RADIUS) near++;
       this.density.set(p.id, near);
     });
-    if (options.reveal) {
+    if (places.length) this.moved = true;
+    if (options.reveal && !this.waiting) {
       // the view eases from where it is (the whole world with zoomIn) to the start around Košice (follow())
-      this.view = options.zoomIn ? { ...this.world } : this.startBox();
+      if (!this.flight) this.view = options.zoomIn ? { ...this.world } : this.startBox();
       this.target = this.startBox();
       this.placeCamera();
     }
     super.setCooperation(places, options);
+  }
+
+  /**
+   * The waiting picture before the ceremonial opening: the whole world from above, still. A new map shows it at once;
+   * one that has shown the evening or a ceremony („Pripraviť znova") eases out to it (follow()).
+   */
+  override setWaiting(on: boolean): void {
+    this.waiting = on;
+    if (!on) return;
+    this.endFlight();
+    if (this.moved) return;
+    this.view = { ...this.world };
+    this.placeCamera();
+  }
+
+  /**
+   * The ceremonial opening starts: the view zooms from where it is (the whole world of the waiting picture) to the
+   * start around Košice in START_ZOOM_MS, easing in and out, and stays there until the reveal widens it.
+   */
+  override faceStart(): void {
+    this.endFlight();
+    this.waiting = false;
+    this.moved = true;
+    this.flight = { from: { ...this.view }, to: this.startBox(), start: seconds() };
   }
 
   protected override frameTick(now: number, dt: number): void {
