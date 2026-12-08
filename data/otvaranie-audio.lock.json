@@ -54,9 +54,9 @@
       "speechEnd": 10.88
     },
     "m2020.mp3": {
-      "hash": "bd020822c591e2df451e72d766f4a2b9ee37799962a3cc29cb99859885a8e24b",
-      "seconds": 6.96,
-      "speechEnd": 7.04
+      "hash": "b4684d51c4893dab1e24a789452dce79ef2e19453b26f2e421a47219e1fe466c",
+      "seconds": 7.92,
+      "speechEnd": 8
     },
     "m2027.mp3": {
       "hash": "69aa24f9d92316a79c47346b930c98c74e4b317c65061e0f619f8740f696e9d4",
@@ -164,9 +164,9 @@
       "speechEnd": 4.72
     },
     "p-8d640581.mp3": {
-      "hash": "ccaf5f2b1e5b15002adc680decc0ffa0a00a062fb1334d91f9b6c9a46bdd9c28",
-      "seconds": 5.76,
-      "speechEnd": 5.84
+      "hash": "41c22af22324966b30056d04ce20284085b95299e643db02b009b36bb513e73e",
+      "seconds": 6.08,
+      "speechEnd": 6.16
     },
     "p-a19bf46d.mp3": {
       "hash": "2c9d5f889109777a26da46a5fad4fc3fed66dcf8286cca096489f479bb90ef3f",
@@ -174,12 +174,12 @@
       "speechEnd": 5.28
     },
     "p-daffb3c1.mp3": {
-      "hash": "c07762879a6dcc9ceb9d13b376b03d50541ead021b647884d71a8a08a629d458",
-      "seconds": 7.12,
-      "speechEnd": 7.2
+      "hash": "e4c759321da12e6ced119ee8512e7ef305a8011f1b738c1657df68ef060d1824",
+      "seconds": 7.6,
+      "speechEnd": 7.68
     },
     "p-e648d7a6.mp3": {
-      "hash": "addfa3d55a47725ae47fae513ea51bf00d90fa7f92b063b64907f242840b069c",
+      "hash": "d1daad42a98182314a7e63952336e993a3677f01fb51f45ae3ae5c60ba36f5ef",
       "seconds": 5.84,
       "speechEnd": 5.92
     },
@@ -197,8 +197,8 @@
   "music": [
     {
       "file": "hudba-1.mp3",
-      "source": "hudba-2-frazy-366s.wav",
-      "seconds": 366.07
+      "source": "hudba-2-frazy-368s.wav",
+      "seconds": 367.62
     }
   ]
 }

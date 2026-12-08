@@ -87,7 +87,7 @@ node tools/otvaranie-audio.mjs music --seconds 280     # varianty hudby do .data
 node tools/otvaranie-audio.mjs build --music <subor>.mp3
 ```
 
-Aktuálna hudba je variant 2 predĺžený opakovaním dvoch fráz na 366,1 s: `python tools/otvaranie-hudba.py extend <variant-2>.mp3 <predlzena>.wav --bar 2.229 --jump 109.67:43.24 --jump 198.83:160.87 --tempo 0.9955`, potom `build --music <predlzena>.wav` (potrebuje numpy a scipy; pre inú dĺžku otvorenia navrhne skoky `python tools/otvaranie-hudba.py analyse <variant-2>.mp3 --gain <sekundy>`). Po zmene súborov: commit, `npm run build:tuke` a nahrať len webový zip. Pred prvým nasadením (a pred akýmkoľvek `db:seed`) treba na oboch databázach TUKE migráciu `0006_show.sql` (`npm run db:migrate -- --env .env.tuke`, a to isté s `--venue vestibul`); bez nej stena beží ako predtým (bez čakania a otvorenia).
+Aktuálna hudba je variant 2 predĺžený opakovaním dvoch fráz na 367,6 s: `python tools/otvaranie-hudba.py extend <variant-2>.mp3 <predlzena>.wav --bar 2.229 --jump 109.67:43.24 --jump 198.83:160.87 --tempo 0.9913`, potom `build --music <predlzena>.wav` (potrebuje numpy a scipy; pre inú dĺžku otvorenia navrhne skoky `python tools/otvaranie-hudba.py analyse <variant-2>.mp3 --gain <sekundy>`). Po zmene súborov: commit, `npm run build:tuke` a nahrať len webový zip. Pred prvým nasadením (a pred akýmkoľvek `db:seed`) treba na oboch databázach TUKE migráciu `0006_show.sql` (`npm run db:migrate -- --env .env.tuke`, a to isté s `--venue vestibul`); bez nej stena beží ako predtým (bez čakania a otvorenia).
 
 ## Štruktúra
 

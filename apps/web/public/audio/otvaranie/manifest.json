@@ -2,7 +2,7 @@
   "music": [
     {
       "file": "hudba-1.mp3",
-      "seconds": 366.07
+      "seconds": 367.62
     }
   ],
   "intro": {
@@ -58,8 +58,8 @@
     },
     "2020": {
       "file": "m2020.mp3",
-      "seconds": 6.96,
-      "text": "Rok dvetisícdvadsať. TUKE sa stáva jednou zo zakladateľov európskej univerzity Ulysseus."
+      "seconds": 7.92,
+      "text": "Rok dvetisícdvadsať. Technická univerzita v Košiciach sa stáva jednou zo zakladateľov európskej univerzity Ulysseus."
     },
     "2027": {
       "file": "m2027.mp3",
@@ -190,9 +190,9 @@
     },
     "8d640581-0c2d-441e-9b52-1e43e97ef54b": {
       "file": "p-8d640581.mp3",
-      "seconds": 5.76,
+      "seconds": 6.08,
       "caption": "Univerzitná knižnica v roku 60. výročia založenia TUKE",
-      "text": "Univerzitná knižnica v roku, keď TUKE oslavovala šesťdesiat rokov."
+      "text": "Univerzitná knižnica v roku, keď Technická univerzita v Košiciach oslavovala šesťdesiat rokov."
     },
     "a19bf46d-f2bf-49be-9671-0c81f154d214": {
       "file": "p-a19bf46d.mp3",
@@ -202,15 +202,15 @@
     },
     "daffb3c1-2ad0-4be6-8e98-bc5a1cb21380": {
       "file": "p-daffb3c1.mp3",
-      "seconds": 7.12,
+      "seconds": 7.6,
       "caption": "Šesť rektorov v Bruseli podpísalo poslanie aliancie európskych univerzít Ulysseus (28. 1. 2020)",
-      "text": "V Bruseli podpisuje šesť rektorov poslanie aliancie Ulysseus, medzi nimi aj rektor TUKE."
+      "text": "V Bruseli podpisuje šesť rektorov poslanie aliancie Ulysseus, medzi nimi aj rektor Technickej univerzity v Košiciach."
     },
     "e648d7a6-544a-4c76-af02-c86d932830b2": {
       "file": "p-e648d7a6.mp3",
       "seconds": 5.84,
       "caption": "Výstava Sedem desaťročí TUKE k 70. výročiu univerzity",
-      "text": "Výstava Sedem desaťročí TUKE pripomína cestu univerzity k sedemdesiatke."
+      "text": "Výstava Sedem desaťročí pripomína cestu Technickej univerzity v Košiciach k sedemdesiatke."
     },
     "4282c5ce-1479-456d-ac3c-169d131bc593": {
       "file": "p-4282c5ce.mp3",

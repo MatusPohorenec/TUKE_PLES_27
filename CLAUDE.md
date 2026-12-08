@@ -534,19 +534,23 @@ with its postcard's fly-in.
   seconds}]`, optional `intro: {file, seconds, text}`, `milestones: { "<year>": {file, seconds, text} }`, `photos: {
   "<archive photo id>": {file, seconds, caption, text} }`; `parseManifest` drops entries without file/length,
   `keepClips` an intro that did not decode), `hudba-1.mp3`, `intro.mp3`, `m<year>.mp3`, one MP3 per photo. 38 sentence
-  clips recorded with eleven_v4 on 2026-12-08 (1abaffb, 11ee17e): the intro 17.76 s, 11 milestones 6.96–14.96 s,
-  26 photos 3.92–7.12 s, 4.28 MB; one per photo of the 26 production `/archive` listed at build time (27 were visible
+  clips recorded with eleven_v4 on 2026-12-08 (1abaffb, 11ee17e; four again with the full name, see Texts): the intro
+  17.76 s, 11 milestones 7.12–14.96 s, 26 photos 3.92–7.60 s, 4.31 MB; one per photo of the 26 production `/archive` listed at build time (27 were visible
   in /admin; /archive lists at most 3 per year and 1977 is at that cap; checked 2026-12-08: 26 listed in 20 years, all
   26 ids match the manifest). Photos added or captions changed in /admin later need a rebuild. `length` (offline, that
-  production list of 2026-12-08) gives 363 s with the intro (345 s without; 394 s before feedback 1b; 269 s with the
-  first texts, clips and end); the music (366.1 s since 2026-12-08, see Music) covers it: its final chord ends at
-  ≈ 359.5 s, as the guests' stars land, and decays under the fade. A music shorter than the ceremony just ends early
+  production list of 2026-12-08) gives 365 s with the intro (3 + intro 18.4 + timeline 330.8 + tail 1.5 + guests'
+  finale 7.82 + fade 3 = 364.5 s; 363 s before the full-name sentences, 394 s before feedback 1b, 269 s with the first
+  texts, clips and end); the music (367.6 s, see Music) covers it: its final chord ends at ≈ 361.0 s, as the guests'
+  stars land, and decays under the fade. A music shorter than the ceremony just ends early
   (silence under the rest).
 - Texts: data/otvaranie-texty.json (voice, intro, milestones, photos by id with their caption; names included):
   rewritten and approved by the user 2026-12-08 (203b1c1: each milestone says its year in words and leads to the
   next, 2–3 sentences; the intro, 40 words, is the festive variant about TUKE's representative ball, 11ee17e).
   The lock data/otvaranie-audio.lock.json records which sentence was made from which text, so both PCs skip unchanged
-  sentences.
+  sentences. The voice spells abbreviations letter by letter (the user heard „T‑U‑K‑E" in the eleven_v4 recording,
+  2026-12-08): the 2020 milestone and the photos of the library (60th anniversary), Brussels (Ulysseus) and the
+  exhibition „Sedem desaťročí" say „Technická univerzita v Košiciach" instead (re-recorded the same day); write names
+  out in full.
 - Generator tools/otvaranie-audio.mjs (ElevenLabs; modes `voices`, `samples [--voices ids] [--model a,b] [--texts
   intro,1952,<photo id>]`, `build [--voice id] [--music file[,file]] [--force]`, `length [--archive url|file]`, `music
   --seconds n [--variants 3]`; header documents them). Key: `ELEVENLABS_API_KEY` only in the local `.env`, sent only in
@@ -569,13 +573,14 @@ with its postcard's fly-in.
   change of model generates every sentence again).
 - Music: Eleven Music, 3 variants asked for 280 s; the user chose variant 2 (`.data/otvaranie-hudba/
   hudba-202612081452-2-280s.mp3`, git-ignored, native PC; 260 s, 3/4 time at ≈ 81 beats/min, a bar = 2.229 s). It was
-  first slowed by 6 % to 276.6 s (atempo 0.94); since the eleven_v4 narration (ceremony 363 s) it is lengthened by
+  first slowed by 6 % to 276.6 s (atempo 0.94); since the eleven_v4 narration (ceremony 363–365 s) it is lengthened by
   repeating whole phrases instead (2026-12-08, tools/otvaranie-hudba.py, numpy + scipy: `analyse` lists the smoothest
   bar-aligned jumps by the junction's novelty percentile and loudness step, `extend` jumps back with a one-bar
   equal-power crossfade). Two passages play twice (43.2–109.7 s: the first rise, build and breakdown; 160.9–198.8 s:
-  the sustained part before the climax), the finale stays at the end, and atempo 0.9955 puts the final chord (it ends
-  at 253.5 s of the original) at ≈ 359.5 s of the ceremony: `python tools/otvaranie-hudba.py extend <variant-2>.mp3
-  <out>.wav --bar 2.229 --jump 109.67:43.24 --jump 198.83:160.87 --tempo 0.9955` (260.05 → 366.09 s), then
+  the sustained part before the climax), the finale stays at the end, and atempo 0.9913 puts the final chord (it ends
+  at 253.5 s of the original) at ≈ 361.0 s of the ceremony (`length` 364.5 − 3.5): `python tools/otvaranie-hudba.py
+  extend <variant-2>.mp3 <out>.wav --bar 2.229 --jump 109.67:43.24 --jump 198.83:160.87 --tempo 0.9913` (260.05 →
+  367.64 s; it was 0.9955 → 366.09 s for the 363 s ceremony before the full-name sentences), then
   `node tools/otvaranie-audio.mjs build --music <out>.wav`. Both junctions measure as ordinary moments of the track
   (novelty at its 47th and 61st percentile). For another ceremony length: `analyse <variant-2>.mp3 --gain <s>` suggests
   jump pairs; aim the final chord at `length` − 3.5 s (the fade starts at `length` − 3 s).
@@ -948,7 +953,9 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   (38 clips; 203b1c1, 1abaffb, 11ee17e). Then a fix round (the wait for the last sentence read once and capped,
   `voiceWait`) and feedback 1b (the user: „too many silent places"): a photo's sentence starts with its postcard's
   fly-in, `length` 394 → 363 s. Then the music (variant 2) lengthened to 366.1 s by repeating two phrases
-  (tools/otvaranie-hudba.py) instead of the 6 % slowdown.
+  (tools/otvaranie-hudba.py) instead of the 6 % slowdown. Then video v2 of the whole ceremony (local, the 26 photos;
+  timing as planned, see „Open questions"); the user heard „TUKE" spelled letter by letter in four sentences: they say
+  the full name now (re-recorded, +1.8 s), and the music was re-fitted (atempo 0.9913, 367.6 s).
 
 ## Open questions / next
 
@@ -962,10 +969,16 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   the admin preview) or, once it has started, „Pripraviť znova" puts it back to waiting. The LED PC setup (README „Zvuk na LED stene") and a full rehearsal in the admin preview
   (`/?nahlad=1&zvuk=1`, with the hall's PA: levels of music vs. sentences) are still to do; after the rehearsal „Pripraviť
   znova". If archive photos change before the ball, rebuild the audio (a changed caption silences its photo).
-  Feedback round 1 + 1b (2026-12-08): verify in the browser (the globe's turn to Košice and stillness while near, no
-  QR or guests until the end, the guests' finale, the music's fade after it, a photo's sentence with its postcard's
-  fly-in). The texts, the eleven_v4 narration (38 clips) and the music lengthened to 366.1 s by phrase repeats are
-  done; the user has not heard the lengthened music yet (a new video of the ceremony).
+  Feedback round 1 + 1b verified 2026-12-08 in a recording of the whole ceremony (video v2: local, a scratch build of
+  fb2c43f, the 26 production archive photos copied into ples_dev, page clock slowed to 0.4): the waiting picture with
+  the QR; from the start no QR and, during the intro, no counters; the 38 clips each once (the intro 3.00 s after the
+  music, 1952 at 21.39 s); a photo's sentence with its postcard's fly-in (no card at +0.01 s, half-transparent at
+  +0.11 s); 1.9–2.4 s between two photo sentences of a year; the last sentence ended 348.5 s after the music started,
+  the QR, the guests' counter and their finale came ≈ 352 s, the fade ramp at 359.89 s (`length` planned 359.7 s).
+  Music alone plays where the light flies through years without a milestone or photo (1992–2003 7.5 s, 2005–2011
+  5.9 s, 2013–2017 6.0 s, 2023–2026 5.5 s); a cooperation card (Quebec) shows during the guests' finale (the old
+  rule: 4.5 s after the last landing). Not covered: „Pripraviť znova" during the ceremony, a reload after the start.
+  Next: video v3 with the full-name sentences and the re-fitted music.
 - Production: web + API b96d03d since 2026-12-08 (archive photos; merged to main, tag `pred-archivom` = 2b0220e =
   before). With the user's OK migration 0005 ran on both TUKE databases; read-only counts before/after identical
   (ball: 6 attendances, 0 lights/photos/feedback, 111 audit rows, „Pred plesom" + photos auto; lobby: empty, draft,
