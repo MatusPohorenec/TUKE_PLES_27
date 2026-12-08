@@ -251,7 +251,9 @@ export class MapScene extends WallScene {
    * afterwards it shows the whole world.
    */
   private follow(t: number, dt: number): void {
-    let goal: Box = this.world;
+    // before the first opening (the wall waits for its data and the archive photos) the view stays at its start
+    // around Košice: easing out to the world there would make the opening jump back in when it begins
+    let goal: Box = this.coop.length ? this.world : this.view;
     if (this.revealing()) {
       const [ox, oy] = this.lonLat(ORIGIN.lon, ORIGIN.lat);
       const g = { x0: ox, x1: ox, y0: oy, y1: oy }; // Košice and every place whose beam is a third of the way there
