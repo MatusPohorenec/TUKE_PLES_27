@@ -21,10 +21,11 @@ export interface YearSlot { year: number; start: number; end: number; holdAt: nu
 /**
  * The years first … last from `start` (seconds on the scene's clock) and when each place lands. perYear: the places
  * of each year, nearest first. holds: seconds of archive photos per year (a milestone's minimum gives way to them).
+ * minimum: seconds the places' part of a year lasts at least (a narrated sentence), also when the year has a hold.
  */
-export function planYears({ start, first, last, perYear, milestones, holds }: {
+export function planYears({ start, first, last, perYear, milestones, holds, minimum }: {
   start: number; first: number; last: number; perYear: ReadonlyMap<number, readonly TimelinePlace[]>;
-  milestones: ReadonlySet<number>; holds: ReadonlyMap<number, number>;
+  milestones: ReadonlySet<number>; holds: ReadonlyMap<number, number>; minimum?: ReadonlyMap<number, number>;
 }): { years: YearSlot[]; land: Map<string, number> } {
   const years: YearSlot[] = [];
   const land = new Map<string, number>();
@@ -35,6 +36,8 @@ export function planYears({ start, first, last, perYear, milestones, holds }: {
     // the places' part of the year; the photos come after it (and are longer than any milestone needs)
     let length = list.length ? Math.min(YEAR_MAX, YEAR_BASE + YEAR_PER_PLACE * list.length) : YEAR_EMPTY;
     if (milestones.has(year) && !hold) length = Math.max(length, MILESTONE_HOLD);
+    const floor = minimum?.get(year);
+    if (floor !== undefined) length = Math.max(length, floor);
     if (list.length && years.length) {
       // a far beam would leave decades early in the quiet years: hold the previous year until it may leave
       const earliest = years[Math.max(0, years.length - LAUNCH_WINDOW)]!.start;

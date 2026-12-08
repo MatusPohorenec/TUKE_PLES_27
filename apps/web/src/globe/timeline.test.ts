@@ -75,3 +75,16 @@ test('total grows by the sum of holds', () => {
   // 1957 is a milestone: its hold replaces the 2.4 s milestone minimum (an empty year: 0.09 s + 12 s)
   assert.ok(Math.abs(withHolds - without - (6 + 12 + 6 - (2.4 - 0.09))) < 1e-6, `${withHolds - without}`);
 });
+
+test('minimum stretches the places part, also with a hold', () => {
+  const { years } = planYears({ ...base, milestones: new Set(), perYear: new Map(), holds: new Map([[1966, 6]]), minimum: new Map([[1966, 5]]), last: 1967 });
+  const y = years.find(s => s.year === 1966)!;
+  assert.ok(Math.abs(y.holdAt! - y.start - 5) < 1e-9);
+  assert.ok(Math.abs(y.end - y.start - 11) < 1e-9);
+});
+
+test('minimum never shortens a longer year', () => {
+  const { years } = planYears({ ...base, perYear: new Map(), milestones: new Set([1957]), holds: new Map(), minimum: new Map([[1957, 1]]) });
+  const y = years.find(s => s.year === 1957)!;
+  assert.ok(Math.abs(y.end - y.start - 2.4) < 1e-9);
+});

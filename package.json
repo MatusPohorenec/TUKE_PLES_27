@@ -15,7 +15,7 @@
     "build": "npm run build -w @ples/web",
     "build:tuke": "node tools/build-tuke.mjs",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "node --import tsx --test apps/web/src/globe/timeline.test.ts",
+    "test": "node --import tsx --test \"apps/web/src/**/*.test.ts\"",
     "db:migrate": "npm run migrate -w @ples/db --",
     "db:seed": "npm run seed -w @ples/db --",
     "db:dev-setup": "node tools/mssql-dev-setup.mjs"
