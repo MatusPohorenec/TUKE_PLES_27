@@ -5,6 +5,11 @@ use, API access incl. Eleven Music, ~124 k credits a month).
 Feedback round 1 (2026-12-08, the user watched a recording): the globe faced „somewhere over the Pacific the whole
 time", no QR code or guests' lights during the ceremony, a few general sentences about TUKE before the years. The
 sketch and the goals below follow it (marked „round 1").
+Feedback 2 (2026-12-08, the user): start on the 2D view and only then switch to the globe; zoom in when the welcome
+begins and out following the cooperation; the 2D/3D cycle only after the ceremony; no guests' QR code before the
+ceremony has ended. So the waiting picture is the dark world map from above (still, only Košice lit, no QR), the
+ceremony runs on it (a 6 s zoom in to Košice at its start, then the 2D reveal widens it), the QR comes with the guests'
+finale, and the cycle goes on from the map's hold; `?view=3d` keeps the globe for both (marked „feedback 2" below).
 
 ## Intent
 
@@ -31,16 +36,21 @@ ElevenLabs or on any service except the TUKE server.
    │  admin: „Ples prebieha" (status live) — the show is „waiting"
 WAITING                the wall: the dark globe turns slowly, nothing lit, no counters, no year, no cards or photos,
                        title and QR visible; guests can already send lights (they are collected, not shown); silent
+                       feedback 2: the dark world map from above instead, still, only Košice lit, no QR
+                       (?view=3d: the globe)
    │  admin: „Ples práve začína" (show → started)
 CEREMONIAL OPENING     the QR panel fades out; the globe turns to Košice (~2.5 s) and keeps still; music → a few
                        words about TUKE (intro) → timeline 1952 → 2027 on the globe, which stays on Europe while the
                        light is near; a sentence at each milestone and archive photo; no guests' lights, counter or
                        photos; each sound exactly once                                                   (round 1)
+                       feedback 2: on the map, which zooms in to Košice over 6 s (the music's opening) and widens
+                       with the light; ?view=3d: the globe as above
    │  the timeline through (last year's photos too) + the last sentence + 1.5 s
 GUESTS' FINALE         the guests' gold lights fly in, the QR panel and the guests' counter fade in; the music plays
                        on and fades out once the lights have landed (no guests: right away)              (round 1)
    │
 EVENING                the usual cycle (3 turns, fade, 2D, hold, fade, 3D …), openings with photos, silent
+                       feedback 2: from the map's hold (hold, fade, 3D, 3 turns, fade, 2D …)
 ```
 
 ## Goals
@@ -48,10 +58,12 @@ EVENING                the usual cycle (3 turns, fade, 2D, hold, fade, 3D …), 
 - /admin (the ball's status card) gets a show control while the status is live: „Čaká na začiatok" (waiting) /
   „Ples práve začína" (start) and, for rehearsals, „Pripraviť znova" (back to waiting). The wall follows within ~2 s.
 - WAITING as sketched above. The QR panel and the guest form work; lights are stored as now but the wall shows none
-  of them until the ceremonial opening has ended (round 1: then they fly in as its own finale).
+  of them until the ceremonial opening has ended (round 1: then they fly in as its own finale; feedback 2: the QR panel
+  stays hidden until then too, the form still works for anyone who has its address).
 - The ceremonial opening runs once, on the globe (round 1: it turns from the waiting picture's position to the globe's
   start view over Košice in ~2.5 s and keeps still; every 3D reveal keeps still while the places landed so far lie
-  within 3000 km of Košice and turns slowly from 2 s before the first farther landing), with:
+  within 3000 km of Košice and turns slowly from 2 s before the first farther landing; feedback 2: on the flat map,
+  zooming in from the whole world to Košice over 6 s, the globe only with `?view=3d`), with:
   - one music track (generated with Eleven Music) for the whole opening, lowered while a sentence is spoken, faded out
     after the guests' finale;
   - round 1: an intro, a few general sentences about TUKE after the music's opening and before the timeline (its text

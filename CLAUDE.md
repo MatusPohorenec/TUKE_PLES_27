@@ -53,7 +53,8 @@ apps/web         Vite + React 19 + TypeScript; globe = globe.gl 2.46 + three r18
                    /vestibul); every page also runs under /vestibul for the student lobby (lib/venue.ts)
   src/globe        core.ts (abstract WallScene: timeline, cooperation/guest state, country colours, counters, year, picking),
                    scene.ts (GlobeScene: globe.gl, rotation, title fit), map2d.ts (MapScene: Natural Earth map in an
-                   orthographic three.js scene, d3-geo, camera that widens with the light), arcs.ts (all cooperation arcs,
+                   orthographic three.js scene, d3-geo, camera that widens with the light), zoom.ts (the map's camera as
+                   pure functions: fit, the ceremony's zoom; tested), arcs.ts (all cooperation arcs,
                    one mesh, time-driven shader; path function per view), stars.ts (StarLayer, GPU-timed births),
                    borders.ts (globe outlines, one LineSegments), useGlobeScene.ts (creates the 3D or 2D scene)
   src/components   PlaceSpotlight.tsx (cards on the wall; `Stage` shared with the photos), PhotoMoments.tsx (guests' photos
@@ -67,8 +68,8 @@ apps/web         Vite + React 19 + TypeScript; globe = globe.gl 2.46 + three r18
                    router, ignores a trailing slash; Link keeps paths inside the open venue; useVenue), venue.ts
                    (currentVenue, pageOf, venueHref), gate.ts (useGate, pageAllowed, refreshGate), format.ts (Slovak
                    plural, number format), device.ts, photo.ts (resize + re-encode a guest's photo in the browser),
-                   show.ts (pure logic of the ceremony: showPhase, manifest, photo slots; tested), showAudio.ts (Web Audio:
-                   music, sentences, ducking, fade), useShow.ts (the wall's phase from the event)
+                   show.ts (pure logic of the ceremony: showPhase, wallView, manifest, photo slots; tested), showAudio.ts
+                   (Web Audio: music, sentences, ducking, fade), useShow.ts (the wall's phase from the event)
 apps/api         Hono 4 REST API under /api (routes: gate, globe, events, photos, gazetteer, admin, feedback), the same routes again
                  under /api/vestibul on the lobby's database; server.ts = the one entry (local port 8787, or the iisnode
                  named pipe in PORT; loads App_Data/.env under iisnode; strips a leading /app.js); app.ts (CORS by
@@ -460,7 +461,9 @@ Feedback round 1 (2026-12-08, the user watched a recording of the ceremony): the
 Pacific the whole time", no QR code or guests' lights during the ceremony, open with a few general sentences about TUKE
 before the years. Built as below; then the texts were rewritten with an intro and approved by the user and recorded
 with eleven_v4 (38 clips), and from that recording („too many silent places") feedback 1b: a photo's sentence starts
-with its postcard's fly-in.
+with its postcard's fly-in. Feedback 2 (2026-12-08, the user): start on the 2D view, zoom in when the welcome begins
+and out with the cooperation, the 2D/3D cycle only after the ceremony, and no guests' QR code before the ceremony has
+ended: the waiting picture and the ceremony run on the flat map (`?view=3d` keeps the globe), see below.
 - Show state: `ShowState` / `SHOW_STATES` (`off` | `waiting` | `started`) in packages/shared/constants.ts; migration 0006
   (`dbo.events.show_state` NVARCHAR(10) default 'off' + CHECK, `show_started_at` DATETIME2(3); purely additive; the
   UPDATE sets only `ples-2027` to `waiting`). The ball starts in `waiting`, the lobby stays `off`. EventInfo carries
@@ -469,43 +472,69 @@ with its postcard's fly-in.
   behaves as before (`show` missing = off), but `db:seed` fails (its MERGE names `show_state`) and a PATCH of `show`
   fails: run 0006 before seeding or using the new web/API.
 - Admin (Admin.tsx, ball only, while the status is „Pred plesom" or „Ples prebieha"): card „Slávnostné otvorenie":
-  waiting → the hint „Stena ukazuje tmavú točiacu sa zemeguľu a QR kód. Svetlá hostí sa zbierajú a priletia až po
-  skončení otvorenia." (since feedback round 1) and the button „Ples práve začína"; started → „Otvorenie spustené o HH:MM." + „Pripraviť znova"
-  (back to waiting, for rehearsals); off → „Čaká na začiatok" (switch to waiting). The wall follows within ~2 s.
+  waiting → the hint „Stena ukazuje tmavú mapu sveta, svieti len Košice. QR kód sa ukáže až po skončení otvorenia,
+  spolu so svetlami hostí." (since feedback 2 (2026-12-08); round 1 said „tmavú točiacu sa zemeguľu a QR kód") and the
+  button „Ples práve začína"; started → „Otvorenie spustené o HH:MM." + „Pripraviť znova" (back to waiting, for
+  rehearsals); off → „Čaká na začiatok" (switch to waiting). The wall follows within ~2 s.
 - Phases (useShow.ts + `showPhase` in show.ts): `normal` | `waiting` | `ceremony`. closed → always normal; show
   waiting → waiting; show started → ceremony only in a page that has seen the waiting picture (`sawWaiting`, kept for
   the page's life), else normal: a reload after the start (or a page opened later) runs the normal wall. `known` is false
   until the first event arrives (or `ARCHIVE.firstWaitMs` 5 s passed: API down → normal), so a page opening in the
   waiting picture never starts the normal opening first. Rehearsal: with the status open an admin preview
   (`/?nahlad=1&zvuk=1`) sees the same phases; „Pripraviť znova" then „Ples práve začína" plays the ceremony again.
-- Waiting picture (Wall.tsx `waiting`/`dark`; GlobeScene.setWaiting): always the 3D globe at base rotation speed, nothing
-  lit except Košice's star, counters, year, cards, archive and guest photos hidden, title and QR visible; the guests'
-  lights are collected (the form works) but not drawn (`setGuests([])`, so a light sent meanwhile stays hidden); the
-  archive list is reloaded for the ceremony. Waiting again after a start clears the globe from 3D or 2D. At the start
-  (since feedback round 1) the globe turns from wherever the waiting picture left it to `START_VIEW` (lat 38, lng 21 =
-  the constructor's view: Košice in the middle, a little above the centre) in `START_TURN_MS` 2.5 s
-  (`GlobeScene.faceStart`, during `holding` / the music's opening; a silent ceremony during its first seconds) and keeps
-  still there (`parked`, not the waiting picture's base speed) until its reveal lets it turn (the rotation rule in „The
-  wall"); `turnHome` brings auto-rotation back after the turn (`turnTo` still switches it off for good before the flat
-  map). The cycle goes on from the globe. (Until then the ceremony continued the turning globe and drifted ~0.8°/s from
-  the start, so in a 3–5 min opening it showed the Pacific while only Central Europe was lit.)
-- Ceremony (Wall.tsx; the one opening after the waiting picture, no cross-fade delay). Since feedback round 1, from its
-  start (`holding` included) until its end: no QR panel or phone join button (`.wall.ceremony`: 1 s fade, no pointer
-  events, `aria-hidden`, not an obstacle for postcards), no guest lights in the scene (useGuests gets no scene: the feed
-  polls, nothing is drawn), the guests' counters (`.stat.guest`, both `LABELS.guests` Stats) at opacity 0 in their
-  place, no guests' photos (PhotoMoments unmounted). It has ended when the timeline is through
-  (`WallScene.timelineDone()`: the last year's slot with its archive photos, not only the last landing), the sentence
+- Waiting picture (Wall.tsx `waiting`/`dark`; `WallScene.setWaiting`, overridden by both scenes): since feedback 2
+  (2026-12-08) the flat map for the default wall and `?view=2d` (`wallView` in show.ts: `?view`, else '2d' while
+  waiting, also in the first render, so no 3D scene is made for a frame; the waiting effect sets the cycle's view to
+  '2d'): the whole world from above (MapScene's `world` box), still. `?view=3d` keeps the globe at base rotation speed
+  (until feedback 2 the globe always, also over `?view=2d`). Nothing lit except Košice's star; counters, year, cards,
+  archive and guest photos hidden, title visible, no QR (the QR rule under Ceremony); the guests' lights are collected
+  (the form works) but not drawn (`setGuests([])`, so a light sent meanwhile stays hidden); the archive list is
+  reloaded for the ceremony. A new map scene in the waiting picture starts on the whole world (`useGlobeScene({ wide
+  })` → `new MapScene(…, { wide })`: not one frame of Europe close up, no zoom-out after load, also after the
+  cross-fade from the globe); a map that has shown the evening or a ceremony („Pripraviť znova"; `moved`) eases out to
+  the world (`follow()`); an empty replay with R keeps it there. Waiting again after a start clears the scene from 3D or
+  2D.
+- The ceremony's start (`WallScene.faceStart`, since feedback 2): the map zooms from the whole world to `startBox()`
+  around Košice over `START_ZOOM_MS` 6000 ms (map2d.ts; the maths in zoom.ts, tested: smoothstep easing, so it starts
+  and lands standing still; the fitted scale geometric in the eased progress, about the one point that stays put on
+  screen, so the zoom looks even and never kinks where the fit's binding axis changes; the stars' zoom geometric too).
+  It rides the music's opening (3 s) into the first seconds of the intro sentence; the view then stays on the start box
+  until the reveal widens it following the cooperation, as in every 2D opening. A reveal that begins during the zoom
+  (the silent ceremony starts its timeline at once) does not reset the view: the zoom flies on and `follow()` widens
+  from its end; „Pripraviť znova" mid-zoom stops it where it is (`endFlight`) and eases out. No cross-fade delay and no
+  `zoomIn` (`switched` is false). `?view=3d` keeps round 1's globe: it turns from wherever the waiting picture left it
+  to `START_VIEW` (lat 38, lng 21 = the constructor's view: Košice in the middle, a little above the centre) in
+  `START_TURN_MS` 2.5 s (`GlobeScene.faceStart`, during `holding` / the music's opening; a silent ceremony during its
+  first seconds) and keeps still there (`parked`, not the waiting picture's base speed) until its reveal lets it turn
+  (the rotation rule in „The wall"); `turnHome` brings auto-rotation back after the turn (`turnTo` still switches it off
+  for good before the flat map). (Before round 1 the ceremony continued the turning globe and drifted ~0.8°/s from the
+  start, so in a 3–5 min opening it showed the Pacific while only Central Europe was lit.) The cycle goes on from the
+  map (until feedback 2 from the globe): the guests' finale, then the 2D hold (`CYCLE.holdMs`, counted from the
+  ceremony's end as the globe's turns were), then the globe, as built. `?view=2d` and `?view=3d` keep their view after
+  the ceremony (the `ceremonyPage` override, which sent a `?view=2d` page into the cycle after a ceremony on the globe,
+  is gone).
+- Ceremony (Wall.tsx; the one opening after the waiting picture, no cross-fade delay). The QR rule (since feedback 2,
+  every view): the QR panel and a phone's „Pridaj svoje svetlo" button stay away from the waiting picture on until the
+  guests' finale (`joinHidden` = `dark` || `ceremonyRunning`; `.wall.waiting` / `.wall.ceremony`: 1 s fade, no pointer
+  events, `aria-hidden`, the phone link also out of the tab order, no obstacle for cards or postcards: `joinAway`);
+  „Pripraviť znova" hides them again; a page in phase normal (reload after the start, status closed, a page that never
+  saw the waiting picture) shows them as before; the technician's sound hint stays (round 1 hid them only during the
+  ceremony). Since feedback round 1, from its start (`holding` included) until its end: no guest lights in the scene
+  (useGuests gets no scene: the feed polls, nothing is drawn), the guests' counters (`.stat.guest`, both
+  `LABELS.guests` Stats) at opacity 0 in their place, no guests' photos (PhotoMoments unmounted). It has ended when
+  the timeline is through (`WallScene.timelineDone()`: the last year's slot with its archive photos, not only the last landing), the sentence
   speaking then has finished (`ShowAudio.speakingFor()` read once and capped at the longest sentence, `voiceWait`: the
   audio clock stops with a suspended context or a lost output, and a wait that read it until 0 never ended, which kept
   the guests, the QR panel and the cycle away for good) and `CEREMONY_TAIL` 1.5 s have passed. Then `armGuestFinale()`:
   the guests come with the summary (useGuests gets the scene; waited for at most `GUESTS_WAIT_MS` 4 s) and fly in at
   once as a finale of their own (`scheduleGuests(now)`: spread over `FINALE_SPAN` 6 s, stars ignite on landing,
   countries light up) while the QR panel and the counter fade in; guests' photos only after that finale. The cycle
-  counts its turns from the end of the ceremony (the guests' finale flies during the first turn). A silent ceremony
-  keeps the same picture rules. With sound: music → `MUSIC_INTRO_MS` 3 s → the intro sentence (`manifest.intro`, once;
-  also when it decoded only during the music's opening) → `SENTENCE_PAD` → the timeline (without an intro clip the
-  timeline starts at 3 s as before; during the intro the globe faces Košice with only Košice's star: still `holding`,
-  no counters, no year); a milestone year holds at least its clip + `SENTENCE_PAD` 0.6 s (`sentenceMinimum` → planYears
+  counts the map's hold from the end of the ceremony (the guests' finale flies at its start; on the globe it counted
+  the turns). A silent ceremony keeps the same picture rules. With sound: music → `MUSIC_INTRO_MS` 3 s → the intro
+  sentence (`manifest.intro`, once; also when it decoded only during the music's opening) → `SENTENCE_PAD` → the
+  timeline (without an intro clip the timeline starts at 3 s as before; during the intro the map has zoomed in to
+  Košice (the globe faces it) with only Košice's star: still `holding`, no counters, no year); a milestone year
+  holds at least its clip + `SENTENCE_PAD` 0.6 s (`sentenceMinimum` → planYears
   minimum); an archive photo's sentence starts when its postcard starts to fly in (ArchiveMoments `onEnter`, right
   after the fly-in's `animate()`) and its slot = max(`ARCHIVE.photoSeconds`, clip + 0.6 s + leaveMs + gapMs) =
   `photoSlotSeconds` (a 3.95 s clip gives max(6, 5.85) = 6 s, a 7.12 s clip 9.02 s); the card is fully in for the slot
@@ -600,8 +629,8 @@ with its postcard's fly-in.
   gesture).
   Real gaps were shorter than planned only where the pane dropped frames (22 fps).
 - Deferred minors: smoke restore reads `show` from an earlier ev; the admin time uses the browser's time zone; /live
-  shows `show` up to 2 s late; useShow reuses `ARCHIVE.firstWaitMs`; the ceremony page ref never resets; `R` during
-  waiting replays an empty reveal; hidden counters follow /live totals; a late postcard (> 0.6 s) can cut a sentence;
+  shows `show` up to 2 s late; useShow reuses `ARCHIVE.firstWaitMs`; `R` during waiting replays an empty reveal (on
+  the map it keeps the world); hidden counters follow /live totals; a late postcard (> 0.6 s) can cut a sentence;
   no Web Audio → the hint never hides; Wall.tsx holds ~110 lines of sound state (could be a `useShowSound` hook);
   a duplicated sleep helper; ShowAudio untested; a manifest fetch slower than 4 s → silent ceremony without late music;
   a partly decoded music set plays only the decoded tracks; a redundant fadeOut(1) on cleanup; the texts file's
@@ -613,8 +642,8 @@ with its postcard's fly-in.
   own finale lights everything at once; the guests' wait counts loop iterations, not time; the opening effect is
   ~100 lines with the ceremony state in 8 names (could be a `useCeremony` hook); no unit test for `timelineDone` /
   `armGuestFinale` / the armed `setGuests`; `const now = this.finaleArmed` naming; `firstFarLanding` counts places
-  hidden by a group filter; the phone join link has no `aria-hidden` while hidden; feedback round 1, its fix round and
-  1b not yet verified in a browser (the controller does that).
+  hidden by a group filter; feedback round 1, its fix round and 1b not yet verified in a browser (the controller does
+  that).
 
 ## The wall (/) – behaviour as built
 
@@ -652,7 +681,7 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
 - A beam flies on the GPU (arcs.ts): bright head with tail; when it lands the star flares (StarLayer birth time), the country
   fades in over 0.8 s, the counters (CountUp, eased every frame) follow the landings (scene notifies at most every 150 ms).
 - After landing, light flows **both ways** (cooperation is mutual): first a pulse back to Košice, then out again, repeating.
-- Rotation: during every reveal on the globe (the ceremony and the cycle's 3D openings; since 2026-12-08, feedback round
+- Rotation: during every reveal on the globe (a 3D ceremony and the cycle's 3D openings; since 2026-12-08, feedback round
   1) the target speed is 0 while every place landed so far lies within `NEAR_KM` 3000 km of Košice (Europe: before 1990
   only Miskolc, Praha, Budapest, Jena) and 30 % of base (`REVEAL_SPEED`) from `LEAD` 2 s before the first farther
   landing (`firstFarLanding` in timeline.ts, tested; eased as before); a replay (`R`), or a globe that turned more than
@@ -715,7 +744,9 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   (`setRays`), stars with many neighbours (within 16 units) are dimmer (`starDim`, faded out by `setDimAmount` when zoomed
   in), short arcs keep less steady light after landing (`arcGlow` 0.2 → 1 between 400 and 3 500 km; the beam stays full).
 - No rotation. During the opening the view starts on Central Europe (12 % of the world's width) and only widens to hold
-  Košice and every place whose beam is a third of the way there (+18 % padding), then shows the whole world.
+  Košice and every place whose beam is a third of the way there (+18 % padding), then shows the whole world. (The
+  ceremonial opening's waiting picture shows the whole world and its start zooms in to that start over `START_ZOOM_MS`,
+  section „Ceremonial opening".)
 - Layout differences: on the flat map the bottom right is Australia, so the QR panel sits top right as a row (QR beside
   the text, `.wall.view-2d .wall-join`), beside the title and above the map's northern edge. How much room that corner has
   depends on the screen, so once the light has spread Wall.tsx scales the panel (`--join-scale`, 1 → 0.5 in 0.05 steps,

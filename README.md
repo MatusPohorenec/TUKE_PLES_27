@@ -62,9 +62,9 @@ Pred prvým nasadením tejto verzie treba na oboch databázach TUKE migráciu `0
 
 ### Slávnostné otvorenie s hudbou a komentárom
 
-Na začiatku plesu stena ukáže najprv tmavú točiacu sa zemeguľu (čakanie), a keď organizátor v `/admin` stlačí **Ples práve začína**, prebehne jedno slávnostné otvorenie s hudbou a vetou pri každom míľniku a archívnej fotke (každý zvuk práve raz). Potom stena striedá 2D a 3D ako doteraz, bez zvuku. Zvuk sa prehráva len na stene otvorenej s `?zvuk=1`.
+Na začiatku plesu stena ukáže najprv tmavú mapu sveta zhora, svietia na nej len Košice (čakanie, ešte bez QR kódu), a keď organizátor v `/admin` stlačí **Ples práve začína**, prebehne jedno slávnostné otvorenie s hudbou a vetou pri každom míľniku a archívnej fotke (každý zvuk práve raz). Potom stena striedá 2D a 3D ako doteraz (najprv mapa, potom zemeguľa), bez zvuku. Zvuk sa prehráva len na stene otvorenej s `?zvuk=1`.
 
-Počas otvorenia sa zemeguľa najprv otočí na Košice a stojí, kým svetlo neopustí Európu; QR kód, svetlá hostí, ich počítadlo a fotky hostí sa neukazujú. Keď otvorenie skončí, priletia svetlá hostí a QR kód sa vráti. Ak je v textoch úvod (`"intro"`), zaznie po úvode hudby ešte pred rokom 1952.
+Na začiatku otvorenia sa mapa priblíži na Košice (asi 6 s, počas úvodu hudby) a potom sa s pribúdajúcou spoluprácou postupne vzďaľuje; QR kód, svetlá hostí, ich počítadlo a fotky hostí sa neukazujú. Keď otvorenie skončí, priletia svetlá hostí a až vtedy sa ukáže QR kód. Stena s `?view=3d` ukazuje čakanie aj otvorenie na zemeguli (tá sa na začiatku otočí na Košice a stojí, kým svetlo neopustí Európu). Ak je v textoch úvod (`"intro"`), zaznie po úvode hudby ešte pred rokom 1952.
 
 **PC pri LED stene (raz, pred plesom):**
 
