@@ -9,10 +9,16 @@
  * Guests' photos fly out of their lights as postcards (PhotoMoments); ?photos=0 leaves them out.
  * The opening holds at the years that have archive photos of TUKE (uploaded in /admin) and shows them; ?archive=0
  * leaves them out (the opening then runs as before).
+ *
+ * The ceremonial opening (the event's `show`, useShow): while it is `waiting` the wall shows the dark globe turning,
+ * nothing lit or counted, only the title and the QR (also over ?view=2d); when the admin starts it, this page plays the
+ * opening on that globe and the cycle goes on from there (its turns, then the flat map). A page opened after the start
+ * runs as normal.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ORIGIN } from '@ples/shared/constants';
 import type { GlobePlace } from '@ples/shared';
+import type { WallScene } from '../globe/core.ts';
 import { MapScene } from '../globe/map2d.ts';
 import { GlobeScene } from '../globe/scene.ts';
 import { CROSSFADE_MS, useGlobeScene, type View } from '../globe/useGlobeScene.ts';
@@ -25,6 +31,7 @@ import { QrCode } from '../components/QrCode.tsx';
 import { Starfield } from '../components/Starfield.tsx';
 import { useGlobeData } from '../lib/useGlobeData.ts';
 import { useGuests } from '../lib/useGuests.ts';
+import { useShow } from '../lib/useShow.ts';
 import { holdsOf, useArchive, type ReadyArchivePhoto } from '../lib/useArchive.ts';
 import { plural } from '../lib/format.ts';
 import { Link, kioskMode, queryParam, useVenue } from '../lib/router.tsx';
@@ -75,24 +82,35 @@ export default function Wall() {
   const code = queryParam('k');
   // without ?view the flat map and the globe take turns (the cycle); ?view=2d or ?view=3d keeps one of them
   const viewParam = queryParam('view');
-  const fixedView: View | null = viewParam === '2d' || viewParam === '3d' ? viewParam : null;
+  const queryView: View | null = viewParam === '2d' || viewParam === '3d' ? viewParam : null;
   const [cycleView, setCycleView] = useState<View>('2d');
-  const view = fixedView ?? cycleView;
+  // the guest lights are drawn into the scene only outside the waiting picture (set below, once the phase is known);
+  // the feed polls meanwhile, since it brings the event that decides the phase
+  const [guestScene, setGuestScene] = useState<WallScene | null>(null);
+  const guests = useGuests(guestScene, slug, { feedWithoutScene: true });
+  const showInfo = useShow(guests.event);
+  const waiting = showInfo.known && showInfo.phase === 'waiting';
+  // a page that has shown the ceremony opens it on the globe and runs the cycle from there (?view=2d included)
+  const ceremonyPage = useRef(false);
+  if (showInfo.phase !== 'normal') ceremonyPage.current = true;
+  const fixedView: View | null = ceremonyPage.current && queryView === '2d' ? null : queryView;
+  // no scene until the phase is known: a page that opens in the waiting picture starts on the globe right away
+  const view: View | null = !showInfo.known ? null : waiting ? '3d' : fixedView ?? cycleView;
   const { ref, scene } = useGlobeScene({ view });
+  useEffect(() => { setGuestScene(showInfo.known && !waiting ? scene : null); }, [scene, showInfo.known, waiting]);
   /** the cycle has changed the scene: the next openings start after the cross-fade */
   const switched = useRef(false);
   const [switching, setSwitching] = useState(false);
   // the nav switches cycle → map only → globe only → cycle
   const nextMode = (() => {
     const q = new URLSearchParams(location.search);
-    if (fixedView === null) q.set('view', '2d'); else if (fixedView === '2d') q.set('view', '3d'); else q.delete('view');
+    if (queryView === null) q.set('view', '2d'); else if (queryView === '2d') q.set('view', '3d'); else q.delete('view');
     const s = q.toString();
-    return { href: location.pathname + (s ? `?${s}` : ''), label: fixedView === null ? '2D' : fixedView === '2d' ? '3D' : '2D ↔ 3D' };
+    return { href: location.pathname + (s ? `?${s}` : ''), label: queryView === null ? '2D' : queryView === '2d' ? '3D' : '2D ↔ 3D' };
   })();
   const titleRef = useRef<HTMLElement>(null);
   const { data, error } = useGlobeData();
   const [visible, setVisible] = useState<GlobePlace[]>([]);
-  const guests = useGuests(scene, slug);
   const mode = guests.event?.displayScene ?? 'cooperation';
   // the guests' photos and the place cards take turns in front (photos first)
   const stage = useRef<Stage>({ photo: false, card: false, archive: false }).current;
@@ -131,8 +149,26 @@ export default function Wall() {
     return () => clearTimeout(timer);
   }, [year]);
 
+  // the waiting picture: nothing lit or counted (also when the admin prepares it again after a start); the next
+  // opening is the ceremony on the globe, with no cross-fade delay, and the cycle goes on from the globe
   useEffect(() => {
-    if (!scene || !data || !archive.settled) return;
+    if (!waiting) return;
+    switched.current = false;
+    setCycleView('3d');
+    void reloadArchive.current(); // the waiting may last a while: the ceremony gets the archive as it is by then
+  }, [waiting]);
+  useEffect(() => {
+    // after the guests are taken from the scene, so an answer still on its way draws nothing over the clean globe
+    if (!waiting || !scene || guestScene) return;
+    scene.onCoopChange = setVisible;
+    scene.onYear = onYear;
+    scene.setCooperation([]);
+    scene.setGuests([]);
+  }, [waiting, scene, guestScene, onYear]);
+  useEffect(() => { if (scene instanceof GlobeScene) scene.setWaiting(waiting); }, [scene, waiting]);
+
+  useEffect(() => {
+    if (!scene || !data || !archive.settled || !showInfo.known || waiting) return;
     scene.onCoopChange = setVisible;
     scene.onYear = onYear;
     openingArchive.current = archivePhotos.current;
@@ -140,12 +176,12 @@ export default function Wall() {
     // after a change of scene the opening waits for the cross-fade, and the flat map first flies in to Košice
     const flat = scene instanceof MapScene;
     scene.setCooperation(data.places, switched.current ? { reveal: true, delay: flat ? 4 : 2.4, zoomIn: flat } : { reveal: true });
-  }, [scene, data, onYear, archive.settled]);
+  }, [scene, data, onYear, archive.settled, showInfo.known, waiting]);
 
   // the cycle: opening, hold (the map: a while; the globe: a few turns), the lights go out, the other view
   useEffect(() => {
     // the opening waits for the archive (at most ARCHIVE.firstWaitMs): the cycle starts with it, not before
-    if (fixedView || !scene || !data || !archive.settled) return;
+    if (fixedView || !scene || !data || !archive.settled || !showInfo.known || waiting) return;
     // right after the view changed the old scene is still the current one: wait for the new one
     if (view === '3d' ? !(scene instanceof GlobeScene) : !(scene instanceof MapScene)) return;
     const timing = cycleTiming();
@@ -180,7 +216,7 @@ export default function Wall() {
       setCycleView(v => (v === '2d' ? '3d' : '2d'));
     })();
     return () => { cancelled = true; for (const id of timers) clearTimeout(id); };
-  }, [fixedView, scene, data, view, archive.settled]);
+  }, [fixedView, scene, data, view, archive.settled, showInfo.known, waiting]);
 
   useEffect(() => {
     if (!switching) return;
@@ -279,14 +315,14 @@ export default function Wall() {
   const phoneJoin = kiosk && collecting;
 
   return (
-    <div className={`wall mode-${mode} view-${view}${kiosk ? ' kiosk' : ''}${phoneJoin ? ' joinable' : ''}${switching ? ' switching' : ''}`}>
+    <div className={`wall mode-${mode} view-${view ?? 'none'}${kiosk ? ' kiosk' : ''}${phoneJoin ? ' joinable' : ''}${switching ? ' switching' : ''}${waiting ? ' waiting' : ''}`}>
       <div className="stage-light" />
       <Starfield />
       <div className="globe-host" ref={ref} />
       {!kiosk && <GlobeTooltip scene={scene} host={ref.current} />}
-      <PlaceSpotlight scene={scene} obstacles={obstacles} stage={stage} />
-      {archiveOn && <ArchiveMoments scene={scene} photos={openingArchive} stage={stage} obstacles={obstacles} />}
-      {photos && <PhotoMoments scene={scene} slug={slug} feed={guests.photos} stage={stage} obstacles={obstacles} venue={venue} />}
+      {!waiting && <PlaceSpotlight scene={scene} obstacles={obstacles} stage={stage} />}
+      {archiveOn && !waiting && <ArchiveMoments scene={scene} photos={openingArchive} stage={stage} obstacles={obstacles} />}
+      {photos && !waiting && <PhotoMoments scene={scene} slug={slug} feed={guests.photos} stage={stage} obstacles={obstacles} venue={venue} />}
 
       <header className="wall-title title-block" ref={titleRef}>
         <small>TECHNICKÁ UNIVERZITA V KOŠICIACH</small>
@@ -322,7 +358,7 @@ export default function Wall() {
           <div>
             <b>Pridaj svoje svetlo</b>
             <span>Naskenuj kód a označ, kde všade si bol/a.</span>
-            {guests.recent.length > 0 && (
+            {guests.recent.length > 0 && !waiting && (
               <ul className="wall-recent" aria-live="polite">
                 {guests.recent.slice(0, 3).map(p => <li key={p.id}>{p.name}</li>)}
               </ul>

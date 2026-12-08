@@ -4,6 +4,8 @@
  * pins newer than it. Hidden tabs do not poll (usePoll). Every few minutes the summary is loaded again,
  * so lights an admin hid or a guest took back disappear from the wall too. The feed also carries the newest guests'
  * photos (`photos`, for PhotoMoments on the wall).
+ * feedWithoutScene: without a scene the feed still polls (event, totals, photos) and nothing is drawn; once a scene
+ * is given its summary loads at once (the wall's waiting picture, and the event that decides it before any scene).
  */
 import { useEffect, useRef, useState } from 'react';
 import { LIMITS } from '@ples/shared/constants';
@@ -19,7 +21,7 @@ export const pinKey = (p: { countryCode: string; lat: number; lon: number }) => 
 const ANIMATED_PER_POLL = 8;
 const RESYNC_MS = 5 * 60_000;
 
-export function useGuests(scene: WallScene | null, slug: string, { intervalMs = 2000 } = {}) {
+export function useGuests(scene: WallScene | null, slug: string, { intervalMs = 2000, feedWithoutScene = false } = {}) {
   const [event, setEvent] = useState<EventInfo | null>(null);
   const [totals, setTotals] = useState<LiveTotals>({ pins: 0, places: 0, countries: 0 });
   const [recent, setRecent] = useState<LivePin[]>([]);
@@ -32,15 +34,29 @@ export function useGuests(scene: WallScene | null, slug: string, { intervalMs = 
   // once the live feed has answered, the counters and the event follow it alone: a resync's summary may be a moment
   // older than the feed, and the counters must not step back while lights pour in
   const fed = useRef(false);
+  // the scene of the latest render: an answer that arrives after the scene changed (or was taken away) draws nothing
+  const current = useRef(scene);
+  current.current = scene;
 
   useEffect(() => { cursor.current = null; seen.current = 0; fed.current = false; }, [scene, slug]);
 
   usePoll(async () => {
-    if (!scene) return;
+    if (!scene && !feedWithoutScene) return;
     try {
+      if (!scene) {
+        // only the feed: the cursor stays unset, so a scene given later starts from the summary
+        const live = await api.live(slug);
+        setEvent(live.event);
+        setTotals(live.totals);
+        const next = live.photos ?? null;
+        setPhotos(prev => (prev && next && prev.total === next.total && prev.latest.map(p => p.id).join() === next.latest.map(p => p.id).join() ? prev : next));
+        setAvailable(true);
+        return;
+      }
       if (Date.now() - synced.current > RESYNC_MS) cursor.current = null;
       if (cursor.current === null) {
         const s = await api.summary(slug);
+        if (current.current !== scene) return;
         scene.setGuests(s.places.map(p => ({ key: pinKey(p), name: p.name, countryCode: p.countryCode, lat: p.lat, lon: p.lon, count: p.count })));
         cursor.current = s.cursor;
         seen.current = Math.max(seen.current, s.cursor);
@@ -49,6 +65,7 @@ export function useGuests(scene: WallScene | null, slug: string, { intervalMs = 
         if (!fed.current) { setEvent(s.event); setTotals(s.totals); }
       } else {
         const live = await api.live(slug);
+        if (current.current !== scene) return;
         fed.current = true;
         const since = cursor.current;
         const fresh = live.pins.filter(p => p.id > since);
@@ -88,7 +105,7 @@ export function useGuests(scene: WallScene | null, slug: string, { intervalMs = 
       setAvailable(false);
       throw err;
     }
-  }, intervalMs, Boolean(scene));
+  }, intervalMs, feedWithoutScene || Boolean(scene), feedWithoutScene ? scene : undefined);
 
   return { event, totals, recent, available, photos };
 }

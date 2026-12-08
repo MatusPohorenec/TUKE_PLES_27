@@ -3,9 +3,9 @@ import { useEffect, useRef } from 'react';
 /**
  * Calls fn every intervalMs. On failure waits longer (up to 30 s) and keeps trying, so the wall
  * recovers by itself after a network outage. Pauses while the tab is hidden and polls right away
- * when it becomes visible again. Stops when the component unmounts.
+ * when it becomes visible again. Stops when the component unmounts. A new `restartKey` polls again at once.
  */
-export function usePoll(fn: () => Promise<void>, intervalMs: number, enabled = true): void {
+export function usePoll(fn: () => Promise<void>, intervalMs: number, enabled = true, restartKey?: unknown): void {
   const fnRef = useRef(fn);
   fnRef.current = fn;
   useEffect(() => {
@@ -29,5 +29,5 @@ export function usePoll(fn: () => Promise<void>, intervalMs: number, enabled = t
     document.addEventListener('visibilitychange', onVisibility);
     run();
     return () => { stopped = true; clearTimeout(timer); document.removeEventListener('visibilitychange', onVisibility); };
-  }, [intervalMs, enabled]);
+  }, [intervalMs, enabled, restartKey]);
 }

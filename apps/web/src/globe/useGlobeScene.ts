@@ -15,15 +15,17 @@ const loadCountries = () => (countries ??= fetch('/geo/countries-110m.json').the
 /**
  * Mounts the scene into the returned ref; the scene is null until the country outlines are loaded. Each scene lives
  * in its own layer inside the ref: when the view changes, the new scene fades in over the old one, which is
- * disposed once it has faded out (the flat map turns into the globe and back).
+ * disposed once it has faded out (the flat map turns into the globe and back). view null: no scene yet (the wall
+ * waits for the event, which decides between the flat map and the globe).
  */
-export function useGlobeScene(opts: { autoRotateSpeed?: number; altitude?: number; view?: View } = {}) {
+export function useGlobeScene(opts: { autoRotateSpeed?: number; altitude?: number; view?: View | null } = {}) {
   const ref = useRef<HTMLDivElement>(null);
   const [scene, setScene] = useState<WallScene | null>(null);
-  const view = opts.view ?? '3d';
+  const view = opts.view === undefined ? '3d' : opts.view;
   const leaving = useRef(new Set<{ scene: WallScene; timer: number }>());
 
   useEffect(() => {
+    if (view === null) return;
     const host = ref.current;
     let alive = true;
     let created: WallScene | null = null;

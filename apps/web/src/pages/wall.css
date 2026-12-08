@@ -3,7 +3,10 @@
 /* outside kiosk mode the top row holds the comment button and the links */
 .wall:not(.kiosk) .wall-title { top: calc(env(safe-area-inset-top, 0px) + 4vh + 44px); }
 
-.wall-stats { position: fixed; left: var(--gutter); bottom: 5vh; display: grid; gap: 1.6vh; pointer-events: none; }
+.wall-stats { position: fixed; left: var(--gutter); bottom: 5vh; display: grid; gap: 1.6vh; pointer-events: none; transition: opacity 1.2s ease; }
+/* the waiting picture before the ceremonial opening: nothing counted yet (the counters keep their place, so the globe
+   on a phone keeps its size, and fade in when the opening starts) */
+.wall.waiting .wall-stats { opacity: 0; visibility: hidden; transition: none; }
 .stat b {
   display: block; font-weight: 300; font-size: clamp(30px, 3.6vw, 68px); line-height: 1;
   font-variant-numeric: tabular-nums; text-shadow: 0 0 24px rgba(140, 170, 255, 0.7);

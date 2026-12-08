@@ -29,7 +29,7 @@ export class GlobeScene extends WallScene {
   /** unit vectors of every lit place (x, y, z per place): how much is there to see in the current view */
   private interest = new Float32Array(0);
   /** focused: a place card is up; photo: a guest's photo is coming or up */
-  private readonly rotation: { base: number; max: number; speed: number; focused: boolean; photo: boolean; last: number };
+  private readonly rotation: { base: number; max: number; speed: number; focused: boolean; photo: boolean; waiting: boolean; waited: boolean; last: number };
   /** degrees the view has turned since resetTurns(), and the camera's last azimuth */
   private turned = { degrees: 0, azimuth: NaN };
 
@@ -58,7 +58,7 @@ export class GlobeScene extends WallScene {
     controls.autoRotateSpeed = opts.autoRotateSpeed ?? 0.45;
     controls.enableZoom = true;
     const base = opts.autoRotateSpeed ?? 0.45;
-    this.rotation = { base, max: base * 3, speed: base, focused: false, photo: false, last: 0 };
+    this.rotation = { base, max: base * 3, speed: base, focused: false, photo: false, waiting: false, waited: false, last: 0 };
 
     const scene = this.globe.scene() as Scene;
     const renderer = this.globe.renderer() as WebGLRenderer;
@@ -101,7 +101,7 @@ export class GlobeScene extends WallScene {
     this.turned.azimuth = azimuth;
     if (!controls.autoRotate) return;
     let target = this.revealing() ? r.base * REVEAL_SPEED : r.base;
-    if (!this.revealing()) {
+    if (!this.revealing() && !r.waiting) {
       const cam = this.camera().position;
       const len = cam.length();
       const cx = cam.x / len, cy = cam.y / len, cz = cam.z / len;
@@ -117,7 +117,14 @@ export class GlobeScene extends WallScene {
   }
 
   protected override revealStarts(first: boolean): void {
-    if (first) this.rotation.speed = this.rotation.base * REVEAL_SPEED; // the page opens calm; a replay slows down smoothly
+    // the page opens calm; a replay, or the ceremony after the waiting picture (the globe already turning), slows down smoothly
+    if (first && !this.rotation.waited) this.rotation.speed = this.rotation.base * REVEAL_SPEED;
+  }
+
+  /** The waiting picture before the ceremonial opening: nothing is lit, the globe turns at its base speed. */
+  setWaiting(on: boolean): void {
+    this.rotation.waiting = on;
+    if (on) this.rotation.waited = true;
   }
 
   /** While a card is on screen the globe turns at most a little faster than the base speed. */
