@@ -92,7 +92,7 @@ card shows an error (as with 0004).
 - `GET /events/:slug/archive` – public, shared per venue for ~10 s like /live: `{ on, photos: [{ id, year, caption,
   credit, width, height, sort, v }] }` with only visible photos, at most 3 per year (by sort, then created_at), `v` =
   updated_at (cache buster). Empty when `archive_on` is false or the table is missing.
-- `GET /archive/:id?v=…[&size=thumb]` – the JPEG; visible: `public, max-age=604800, immutable` (the `v` changes on
+- `GET /events/:slug/archive/:id?v=…[&size=thumb]` – the JPEG (beside the guests' `/events/:slug/photos/:id`); visible: `public, max-age=604800, immutable` (the `v` changes on
   replace); hidden: only with the admin session, `private, no-store`.
 - Admin (session cookie as today): `GET /admin/archive` (all, incl. hidden, with thumbs' URLs), `POST /admin/archive`
   (multipart: `meta` JSON {year, caption, credit?, sort?} + `photo` + `thumb`, through `cleanJpeg` like the guests'
