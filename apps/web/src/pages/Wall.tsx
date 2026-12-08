@@ -45,7 +45,7 @@ import { useGlobeData } from '../lib/useGlobeData.ts';
 import { useGuests } from '../lib/useGuests.ts';
 import { useShow } from '../lib/useShow.ts';
 import {
-  keepClips, milestoneSentence, parseManifest, photoSlotSeconds, sentenceFor, sentenceMinimum, soundHint, SENTENCE_PAD,
+  keepClips, milestoneSentence, parseManifest, photoSlotSeconds, sentenceFor, sentenceMinimum, soundHint, voiceWait, SENTENCE_PAD,
   type ShowClip, type ShowManifest, type SoundFiles,
 } from '../lib/show.ts';
 import { ShowAudio } from '../lib/showAudio.ts';
@@ -355,7 +355,9 @@ export default function Wall() {
       // the ceremony has ended when its timeline is through (the last year's archive photos too), the sentence
       // speaking then has finished and a short tail has passed
       while (!cancelled && !scene.timelineDone()) await sleep(250);
-      for (let s = a?.speakingFor() ?? 0; !cancelled && s > 0; s = a?.speakingFor() ?? 0) await sleep(s * 1000 + 50);
+      // the sentence's time left is read once and capped (voiceWait): the audio clock stops with the context
+      const voice = voiceWait(a?.speakingFor() ?? 0, ceremony.current?.all ?? null);
+      if (voice > 0) await sleep(voice * 1000 + 50);
       if (cancelled) return;
       await sleep(CEREMONY_TAIL * 1000);
       if (cancelled) return;

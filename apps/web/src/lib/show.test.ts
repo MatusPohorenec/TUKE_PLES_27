@@ -2,8 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  showPhase, sentenceFor, milestoneSentence, photoSlotSeconds, parseManifest, keepClips, sentenceMinimum, yearHolds, soundHint, SENTENCE_PAD,
-  type ShowManifest,
+  showPhase, sentenceFor, milestoneSentence, photoSlotSeconds, parseManifest, keepClips, sentenceMinimum, yearHolds, soundHint, voiceWait,
+  SENTENCE_PAD, type ShowManifest,
 } from './show.ts';
 
 test('showPhase', () => {
@@ -117,4 +117,20 @@ test('keepClips: the intro stays only when it has decoded, with its decoded leng
   assert.deepEqual(keepClips(m, f => (f === 'intro.mp3' ? 12.4 : null)).intro, { file: 'intro.mp3', seconds: 12.4, text: 'Úvod.' });
   assert.equal('intro' in keepClips(m, () => null), false);
   assert.equal('intro' in keepClips({ music: [], milestones: {}, photos: {} }, () => 3), false);
+});
+
+test('voiceWait: the time left of the sentence speaking at the end, at most the longest sentence', () => {
+  const m: ShowManifest = {
+    music: [{ file: 'm.mp3', seconds: 276.6 }], // the music is no sentence
+    intro: { file: 'intro.mp3', seconds: 17.76, text: 't' },
+    milestones: { '2027': { file: 'm2027.mp3', seconds: 14.96, text: 't' } },
+    photos: { p1: { file: 'p1.mp3', seconds: 7.12, caption: 'C', text: 't' } },
+  };
+  assert.equal(voiceWait(3.2, m), 3.2);
+  assert.equal(voiceWait(40, m), 17.76); // never longer than anything spoken can last
+  assert.equal(voiceWait(40, { music: m.music, milestones: m.milestones, photos: m.photos }), 14.96);
+  assert.equal(voiceWait(40, { music: m.music, milestones: {}, photos: m.photos }), 7.12);
+  for (const none of [0, -1, Number.NaN]) assert.equal(voiceWait(none, m), 0);
+  assert.equal(voiceWait(3, null), 0); // no ceremony with sound: nothing was spoken
+  assert.equal(voiceWait(3, { music: m.music, milestones: {}, photos: {} }), 0);
 });

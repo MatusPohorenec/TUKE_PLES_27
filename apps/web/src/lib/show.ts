@@ -40,6 +40,19 @@ export function photoSlotSeconds(sentence: ShowClip | null): number {
     (ARCHIVE.enterMs + ARCHIVE.leaveMs) / 1000 + sentence.seconds + SENTENCE_PAD + ARCHIVE.gapMs / 1000);
 }
 
+/**
+ * Seconds the ceremony waits at its end for the sentence still speaking (speaking: ShowAudio.speakingFor(), its time
+ * left by the audio clock), at most the longest sentence of the manifest (m: every clip of the ceremony). Read once:
+ * the audio clock stops with the context (the output to the PA lost or replugged, the context suspended or
+ * interrupted), so a wait that read it again until it says 0 could keep the guests, the QR panel and the cycle away
+ * for the rest of the evening.
+ */
+export function voiceWait(speaking: number, m: ShowManifest | null): number {
+  if (!m || !(speaking > 0)) return 0;
+  const sentences = [...(m.intro ? [m.intro] : []), ...Object.values(m.milestones), ...Object.values(m.photos)];
+  return Math.min(speaking, Math.max(0, ...sentences.map(c => c.seconds)));
+}
+
 /** At most this many music tracks are played (the second crossfades in before the first ends). */
 export const MAX_TRACKS = 2;
 
