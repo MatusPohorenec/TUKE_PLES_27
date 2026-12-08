@@ -54,6 +54,12 @@ V `/admin` je karta **Fotky hostí** (obnovuje sa sama každé 4 s, dá sa moder
 
 Fotky sú osobné údaje: sú len v databáze plesu (vestibul má vlastné), vidia ich hostia na stene a organizátori, po plese ich treba zmazať tlačidlom „Zmazať všetky fotky". Jedna fotka zaberie v databáze asi 150–300 kB (+ malý náhľad), na udalosť je limit 1 000 fotiek. Pred prvým nasadením tejto verzie treba na oboch databázach TUKE migráciu `0004_photos.sql` (`npm run db:migrate -- --env .env.tuke`, a to isté s `--venue vestibul`); bez nej API beží ďalej, len fotky neprijíma.
 
+### Archívne fotky v otváraní
+
+Stena pri otváraní prebehne roky 1952 → 2027. V `/admin` je karta **Archívne fotky v otváraní**: fotka sa nahrá s rokom, popisom a autorom/zdrojom (prehliadač ju zmenší ako fotku hosťa, API z nej zahodí metadáta). Keď časová os dôjde k roku s fotkou, zastaví sa a fotka vyskočí ako pohľadnica „Z archívu TUKE" (asi 6 s, najviac 3 fotky v jednom roku, vždy len jedna na stene), potom roky bežia ďalej. Karta ukazuje, o koľko sekúnd sa otváranie predĺži; fotky sa dajú zoradiť (↑/↓), skryť, upraviť, vymeniť a zmazať a celý archív vypnúť („Nezobrazovať"). Zmeny platia od najbližšieho otvárania, bez nasadenia. Fotky sú v databáze daného miesta (vestibul má vlastné). Tlačidlo „Zmazať všetky fotky" pri fotkách hostí ich nezmaže. `?archive=0` ich na stene vypne. Vlastné fotky TUKE možno použiť hneď, cudzie až so súhlasom autora.
+
+Pred prvým nasadením tejto verzie treba na oboch databázach TUKE migráciu `0005_archive_photos.sql` (`npm run db:migrate -- --env .env.tuke`, a to isté s `--venue vestibul`; bez seedu). Migrácia len pridáva tabuľku a stĺpec, existujúce údaje (potvrdenia účasti, svetlá, fotky hostí) nemení. Bez nej API beží ďalej, len archív je prázdny.
+
 ## Štruktúra
 
 ```
