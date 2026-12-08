@@ -165,6 +165,9 @@ root of api.srdcom.tuke.sk (folder `/api.srdcom.tuke.sk`). iisnode restarts the 
 iisnode.yml or App_Data\.env change (otherwise Plesk → Node.js → Restart App). Check the commit on /app.js/api/health and
 /build.txt. Data changes: `npm run db:seed -- --env .env.tuke` (with OK; once the lobby's database exists also with
 `--venue vestibul`, each venue has its own copy), then also redeploy the API (it carries the snapshot).
+**Migration 0006 first** (since the ceremonial opening): `db:migrate` must have applied 0006_show.sql on a database
+before `db:seed` runs on it (the seed's MERGE names `show_state`, so it fails without the column) and before the new
+web/API are used against it (the admin card's PATCH of `show` needs it).
 Backups: before the 2026-11-04 upload the user downloaded the running sites from Plesk into `deploy/backups`
 (git-ignored, native PC): `backup-411_http.zip` (httpdocs incl. Plesk's web.config) and `backup-411-api.zip` (the API
 site incl. App_Data with the production **`.env`** and iisnode logs), both acc353b. A rollback = upload a backup zip the
@@ -456,8 +459,10 @@ the ball). Branch not merged or deployed yet (see „Open questions / next").
 - Show state: `ShowState` / `SHOW_STATES` (`off` | `waiting` | `started`) in packages/shared/constants.ts; migration 0006
   (`dbo.events.show_state` NVARCHAR(10) default 'off' + CHECK, `show_started_at` DATETIME2(3); purely additive; the
   UPDATE sets only `ples-2027` to `waiting`). The ball starts in `waiting`, the lobby stays `off`. EventInfo carries
-  `show` (+ `showStartedAt`), so /live and the event bring it; PATCH `/admin/events/:slug` takes `show`. Without 0006
-  the API runs on and the wall behaves as before (`show` missing = off).
+  `show` (+ `showStartedAt`), so /live and the event bring it; PATCH `/admin/events/:slug` takes `show`
+  (only for the ball: the lobby's PATCH with `show` → 400 `invalid_input`). Without 0006 the API runs on and the wall
+  behaves as before (`show` missing = off), but `db:seed` fails (its MERGE names `show_state`) and a PATCH of `show`
+  fails: run 0006 before seeding or using the new web/API.
 - Admin (Admin.tsx, ball only, while the status is „Pred plesom" or „Ples prebieha"): card „Slávnostné otvorenie":
   waiting → the hint „Stena ukazuje tmavú točiacu sa zemeguľu. Svetlá hostí sa zbierajú, ukážu sa až na konci
   otvorenia." and the button „Ples práve začína"; started → „Otvorenie spustené o HH:MM." + „Pripraviť znova"
@@ -496,8 +501,9 @@ the ball). Branch not merged or deployed yet (see „Open questions / next").
 - Audio files: apps/web/public/audio/otvaranie/ (committed, ships in the web zip): `manifest.json` (`music: [{file,
   seconds}]`, `milestones: { "<year>": {file, seconds, text} }`, `photos: { "<archive photo id>": {file, seconds,
   caption, text} }`; `parseManifest` drops entries without file/length), `hudba-1.mp3`, `m<year>.mp3`, one MP3 per photo.
-  37 sentence clips of 2.97–5.38 s, 2.42 MB; music 276.6 s; the whole ceremony ≈ 269 s (`length` mode; the 20 visible
-  archive photos at the time of the build). Photos added or captions changed in /admin later need a rebuild.
+  37 sentence clips of 2.97–5.38 s, 2.42 MB; music 276.6 s; the whole ceremony ≈ 269 s (`length` mode): 11 milestone
+  sentences + 26 photo sentences, one for each of the 26 photos production `/archive` listed at build time (it lists
+  at most 3 per year; 27 were visible in /admin). Photos added or captions changed in /admin later need a rebuild.
 - Texts: data/otvaranie-texty.json (voice, milestones, photos by id with their caption; approved by the user
   2026-12-08, names included). The lock data/otvaranie-audio.lock.json records which sentence was made from which text,
   so both PCs skip unchanged sentences.
@@ -865,8 +871,9 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   before/after unchanged; the ball's event becomes `waiting`, the lobby's `off`), then `npm run build:tuke`, the user
   uploads both zips; check health + /build.txt, `/audio/otvaranie/manifest.json` 200 and an MP3 200 as `audio/mpeg`
   from srdcom.tuke.sk, the ball's event `show: 'waiting'`, the lobby's `'off'`. Note: with the ball „Ples prebieha"
-  and `waiting`, visitors see only the dark globe, so set „Pred plesom" or the show off if that is not wanted
-  before the night. The LED PC setup (README „Zvuk na LED stene") and a full rehearsal in the admin preview
+  and `waiting`, visitors see only the dark globe, and /admin has no button that turns the show off: if that
+  is not wanted before the night, set „Pred plesom" (visitors get only /onboarding; the waiting picture shows only in
+  the admin preview) or, once it has started, „Pripraviť znova" puts it back to waiting. The LED PC setup (README „Zvuk na LED stene") and a full rehearsal in the admin preview
   (`/?nahlad=1&zvuk=1`, with the hall's PA: levels of music vs. sentences) are still to do; after the rehearsal „Pripraviť
   znova". If archive photos change before the ball, rebuild the audio (a changed caption silences its photo).
 - Production: web + API b96d03d since 2026-12-08 (archive photos; merged to main, tag `pred-archivom` = 2b0220e =

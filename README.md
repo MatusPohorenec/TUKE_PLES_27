@@ -69,7 +69,7 @@ Na začiatku plesu stena ukáže najprv tmavú točiacu sa zemeguľu (čakanie),
 1. Chrome spustiť s `--autoplay-policy=no-user-gesture-required` (napr. v skratke: `chrome.exe --kiosk --autoplay-policy=no-user-gesture-required https://srdcom.tuke.sk/?zvuk=1`); celá obrazovka / kiosk, okno Chrome musí byť v popredí.
 2. Zvuk z PC idú do ozvučenia haly (výstup PC = vstup mixu).
 3. Pred plesom (stav „Pred plesom") sa treba na tom PC prihlásiť do `/admin` a stenu otvoriť ako `https://srdcom.tuke.sk/?nahlad=1&zvuk=1`; počas plesu stačí `/?zvuk=1`.
-4. Počas čakania stena načíta hudbu a vety. Malý nápis vľavo dole: **„Zvuk: klikni na stenu"** = prehliadač zvuk ešte nepustil (klikni myšou alebo stlač kláves; s autoplay prepínačom sa nezobrazí), **„Zvuk: súbory sa nenačítali"** = chýba `/audio/otvaranie/manifest.json` alebo súbory (otvorenie by bežalo bez zvuku). Bez nápisu je všetko v poriadku.
+4. Počas čakania stena načíta hudbu a vety. Malý nápis vľavo dole: **„Zvuk: klikni na stenu"** = prehliadač zvuk ešte nepustil (klikni myšou alebo stlač medzerník; s autoplay prepínačom sa nezobrazí), **„Zvuk: súbory sa nenačítali"** = chýba `/audio/otvaranie/manifest.json` alebo súbory (otvorenie by bežalo bez zvuku). Bez nápisu je všetko v poriadku.
 
 **Skúška:** v `/admin` stav „Ples prebieha" (alebo stav „Pred plesom" a náhľad `/?nahlad=1&zvuk=1` na stene) → karta **Slávnostné otvorenie** → stena ukazuje čakanie → **Ples práve začína** spustí otvorenie (hudba sa rozbehne asi o 3 s skôr ako prvá veta, trvá asi 4,5 minúty) → po skúške **Pripraviť znova** vráti stenu do čakania. Obnovenie stránky po štarte ukáže už bežnú stenu bez zvuku (to je správne). Skúšku treba spraviť s ozvučením haly (hlasitosť hudby voči vetám; hudba sa počas vety sama stlmí na 35 %).
 
@@ -83,7 +83,7 @@ node tools/otvaranie-audio.mjs music --seconds 280     # varianty hudby do .data
 node tools/otvaranie-audio.mjs build --music <subor>.mp3
 ```
 
-Aktuálna hudba je variant 2 spomalený na 276,6 s: `ffmpeg -i <variant-2>.mp3 -af atempo=0.94 <spomalena>.mp3`, potom `build --music <spomalena>.mp3` (tento krok skript nerobí). Po zmene súborov: commit, `npm run build:tuke` a nahrať len webový zip. Pred prvým nasadením treba na oboch databázach TUKE migráciu `0006_show.sql` (`npm run db:migrate -- --env .env.tuke`, a to isté s `--venue vestibul`); bez nej stena beží ako predtým (bez čakania a otvorenia).
+Aktuálna hudba je variant 2 spomalený na 276,6 s: `ffmpeg -i <variant-2>.mp3 -af atempo=0.94 <spomalena>.mp3`, potom `build --music <spomalena>.mp3` (tento krok skript nerobí). Po zmene súborov: commit, `npm run build:tuke` a nahrať len webový zip. Pred prvým nasadením (a pred akýmkoľvek `db:seed`) treba na oboch databázach TUKE migráciu `0006_show.sql` (`npm run db:migrate -- --env .env.tuke`, a to isté s `--venue vestibul`); bez nej stena beží ako predtým (bez čakania a otvorenia).
 
 ## Štruktúra
 
@@ -243,6 +243,8 @@ npm run db:migrate -- --env .env.tuke
 ```bash
 npm run db:seed -- --env .env.tuke
 ```
+
+**Poradie:** najprv `db:migrate`, potom `db:seed`. Od slávnostného otvorenia musí byť na databáze migrácia `0006_show.sql` skôr, než sa spustí seed (seed zapisuje stĺpec `show_state`, bez neho zlyhá) a skôr, než sa nahrá nový web a API (tlačidlá „Slávnostné otvorenie" v `/admin` ho potrebujú). To isté platí pre vestibul (`--venue vestibul`).
 
 Oba príkazy najprv vypíšu, kam sa pripájajú. Seed sa dá spustiť opakovane: so `--if-needed` neurobí nič, keď je databáza aktuálna. Nový dátový balík (`data/tuke_cooperation.json`) sa do databázy dostane len týmto príkazom, nasadenie ho samo neimportuje. Nový balík treba zároveň nasadiť s API, lebo API z neho servíruje zemeguľu, keď databáza neodpovedá. Databáza vestibulu má balík vlastný: rovnaké príkazy s `--venue vestibul` (pozri nižšie).
 
