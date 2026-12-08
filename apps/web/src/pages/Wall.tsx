@@ -18,6 +18,7 @@ import { GlobeScene } from '../globe/scene.ts';
 import { CROSSFADE_MS, useGlobeScene, type View } from '../globe/useGlobeScene.ts';
 import { CountUp } from '../components/CountUp.tsx';
 import { GlobeTooltip } from '../components/GlobeTooltip.tsx';
+import { ArchiveMoments } from '../components/ArchiveMoments.tsx';
 import { PhotoMoments } from '../components/PhotoMoments.tsx';
 import { PlaceSpotlight, type Box, type Stage } from '../components/PlaceSpotlight.tsx';
 import { QrCode } from '../components/QrCode.tsx';
@@ -94,11 +95,12 @@ export default function Wall() {
   const guests = useGuests(scene, slug);
   const mode = guests.event?.displayScene ?? 'cooperation';
   // the guests' photos and the place cards take turns in front (photos first)
-  const stage = useRef<Stage>({ photo: false, card: false }).current;
+  const stage = useRef<Stage>({ photo: false, card: false, archive: false }).current;
   const photos = queryParam('photos') !== '0';
   // archive photos: loaded before the opening, which holds at their years (read from a ref: a new list must never
   // restart a running opening, it counts from the next one)
-  const archive = useArchive(slug, queryParam('archive') !== '0');
+  const archiveOn = queryParam('archive') !== '0';
+  const archive = useArchive(slug, archiveOn);
   const archivePhotos = useRef(archive.photos);
   archivePhotos.current = archive.photos;
   const reloadArchive = useRef(archive.reload);
@@ -279,6 +281,7 @@ export default function Wall() {
       <div className="globe-host" ref={ref} />
       {!kiosk && <GlobeTooltip scene={scene} host={ref.current} />}
       <PlaceSpotlight scene={scene} obstacles={obstacles} stage={stage} />
+      {archiveOn && <ArchiveMoments scene={scene} photos={archive.photos} stage={stage} obstacles={obstacles} />}
       {photos && <PhotoMoments scene={scene} slug={slug} feed={guests.photos} stage={stage} obstacles={obstacles} venue={venue} />}
 
       <header className="wall-title title-block" ref={titleRef}>

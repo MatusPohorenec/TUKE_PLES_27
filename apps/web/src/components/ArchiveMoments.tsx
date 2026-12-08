@@ -1,0 +1,134 @@
+/**
+ * Archive photos of TUKE in the wall's opening: when the timeline holds at a year that has photos (WallScene.onHold),
+ * they come one after another as postcards, the year in big type, and the years run on after the last one. The hold
+ * lasts exactly as long as the photos (ARCHIVE.photoSeconds each), so nothing waits for anything here: the images are
+ * decoded before the opening (useArchive). A postcard rises where it is free (placeCard: never over the title, the
+ * counters with the year, the QR code or the buttons; as few lit places covered as possible) and fades out where it
+ * is: an archive photo belongs to a year, not to a place, so it does not fly out of a star and the globe never stops
+ * or turns for it. One size for all photos of an opening (the smallest that fitted), so they do not jump. Guests'
+ * photos and place cards wait while one is up (`stage.archive`); when the lights go out, the scene changes or the
+ * page leaves, a shown photo goes at once.
+ */
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { ARCHIVE } from '@ples/shared/constants';
+import type { WallScene } from '../globe/core.ts';
+import type { ReadyArchivePhoto } from '../lib/useArchive.ts';
+import type { Box, Stage } from './PlaceSpotlight.tsx';
+import { pictureSize, placeCard, SCALES, tiltOf } from './postcard.ts';
+import './photo-moments.css';
+
+const CARD_WAIT_MS = 1500; // a place card on screen gets this long to leave
+
+export function ArchiveMoments({ scene, photos, stage, obstacles }: {
+  scene: WallScene | null; photos: ReadyArchivePhoto[]; stage: Stage; obstacles: () => Box[];
+}) {
+  const [shown, setShown] = useState<{ photo: ReadyArchivePhoto; size: { pw: number; ph: number } } | null>(null);
+  const card = useRef<HTMLElement>(null);
+  /** resolves when the postcard of this id is in the page (to be measured) */
+  const rendered = useRef<{ id: string; resolve: () => void } | null>(null);
+  useLayoutEffect(() => {
+    const wait = rendered.current;
+    if (shown && wait && wait.id === shown.photo.id) { rendered.current = null; wait.resolve(); }
+  }, [shown]);
+  const photosRef = useRef(photos);
+  photosRef.current = photos;
+  const obstaclesRef = useRef(obstacles);
+  obstaclesRef.current = obstacles;
+
+  useEffect(() => {
+    if (!scene) return;
+    let run = 0; // the running sequence; a new hold or the cleanup ends the old one
+    let lastYear = Infinity; // a hold at an earlier year = a new opening: the size starts over
+    let scale = 1;
+    const timers = new Set<number>();
+    const sleep = (ms: number) => new Promise<void>(resolve => {
+      const id = window.setTimeout(() => { timers.delete(id); resolve(); }, ms);
+      timers.add(id);
+    });
+
+    const clear = () => {
+      run++;
+      for (const id of timers) clearTimeout(id);
+      timers.clear();
+      card.current?.getAnimations().forEach(a => a.cancel());
+      card.current?.classList.remove('on');
+      rendered.current = null;
+      stage.archive = false;
+      setShown(null);
+    };
+
+    const play = async (year: number) => {
+      clear();
+      const me = run;
+      const live = () => run === me;
+      if (year <= lastYear) scale = 1;
+      lastYear = year;
+      const list = photosRef.current.filter(p => p.year === year).slice(0, ARCHIVE.perYear);
+      if (!list.length) return;
+      stage.archive = true;
+      for (const [i, photo] of list.entries()) {
+        const slotEnd = performance.now() + ARCHIVE.photoSeconds * 1000; // the hold's share of this photo
+        // a place card gives way first (it sees stage.archive)
+        for (let waited = 0; stage.card && waited < CARD_WAIT_MS; waited += 100) { await sleep(100); if (!live()) return; }
+        const flat = scene.flat();
+        await new Promise<void>(resolve => {
+          rendered.current = { id: photo.id, resolve };
+          setShown({ photo, size: pictureSize(photo, flat) });
+        });
+        if (!live()) return;
+        const el = card.current;
+        const lit = [...scene.visibleCoop(), ...scene.guestPlaces()].map(q => scene.screenPoint(q.lat, q.lon)).filter(q => q.facing > 0);
+        const spot = el && placeCard(el.offsetWidth, el.offsetHeight, [], obstaclesRef.current(), lit, flat ? null : scene.disc(),
+          SCALES.filter(s => s <= scale + 1e-9));
+        if (el && spot) {
+          scale = spot.scale;
+          const w = el.offsetWidth, h = el.offsetHeight;
+          // transform-origin is the middle: translate puts the unscaled box, scale shrinks it around its middle
+          const at = `translate(${Math.round(spot.x - (w * (1 - spot.scale)) / 2)}px, ${Math.round(spot.y - (h * (1 - spot.scale)) / 2)}px)`;
+          const to = `${at} scale(${spot.scale}) rotate(${tiltOf(photo.id)}deg)`;
+          const from = `${at} scale(${spot.scale * 0.92}) rotate(${tiltOf(photo.id) * 1.8}deg)`;
+          el.style.transform = to;
+          el.classList.add('on');
+          el.animate([{ transform: from, opacity: 0 }, { transform: to, opacity: 1 }],
+            { duration: ARCHIVE.enterMs, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' });
+          await sleep(ARCHIVE.enterMs + ARCHIVE.showMs);
+          if (!live()) return;
+          el.animate([{ transform: to, opacity: 1 }, { transform: `${at} scale(${spot.scale * 0.96}) rotate(${tiltOf(photo.id)}deg)`, opacity: 0 }],
+            { duration: ARCHIVE.leaveMs, easing: 'cubic-bezier(0.5, 0, 0.75, 0)', fill: 'forwards' });
+          await sleep(ARCHIVE.leaveMs);
+          if (!live()) return;
+          el.classList.remove('on');
+        } // no room on this screen: the hold just passes
+        setShown(null);
+        // the gap, and whatever is left of this photo's share (so the last one ends with the hold)
+        const left = slotEnd - performance.now();
+        if (i < list.length - 1 && left > 0) await sleep(left);
+        if (!live()) return;
+      }
+      stage.archive = false;
+    };
+
+    // the lights go out (the cycle) or the scene changes: a shown photo leaves at once
+    const watch = window.setInterval(() => { if (stage.archive && scene.busy() && !scene.revealing()) clear(); }, 250);
+    scene.onHold = year => { void play(year); };
+    return () => {
+      clearInterval(watch);
+      if (scene.onHold) scene.onHold = undefined;
+      clear();
+    };
+  }, [scene, stage]);
+
+  if (!shown) return null;
+  const style = { '--pw': `${shown.size.pw}px`, '--ph': `${shown.size.ph}px` } as CSSProperties;
+  const { photo } = shown;
+  return (
+    <figure ref={card} key={photo.id} className="photo-card archive" style={style} role="status" aria-live="polite">
+      <div className="photo-frame"><img src={photo.src} alt="" /></div>
+      <figcaption>
+        <span className="photo-kicker">✦ Z archívu TUKE</span>
+        <span className="archive-head"><span className="archive-year">{photo.year}</span><b>{photo.caption}</b></span>
+        {photo.credit && <span className="photo-meta archive-credit">{photo.credit}</span>}
+      </figcaption>
+    </figure>
+  );
+}

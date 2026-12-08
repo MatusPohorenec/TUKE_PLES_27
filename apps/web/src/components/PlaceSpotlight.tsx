@@ -18,8 +18,11 @@ import './spotlight.css';
 
 type Spot = { kind: 'coop'; id: string; lat: number; lon: number; place: GlobePlace } | { kind: 'guest'; id: string; lat: number; lon: number; place: GuestPlace };
 export interface Box { left: number; top: number; right: number; bottom: number }
-/** Who has the front of the wall: `photo` – a guest's photo is coming or shown; `card` – a place card is up. */
-export interface Stage { photo: boolean; card: boolean }
+/**
+ * Who has the front of the wall: `photo` – a guest's photo is coming or shown; `card` – a place card is up;
+ * `archive` – an archive photo of the opening is up (ArchiveMoments): everything else waits.
+ */
+export interface Stage { photo: boolean; card: boolean; archive: boolean }
 type Side = 'left' | 'right';
 /**
  * margin: in the free space next to the globe; beside: on the map next to the place; above / below: over or under
@@ -240,7 +243,7 @@ export function PlaceSpotlight({ scene, obstacles, stage }: { scene: WallScene |
       last = t;
       if (phase === 'wait' && scene.busy()) {
         until = Math.max(until, t + AFTER_REVEAL_MS); // no cards while the light spreads: they would hide the stars
-      } else if (phase === 'wait' && stage?.photo) {
+      } else if (phase === 'wait' && (stage?.photo || stage?.archive)) {
         until = Math.max(until, t + GAP_MS); // a guest's photo has the stage
       } else if (phase === 'wait' && t > until) {
         const next = pickSpot(scene, recent, obstaclesRef.current());
@@ -265,7 +268,7 @@ export function PlaceSpotlight({ scene, obstacles, stage }: { scene: WallScene |
         } else {
           until = t + 1500; // nothing in the middle (an ocean): try again soon, the globe turns faster meanwhile
         }
-      } else if (phase === 'load' && current && (scene.busy() || stage?.photo)) {
+      } else if (phase === 'load' && current && (scene.busy() || stage?.photo || stage?.archive)) {
         reset(t, scene.busy() ? AFTER_REVEAL_MS : GAP_MS); // the reveal started again, or a photo comes, while this card was being prepared
       } else if (phase === 'load' && current) {
         if (t > until) want = keyOf(current); // partners took too long
@@ -314,7 +317,7 @@ export function PlaceSpotlight({ scene, obstacles, stage }: { scene: WallScene |
           : placement.mode === 'dock' ? dockAt(scene.cardDock(), w, h, obstacles)
           : follow(placement, p.x, p.y, w, h, obstacles);
         const gone = p.facing < 0.15 || p.x < 0 || p.x > innerWidth || p.y < 0 || p.y > innerHeight || !target || scene.busy(); // e.g. R replays the reveal
-        const yielding = Boolean(stage?.photo) && t > shownAt + YIELD_MS; // a guest's photo is waiting
+        const yielding = (Boolean(stage?.photo) && t > shownAt + YIELD_MS) || Boolean(stage?.archive); // a guest's photo is waiting
         if (phase === 'show' && (t > until || gone || yielding)) {
           phase = 'leave';
           until = t + LEAVE_MS;

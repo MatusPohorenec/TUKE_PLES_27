@@ -38,3 +38,18 @@
   transform-box: fill-box; transform-origin: center; animation: photo-ring 1.6s ease-out infinite;
 }
 @keyframes photo-ring { 0% { transform: scale(0.6); opacity: 1; } 100% { transform: scale(1.9); opacity: 0; } }
+
+/* Archive photos of the opening (ArchiveMoments.tsx): the same postcard, cool instead of warm (no guest's light),
+   the year in big type beside a caption that may take two lines, the credit in small type. It rises and fades where
+   it is (no star to fly out of). */
+.photo-card.archive {
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.55), 0 0 80px rgba(150, 180, 255, 0.28);
+}
+.photo-card.archive .photo-kicker { color: #3a4f8f; }
+.archive-head { display: flex; align-items: baseline; gap: 0.45em; min-width: 0; }
+.archive-year { flex: none; font: 700 clamp(26px, 2vw, 46px)/1 var(--font-display); color: #0b1640; letter-spacing: 0.01em; }
+.photo-card.archive b {
+  min-width: 0; font-size: clamp(17px, 1.15vw, 27px); line-height: 1.15; white-space: normal;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+}
+.archive-credit { font-size: clamp(10px, 0.62vw, 13px); color: #5a6788; }
