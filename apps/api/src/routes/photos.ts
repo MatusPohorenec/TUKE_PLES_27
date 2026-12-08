@@ -24,7 +24,7 @@ import { SCAN_HINT, UUID, acceptsGuests, codeAccepted, db, loadEvent } from './e
 const gallery = shared<{ photos: WallPhoto[] }>(2_000);
 
 /** The photo, its small copy and the form fields together; anything bigger is refused before it is read. */
-const uploadLimit = bodyLimit({
+export const uploadLimit = bodyLimit({
   maxSize: LIMITS.photoBytes + LIMITS.photoThumbBytes + 32_000,
   onError: () => fail(413, 'too_large', 'Fotka je príliš veľká.'),
 });
@@ -39,7 +39,7 @@ function readMeta(form: FormData): PhotoUpload {
 }
 
 /** A JPEG file field, checked and without metadata. */
-async function readJpeg(form: FormData, name: string, maxBytes: number, maxSide: number): Promise<Jpeg> {
+export async function readJpeg(form: FormData, name: string, maxBytes: number, maxSide: number): Promise<Jpeg> {
   const value = form.get(name);
   if (!value || typeof value === 'string') fail(400, 'photo_missing', 'Chýba fotka.');
   const file = value as Blob; // File on Node 20+, undici's own File on Node 18 (no global File there)

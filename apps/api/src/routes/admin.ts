@@ -8,6 +8,7 @@
  *   GET   /api/admin/attendees               DELETE /api/admin/attendees/:id   confirmed attendance (personal data)
  *   GET   /api/admin/photos                  PATCH /api/admin/photos/:id   approve, hide or put back a guest's photo
  *   DELETE /api/admin/photos/:id             DELETE /api/admin/photos   every photo of the venue (after the ball)
+ *   /api/admin/archive…                      archive photos of the wall's opening (archive.ts)
  */
 import { Hono, type Context } from 'hono';
 import {
@@ -18,17 +19,13 @@ import { CACHE, fail, positiveInt, readJson } from '../lib/http.ts';
 import {
   adminPasswordConfigured, checkAdminPassword, endSession, hasSession, ipHash, sha256, startSession,
 } from '../lib/security.ts';
+import { audit, dbOf } from '../lib/audit.ts';
 import { photoMeta, toAdminPhoto } from '../lib/photos.ts';
+import { archiveAdmin, forgetArchive } from './archive.ts';
 import { venueOf } from '../lib/venue.ts';
 import { UUID, eventInfo } from './events.ts';
 import { forgetGate } from './gate.ts';
 
-/** The database of the venue the request belongs to. */
-const dbOf = (c: Context) => getDb(venueOf(c));
-
-async function audit(c: Context, action: string, target: string | null, payload: Record<string, unknown> | null) {
-  await (await dbOf(c)).insertInto('admin_audit').values({ action, target, payload: payload ? toJson(payload) : null, ip_hash: ipHash(c) }).execute();
-}
 
 const idParam = (value: string) => positiveInt(value) ?? fail(400, 'invalid_id', 'Neplatné ID.');
 const uuidParam = (value: string) => (UUID.test(value) ? value : fail(400, 'invalid_id', 'Neplatné ID.'));
@@ -64,6 +61,8 @@ export const adminRoutes = new Hono()
 
   .get('/me', c => c.json({ ok: true }))
 
+  .route('/archive', archiveAdmin)
+
   .get('/events/:slug', async c => {
     const ev = await (await dbOf(c)).selectFrom('events').selectAll().where('slug', '=', c.req.param('slug')).executeTakeFirst();
     if (!ev) fail(404, 'event_not_found', 'Udalosť neexistuje.');
@@ -79,12 +78,14 @@ export const adminRoutes = new Hono()
         ...(input.displayScene ? { display_scene: input.displayScene } : {}),
         ...(input.code !== undefined ? { code_hash: input.code ? sha256(input.code.toUpperCase()) : null } : {}),
         ...(input.photos ? { photo_mode: input.photos } : {}),
+        ...(input.archive !== undefined ? { archive_on: input.archive } : {}),
       })
       .where('slug', '=', c.req.param('slug'))
       .outputAll('inserted')
       .executeTakeFirst();
     if (!ev) fail(404, 'event_not_found', 'Udalosť neexistuje.');
     forgetGate(venueOf(c)); // open pages ask the gate every few seconds: they get the change at once
+    forgetArchive(venueOf(c));
     await audit(c, 'event_update', ev!.slug, { ...input, code: input.code === undefined ? undefined : input.code ? 'set' : 'removed' });
     return c.json(eventInfo(ev!));
   })

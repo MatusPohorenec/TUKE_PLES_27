@@ -2,7 +2,8 @@
 // Smoke test of every API route against a running local API (default http://localhost:8787/api, e.g. npm run dev):
 // globe, place detail, search, the gate and the venue's status (before the ball: onboarding only, lights from the
 // admin only; the ball night; after the ball: read only), confirmation of attendance, submit + undo, live/summary,
-// guests' photos (upload, metadata stripped, moderation, the wall's feed, undo, the photo modes), feedback, admin login,
+// guests' photos (upload, metadata stripped, moderation, the wall's feed, undo, the photo modes), archive photos of
+// the opening (admin upload, 3 per year, hide, replace, switch), feedback, admin login,
 // moderation, scene, access code. It puts the venue's status and photo mode back where it found them.
 // --venue vestibul tests the student lobby's routes (/api/vestibul/…, its own database) instead of the ball's, and
 // every run checks that its lights never show in the other venue. With an origin (e.g. http://localhost:4173, the
@@ -71,6 +72,28 @@ async function sendPhoto(meta, { photo = TINY_JPEG, thumb = TINY_JPEG, dev = dev
 async function photoBytes(id, size) {
   const h = cookie ? { cookie } : {};
   const res = await fetch(`${base}${EV}/photos/${id}${size ? `?size=${size}` : ''}`, { headers: h });
+  return { status: res.status, type: res.headers.get('content-type'), cache: res.headers.get('cache-control'), bytes: Buffer.from(await res.arrayBuffer()) };
+}
+
+/** An archive photo as the admin sends it (multipart: the fields as JSON, the picture and its small copy). */
+async function sendArchive(method, path, meta, { photo = TINY_JPEG, thumb = TINY_JPEG } = {}) {
+  const form = new FormData();
+  if (meta !== undefined) form.append('meta', JSON.stringify(meta));
+  if (photo) form.append('photo', new Blob([photo], { type: 'image/jpeg' }), 'photo.jpg');
+  if (thumb) form.append('thumb', new Blob([thumb], { type: 'image/jpeg' }), 'thumb.jpg');
+  const h = {};
+  if (origin) h.origin = origin;
+  if (cookie) h.cookie = cookie;
+  const res = await fetch(base + path, { method, headers: h, body: form });
+  const text = await res.text();
+  let json; try { json = JSON.parse(text); } catch { json = text; }
+  if (origin && res.headers.get('access-control-allow-origin') !== origin) { failures++; console.log('  ! missing CORS header on', method, path); }
+  return { status: res.status, json };
+}
+/** The bytes of an archive photo as a visitor (or the admin) gets them. */
+async function archiveBytes(id, v = '0', size) {
+  const h = cookie ? { cookie } : {};
+  const res = await fetch(`${base}${EV}/archive/${id}?v=${encodeURIComponent(v)}${size ? `&size=${size}` : ''}`, { headers: h });
   return { status: res.status, type: res.headers.get('content-type'), cache: res.headers.get('cache-control'), bytes: Buffer.from(await res.arrayBuffer()) };
 }
 
@@ -211,6 +234,53 @@ check('undo twice 404', undoAgain.status === 404);
 const unknown = await call('POST', `${EV}/pins`, { places: [{ geonameId: 999999999 }], visitKind: 'erasmus_study' }, { 'x-device-id': device });
 check('unknown place 400', unknown.status === 400 && unknown.json.error.code === 'unknown_place');
 
+// ---------------------------------------------------------------- archive photos (the wall's opening)
+const waitArchive = async () => {}; // the list is shared for 10 s, but every change in /admin drops it at once
+const archiveList = async () => (await anonymous(() => call('GET', `${EV}/archive`))).json;
+const archiveStart = await archiveList();
+check('archive list is public', archiveStart?.on === true && Array.isArray(archiveStart.photos), JSON.stringify(archiveStart).slice(0, 120));
+const archiveAdminBefore = (await call('GET', '/admin/archive')).json.photos?.length ?? 0;
+const archiveAnon = await anonymous(() => sendArchive('POST', '/admin/archive', { year: 1970, caption: 'Test archív' }));
+check('archive upload needs admin 401', archiveAnon.status === 401, `HTTP ${archiveAnon.status}`);
+const arch = await sendArchive('POST', '/admin/archive', { year: 1970, caption: 'Test archív', credit: 'smoke' });
+check('archive upload', arch.status === 201 && /^[0-9a-f-]{36}$/.test(arch.json.id), `${arch.status} ${JSON.stringify(arch.json)}`);
+const archId = arch.json.id;
+for (const [label, meta] of [['year 1951', { year: 1951, caption: 'Test archív' }], ['year 2101', { year: 2101, caption: 'Test archív' }],
+  ['empty caption', { year: 1970, caption: '' }], ['caption of 201 chars', { year: 1970, caption: 'x'.repeat(201) }]]) {
+  const bad = await sendArchive('POST', '/admin/archive', meta);
+  check(`archive ${label} 400`, bad.status === 400, `HTTP ${bad.status}`);
+}
+const archFour = [];
+for (let i = 0; i < 4; i++) archFour.push((await sendArchive('POST', '/admin/archive', { year: 1971, caption: `Test archív ${i}`, sort: i })).json.id);
+const archAdmin = (await call('GET', '/admin/archive')).json.photos ?? [];
+check('admin archive list', archAdmin.length === archiveAdminBefore + 5 && archAdmin.some(p => p.id === archId && p.year === 1970 && p.credit === 'smoke' && p.hidden === false && p.width === 48), `${archAdmin.length} photos`);
+await waitArchive();
+const archPublic = await archiveList();
+const in1971 = archPublic.photos.filter(p => p.year === 1971);
+check('archive 3 per year', in1971.length === 3 && in1971.map(p => p.sort).join() === '0,1,2' && archPublic.photos.some(p => p.id === archId), in1971.map(p => p.caption).join(', '));
+const archView = await anonymous(() => archiveBytes(archId, archPublic.photos.find(p => p.id === archId).v));
+check('archive photo public, cached, EXIF and GPS stripped', archView.status === 200 && archView.type === 'image/jpeg' && /immutable/.test(archView.cache ?? '')
+  && !archView.bytes.includes(Buffer.from('Exif')) && archView.bytes.length < TINY_JPEG.length, `${archView.bytes.length} bytes, ${archView.cache}`);
+check('archive thumb', (await anonymous(() => archiveBytes(archId, '0', 'thumb'))).status === 200);
+check('archive hide', (await call('PATCH', `/admin/archive/${archId}`, { hidden: true })).status === 200);
+await waitArchive();
+check('a hidden archive photo leaves the list', !(await archiveList()).photos.some(p => p.id === archId));
+check('a hidden archive photo is hidden from visitors 404', (await anonymous(() => archiveBytes(archId))).status === 404);
+check('the admin still sees a hidden archive photo', (await archiveBytes(archId)).status === 200);
+check('archive show again', (await call('PATCH', `/admin/archive/${archId}`, { hidden: false, caption: 'Test archív upravený' })).status === 200);
+const vBefore = (await call('GET', '/admin/archive')).json.photos.find(p => p.id === archId)?.v;
+await new Promise(r => setTimeout(r, 20));
+const replaced = await sendArchive('PATCH', `/admin/archive/${archId}`, { year: 1972 });
+const afterReplace = (await call('GET', '/admin/archive')).json.photos.find(p => p.id === archId);
+check('archive replace bumps v', replaced.status === 200 && afterReplace?.v !== vBefore && afterReplace?.year === 1972 && afterReplace?.caption === 'Test archív upravený', `${vBefore} → ${afterReplace?.v}`);
+const archOff = await call('PATCH', `/admin${EV}`, { archive: false });
+await waitArchive();
+const listOff = await archiveList();
+check('archive switch off', archOff.json?.archive === false && listOff.on === false && listOff.photos.length === 0 && (await call('GET', EV)).json.archive === false, JSON.stringify(listOff));
+check('archive switch back on', (await call('PATCH', `/admin${EV}`, { archive: true })).json?.archive === true);
+check('bad archive id 400', (await call('PATCH', '/admin/archive/abc', { hidden: true })).status === 400);
+check('missing archive photo 404', (await call('DELETE', '/admin/archive/00000000-0000-0000-0000-000000000000')).status === 404);
+
 // ---------------------------------------------------------------- guests' photos (the ball night)
 const startPhotos = ev.json.photos;
 const photosBefore = (await call('GET', '/admin/photos')).json.photos?.length ?? 0;
@@ -298,6 +368,13 @@ if (photosBefore === 0) {
   check('admin deletes the test photo', (await call('DELETE', `/admin/photos/${ballId}`)).status === 200);
 }
 check(`photos mode back to ${startPhotos}`, (await setPhotos(startPhotos)) === startPhotos);
+
+// the guests' "Zmazať všetky fotky" never touches the archive; then this run's archive photos go
+const archLeft = (await call('GET', '/admin/archive')).json.photos ?? [];
+check("guests' delete-all keeps the archive", [archId, ...archFour].every(id => archLeft.some(p => p.id === id)), `${archLeft.length} archive photos`);
+for (const id of [archId, ...archFour]) check('archive delete', (await call('DELETE', `/admin/archive/${id}`)).status === 200);
+check('archive delete again 404', (await call('DELETE', `/admin/archive/${archId}`)).status === 404);
+check('archive back to its start', ((await call('GET', '/admin/archive')).json.photos?.length ?? -1) === archiveAdminBefore);
 
 const feedback = await call('POST', '/feedback', { page: '/test', message: 'Skúšobná pripomienka – ľščťžýáíé', author: 'test' });
 check('feedback', feedback.status === 201 && typeof feedback.json.id === 'number', JSON.stringify(feedback.json));

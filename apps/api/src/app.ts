@@ -13,6 +13,7 @@ import { gateRoutes } from './routes/gate.ts';
 import { gazetteerRoutes } from './routes/gazetteer.ts';
 import { globe } from './routes/globe.ts';
 import { photoRoutes } from './routes/photos.ts';
+import { archiveRoutes } from './routes/archive.ts';
 
 export const app = new Hono().basePath('/api');
 
@@ -89,6 +90,7 @@ for (const venue of Object.values(VENUES)) {
   app.route(`${base}/gazetteer`, gazetteerRoutes);
   app.route(`${base}/events`, eventRoutes);
   app.route(`${base}/events`, photoRoutes);
+  app.route(`${base}/events`, archiveRoutes);
   app.route(`${base}/feedback`, feedbackRoutes);
   app.route(`${base}/admin`, adminRoutes);
 }
