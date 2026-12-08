@@ -955,7 +955,7 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   fly-in, `length` 394 → 363 s. Then the music (variant 2) lengthened to 366.1 s by repeating two phrases
   (tools/otvaranie-hudba.py) instead of the 6 % slowdown. Then video v2 of the whole ceremony (local, the 26 photos;
   timing as planned, see „Open questions"); the user heard „TUKE" spelled letter by letter in four sentences: they say
-  the full name now (re-recorded, +1.8 s), and the music was re-fitted (atempo 0.9913, 367.6 s).
+  the full name now (re-recorded, +1.8 s), and the music was re-fitted (atempo 0.9913, 367.6 s); video v3 sent.
 
 ## Open questions / next
 
@@ -978,7 +978,10 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   Music alone plays where the light flies through years without a milestone or photo (1992–2003 7.5 s, 2005–2011
   5.9 s, 2013–2017 6.0 s, 2023–2026 5.5 s); a cooperation card (Quebec) shows during the guests' finale (the old
   rule: 4.5 s after the last landing). Not covered: „Pripraviť znova" during the ceremony, a reload after the start.
-  Next: video v3 with the full-name sentences and the re-fitted music.
+  Video v3 (a build of 1240ac4: the full-name sentences, the re-fitted music) sent the same day: the 38 clips each
+  once, the last sentence ended at 350.26 s, the fade ramp at 361.74 s after the music started (`length` planned
+  361.5 s; the final chord ends ≈ 0.7 s before it). Videos and the recording scripts stay off the repo (`.data/`,
+  the session scratchpad).
 - Production: web + API b96d03d since 2026-12-08 (archive photos; merged to main, tag `pred-archivom` = 2b0220e =
   before). With the user's OK migration 0005 ran on both TUKE databases; read-only counts before/after identical
   (ball: 6 attendances, 0 lights/photos/feedback, 111 audit rows, „Pred plesom" + photos auto; lobby: empty, draft,
