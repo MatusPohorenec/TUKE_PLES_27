@@ -770,8 +770,14 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   the upload. Verified: health and /build.txt b96d03d with both databases up; /events/ples-2027/archive 200
   `{on:true, photos:[]}` with CORS; the event carries `archive: true`; preflight 204; /admin/archive and /admin/me
   401; unknown archive JPEG 404; the lobby's archive 404 like its event (switched off); the served Admin and Wall
-  chunks are byte-identical to the build. Next: the user uploads the archive photos in /admin (TUKE's own first;
-  others after their authors agree) and watches the opening's length (+X s in the card).
+  chunks are byte-identical to the build. The same day (the user: every author has agreed) Claude uploaded 26
+  archive photos to the ball's /admin through the user's Chrome (the user logged in): TUKE's own (Haló TU, FEI, SvF,
+  the first rector), Facebook groups of old Košice, IMA (Smena 1970, Architektura ČSR 1975), TASR via the ÚPN book
+  (1. 12. 1989); 20 visible in 15 years (+120 s, the opening ≈ 3 min), 6 hidden extras (1965, 1972, 1974, 3 × 1977);
+  the TASR 1951 photo sits at 1952 (the timeline starts there, the caption says 1951). Captions/credits name the
+  authors; the prepared files and their list stay off the repo (session scratchpad, `.data/` candidates file).
+  Checked: public /archive lists the 20 with CORS, a JPEG without EXIF, the 2D preview shows 1952 and 1956 postcards.
+  Facebook photo pages: Chrome blocks repeated `<a download>`; fetching from the fbcdn image page itself works.
   Deferred minors from the final review (2026-12-08): a transient DB error in GET /archive is cached 10 s as empty;
   years past the timeline counted in +X s; the JPEG route ignores ?v; an interrupted play() leaves a pending
   promise; archive_edit audit rows store caption/credit; the admin count includes hidden photos.
