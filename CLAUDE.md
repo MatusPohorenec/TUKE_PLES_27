@@ -648,8 +648,16 @@ ended: the waiting picture and the ceremony run on the flat map (`?view=3d` keep
   own finale lights everything at once; the guests' wait counts loop iterations, not time; the opening effect is
   ~100 lines with the ceremony state in 8 names (could be a `useCeremony` hook); no unit test for `timelineDone` /
   `armGuestFinale` / the armed `setGuests`; `const now = this.finaleArmed` naming; `firstFarLanding` counts places
-  hidden by a group filter; feedback round 1, its fix round and 1b not yet verified in a browser (the controller does
-  that).
+  hidden by a group filter (round 1, its fix round and 1b were verified in videos v2/v3, „Open questions"). From
+  feedback 2: the first archive postcard of a page stalls the picture ~0.5 s in a fresh Chrome profile (GPU shader
+  compile, ~0.09 s warm; rehearse in the night's profile); the map's first frame is placed before `attachTitle` (one
+  frame 57 px off at load or after the globe) and after the globe the map's area uses the globe's title fit (24 units
+  higher; both pre-existing); the reveal's widening starts at full speed (`follow()` is exponential; pre-existing);
+  the status set to closed during the waiting picture opens with a jump from the world to the start box (like `R`);
+  „Pripraviť znova" mid-zoom steps the stars' size; `clamp()`'s local `fit` in map2d.ts shadows zoom.ts `fit`;
+  show.ts type-imports `View` from the hook module useGlobeScene.ts; MapScene's waiting/moved/flight state,
+  `follow()`'s flight branch and `MapScene.originPoints` have no automated test (headless probes only); on a phone the
+  Košice exclusion can push a postcard down to scale 0.6 for the whole opening.
 
 ## The wall (/) – behaviour as built
 
@@ -993,6 +1001,11 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   (tools/otvaranie-hudba.py) instead of the 6 % slowdown. Then video v2 of the whole ceremony (local, the 26 photos;
   timing as planned, see „Open questions"); the user heard „TUKE" spelled letter by letter in four sentences: they say
   the full name now (re-recorded, +1.8 s), and the music was re-fitted (atempo 0.9913, 367.6 s); video v3 sent.
+  Then feedback 2 (the user, after video v3): the waiting picture and the ceremony on the flat map (the whole world
+  from above, the zoom in to Košice at the welcome, widening with the cooperation), the 2D/3D cycle only after the
+  ceremony, no guests' QR code before its end (1cf8dcb, 7a5a435; the admin hint's verb ca4e2a1). Headless probes
+  of the build found archive postcards over Košice's star on the zoomed map (the only light there until 1966):
+  they keep clear of it now, also of its way during the zoom (0d02e6f). Then video v4 (see „Open questions").
 
 ## Open questions / next
 
@@ -1001,10 +1014,13 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   before/after unchanged; the ball's event becomes `waiting`, the lobby's `off`), then `npm run build:tuke`, the user
   uploads both zips; check health + /build.txt, `/audio/otvaranie/manifest.json` 200 and an MP3 200 as `audio/mpeg`
   from srdcom.tuke.sk, the ball's event `show: 'waiting'`, the lobby's `'off'`. Note: with the ball „Ples prebieha"
-  and `waiting`, visitors see only the dark globe, and /admin has no button that turns the show off: if that
-  is not wanted before the night, set „Pred plesom" (visitors get only /onboarding; the waiting picture shows only in
-  the admin preview) or, once it has started, „Pripraviť znova" puts it back to waiting. The LED PC setup (README „Zvuk na LED stene") and a full rehearsal in the admin preview
-  (`/?nahlad=1&zvuk=1`, with the hall's PA: levels of music vs. sentences) are still to do; after the rehearsal „Pripraviť
+  and `waiting`, visitors see only the dark world map with Košice, and /admin has no button that turns the show off: if
+  that is not wanted before the night, set „Pred plesom" (visitors get only /onboarding; the waiting picture shows only
+  in the admin preview) or, once it has started, „Pripraviť znova" puts it back to waiting. The LED PC setup (README
+  „Slávnostné otvorenie s hudbou a komentárom", „PC pri LED stene") and a full rehearsal in the admin preview
+  (`/?nahlad=1&zvuk=1`, with the hall's PA: levels of music vs. sentences) are still to do, on the LED PC in the Chrome
+  profile of the night: in a fresh profile the first archive postcard stalls the picture once for ~0.5 s (the GPU
+  compiles its shaders; measured headless 144 + 350 ms, ~0.09 s with a warm profile); after the rehearsal „Pripraviť
   znova". If archive photos change before the ball, rebuild the audio (a changed caption silences its photo).
   Feedback round 1 + 1b verified 2026-12-08 in a recording of the whole ceremony (video v2: local, a scratch build of
   fb2c43f, the 26 production archive photos copied into ples_dev, page clock slowed to 0.4): the waiting picture with
@@ -1019,6 +1035,25 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   once, the last sentence ended at 350.26 s, the fade ramp at 361.74 s after the music started (`length` planned
   361.5 s; the final chord ends ≈ 0.7 s before it). Videos and the recording scripts stay off the repo (`.data/`,
   the session scratchpad).
+  Feedback 2 verified 2026-12-08 with headless Chrome probes (builds of ca4e2a1 and 0d02e6f, the local test API with
+  the 26 archive photos; the camera sampled every frame, the DOM every 100 ms; scripts in the session scratchpad): the
+  default wall and `?view=2d` wait on the whole world from the first frame, without QR, counters or the phone's button
+  (`aria-hidden`, out of the tab order); the start zooms in over 5.99 s without a frame gap; the QR and the guests'
+  counter come back with the finale (62.7 s into a silent ceremony; `--join-scale` 0.75 at 1280×720); then the 2D
+  hold → the globe (parked at START_VIEW until the far landings) → the 2D zoom-in; `?view=2d` and `?view=3d` keep
+  their view after the ceremony, and `?view=3d` faces Košice in 2.5 s; „Pripraviť znova" in the 2D hold, after a
+  second start, in the 3D phase and mid-zoom → the dark world map without QR or counters within the 2 s poll; a phone
+  (375×812) the same; no console errors. Archive postcards (0d02e6f): no sample within 24 px of Košice at 1280×720
+  or 1920×1080, the 1952 card full size right of Košice; at 1920×1080 the 1969 and 1970 cards sit right of the title
+  text (≈ 15 px clear).
+  Video v4 (a build of 0d02e6f with sound, the 26 photos, page clock slowed to 0.4; the camera and the DOM logged)
+  sent the same day: the waiting picture = the dark world map with Košice, no QR; the zoom from −0.01 to +6.00 s after
+  the music's start (2128 → 362 units wide), the intro at +3.00 s; the map stays on the start box until ~233 s
+  (1989/1990), then widens with the 1990s beams to the whole world (~290 s); 26 archive postcards, Košice clear of
+  them except 0.5 s at 233.5 s while the 1989 card leaves during that widening (follow() is not predicted); the 38
+  clips each once, the last sentence ended at 350.27 s; the QR and the guests' counter fade in at 353.9–354.7 s with
+  the guests' finale; the fade ramp at 361.76 s (as in v3). (The first take stopped at +305 s: the recorder sent its
+  whole growing camera log in one message once a minute and the connection closed; the wall ran smoothly.)
 - Production: web + API b96d03d since 2026-12-08 (archive photos; merged to main, tag `pred-archivom` = 2b0220e =
   before). With the user's OK migration 0005 ran on both TUKE databases; read-only counts before/after identical
   (ball: 6 attendances, 0 lights/photos/feedback, 111 audit rows, „Pred plesom" + photos auto; lobby: empty, draft,
