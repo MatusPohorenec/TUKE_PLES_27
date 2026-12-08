@@ -1,5 +1,5 @@
 {
-  "_comment": "Narration of the ball's ceremonial opening (tools/otvaranie-audio.mjs). One sentence per milestone year and per archive photo (production id + its caption exactly as in /admin). Years are not spoken: they are on screen.",
+  "_comment": "Narration of the ball's ceremonial opening (tools/otvaranie-audio.mjs): an intro before the timeline, 2–3 sentences per milestone year that say the year in words and lead from one milestone to the next, one sentence per archive photo (production id + its caption exactly as in /admin). Texts approved by the user 2026-12-08.",
   "voice": {
     "id": "56AoDkrOh6qfVPDXZ7Pt",
     "model": "eleven_multilingual_v2"
@@ -10,18 +10,19 @@
       "seconds": 0
     }
   ],
+  "intro": "Dobrý večer. Pred sedemdesiatimi piatimi rokmi sa v Košiciach začal písať príbeh, ktorý dnes siaha do celého sveta. Je to príbeh Technickej univerzity v Košiciach. Pozrime sa spolu, ako sa jej svetlo šírilo.",
   "milestones": {
-    "1952": "V Košiciach vzniká Vysoká škola technická. Z tohto miesta sa začína šíriť svetlo.",
-    "1966": "Na Letnej sa začína stavať hlavná budova a škola nadväzuje prvé spojenie do sveta, s Miskolcom.",
-    "1969": "Vzniká Elektrotechnická fakulta a škola rastie o nový odbor.",
-    "1972": "Hlavná budova s aulou na Letnej je hotová. Srdce školy, ktoré poznáme dodnes.",
-    "1977": "Vzniká Stavebná fakulta, ktorá tento rok oslavuje päťdesiat rokov.",
-    "1985": "Na Vysokej škole technickej vzniká prvé robotizované pracovisko v celom Československu.",
-    "1989": "Študenti Vysokej školy technickej sa pridávajú k novembrovému štrajku.",
-    "1991": "Z Vysokej školy technickej sa stáva Technická univerzita v Košiciach.",
-    "2004": "Slovensko vstupuje do Európskej únie a svetlo z Košíc letí ďalej než kedykoľvek predtým.",
-    "2020": "TUKE sa stáva jednou zo zakladateľov európskej univerzity Ulysseus.",
-    "2027": "Sedemdesiatpäť rokov. Mapa sveta svieti a dnes večer ju rozsvietite aj vy."
+    "1952": "Rok tisícdeväťstopäťdesiatdva. Vzniká Vysoká škola technická v Košiciach, technická vysoká škola pre celý východ Slovenska. Z tohto miesta sa začína šíriť svetlo.",
+    "1966": "O štrnásť rokov neskôr, v roku tisícdeväťstošesťdesiatšesť, sa na Letnej začína stavať hlavná budova. V tom istom roku podpisuje škola prvú dohodu so zahraničím, s Univerzitou v Miskolci. Prvé svetlo letí za hranice.",
+    "1969": "Rok tisícdeväťstošesťdesiatdeväť prináša novú fakultu. Vzniká Elektrotechnická fakulta a škola sa otvára svetu elektroniky.",
+    "1972": "O tri roky neskôr, v roku tisícdeväťstosedemdesiatdva, je hlavná budova s aulou na Letnej hotová. Srdce školy, ktoré poznáme dodnes.",
+    "1977": "V roku tisícdeväťstosedemdesiatsedem vzniká Stavebná fakulta. Tento rok oslavuje päťdesiat rokov.",
+    "1985": "Osemdesiate roky patria technike budúcnosti. V roku tisícdeväťstoosemdesiatpäť vzniká na škole prvé robotizované pracovisko v celom Československu.",
+    "1989": "Rok tisícdeväťstoosemdesiatdeväť. Študenti Vysokej školy technickej sa pridávajú k novembrovému štrajku a spolu s celou krajinou otvárajú dvere slobode.",
+    "1991": "Sloboda prináša aj nové meno. V roku tisícdeväťstodeväťdesiatjeden sa škola mení na Technickú univerzitu v Košiciach.",
+    "2004": "V roku dvetisícštyri vstupuje Slovensko do Európskej únie. Univerzite sa otvárajú európske programy a svetlo z Košíc letí ďalej než kedykoľvek predtým.",
+    "2020": "Rok dvetisícdvadsať. TUKE sa stáva jednou zo zakladateľov európskej univerzity Ulysseus.",
+    "2027": "A dnes, v roku dvetisícdvadsaťsedem, oslavuje Technická univerzita v Košiciach sedemdesiatpäť rokov. Jej spolupráca siaha do osemdesiatich šiestich krajín sveta. A dnes večer mapu rozsvietite aj vy."
   },
   "photos": {
     "d2ff07aa-762d-4342-8cd6-02a0b11740c5": {
@@ -126,7 +127,7 @@
     },
     "a85a23cd-7ca5-4e03-9a7d-c7a9647c52d6": {
       "caption": "Technická univerzita v Košiciach dnes – 75 rokov od založenia",
-      "text": "Takto vyzerá TUKE dnes. Jej spolupráca siaha do osemdesiatich šiestich krajín sveta."
+      "text": "Takto dnes vyzerá Technická univerzita v Košiciach, pripravená na ďalšie desaťročia."
     }
   }
 }
