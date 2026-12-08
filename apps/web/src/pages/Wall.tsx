@@ -12,21 +12,25 @@
  *
  * The ceremonial opening (the event's `show`, useShow): while it is `waiting` the wall shows the dark globe turning,
  * nothing lit or counted, only the title and the QR (also over ?view=2d); when the admin starts it, this page plays the
- * opening on that globe and the cycle goes on from there (its turns, then the flat map). A page opened after the start
- * runs as normal.
+ * opening on that globe and the cycle goes on from there (its turns, then the flat map). At the start the globe turns
+ * to its home view over Europe (GlobeScene.faceStart) and stays still until the light leaves Europe; the QR panel,
+ * the guests' lights, their counter and their photos stay away until the ceremony has ended (its timeline through,
+ * the sentence speaking then finished, CEREMONY_TAIL). Then the guests' lights fly in as its own finale while the QR
+ * panel and the guests' counter fade back in. A page opened after the start runs as normal.
  *
  * Sound only with ?zvuk=1 (the LED playback PC): during the waiting picture the wall loads the music and the spoken
  * sentences (public/audio/otvaranie, ShowAudio) and, while the browser keeps audio locked, shows a small hint (a click
- * or key unlocks it). The ceremony then plays the music, speaks a sentence at each milestone and archive photo (each
- * once) and holds the timeline for them; the music fades after the guests' finale. A start while the files are still
- * decoding waits for them a moment (SOUND_WAIT_MS); with music the timeline starts MUSIC_INTRO_MS after it, so the
- * music opens before the first sentence. Meanwhile the waiting picture stays (`holding`). Every other opening is
- * silent with the normal timing, and so is the ceremony when audio is still locked or nothing loaded.
+ * or key unlocks it). The ceremony then plays the music, after MUSIC_INTRO_MS a few words about TUKE (the intro, if
+ * recorded), then the timeline with a sentence at each milestone and archive photo (each once), holding the timeline
+ * for them; the music fades once the guests' finale has landed (with no guests, after the tail). A start while the
+ * files are still decoding waits for them a moment (SOUND_WAIT_MS); meanwhile the waiting picture stays (`holding`),
+ * the globe already turning home. Every other opening is silent with the normal timing, and so is the ceremony when
+ * audio is still locked or nothing loaded (it keeps the ceremony's picture: no QR or guests until its end).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ARCHIVE, ORIGIN } from '@ples/shared/constants';
 import type { GlobePlace } from '@ples/shared';
-import { FINALE_SECONDS, type WallScene } from '../globe/core.ts';
+import { GUEST_FINALE_SECONDS, type WallScene } from '../globe/core.ts';
 import { MapScene } from '../globe/map2d.ts';
 import { GlobeScene } from '../globe/scene.ts';
 import { CROSSFADE_MS, useGlobeScene, type View } from '../globe/useGlobeScene.ts';
@@ -41,7 +45,7 @@ import { useGlobeData } from '../lib/useGlobeData.ts';
 import { useGuests } from '../lib/useGuests.ts';
 import { useShow } from '../lib/useShow.ts';
 import {
-  keepClips, milestoneSentence, parseManifest, photoSlotSeconds, sentenceFor, sentenceMinimum, soundHint,
+  keepClips, milestoneSentence, parseManifest, photoSlotSeconds, sentenceFor, sentenceMinimum, soundHint, SENTENCE_PAD,
   type ShowClip, type ShowManifest, type SoundFiles,
 } from '../lib/show.ts';
 import { ShowAudio } from '../lib/showAudio.ts';
@@ -87,8 +91,12 @@ const MUSIC_FADE_S = 3;
 const NO_MINIMUM: ReadonlyMap<number, number> = new Map();
 /** A ceremony that starts while the audio is still decoding waits for it at most this long (ms). */
 const SOUND_WAIT_MS = 4000;
-/** With music the ceremony's timeline starts this long after the music (ms). */
+/** With music the ceremony's intro sentence (or, without one, its timeline) starts this long after the music (ms). */
 const MUSIC_INTRO_MS = 3000;
+/** Seconds the ceremony waits after its timeline (and the sentence speaking then) before the guests' lights fly in. */
+const CEREMONY_TAIL = 1.5;
+/** The guests' lights come with the summary a moment after the ceremony; their finale waits for it at most this long (ms). */
+const GUESTS_WAIT_MS = 4000;
 
 /** Screen boxes of the elements that exist and have a size (hidden panels on narrow screens have none). */
 function boxesOf(selectors: string[]): Box[] {
@@ -113,9 +121,21 @@ export default function Wall() {
   const guests = useGuests(guestScene, slug, { feedWithoutScene: true });
   const showInfo = useShow(guests.event);
   const waiting = showInfo.known && showInfo.phase === 'waiting';
-  // the ceremony has been started but waits for its sound (decoding, the music's intro): still the waiting picture
+  // the ceremony has been started but waits for its sound (decoding, the music's intro, the intro sentence): the
+  // waiting picture's globe, turned to Košice, with only Košice's star
   const [holding, setHolding] = useState(false);
   const dark = waiting || holding;
+  /** the next opening is the ceremony (set by the waiting picture, taken by the opening) */
+  const ceremonyNext = useRef(false);
+  // the ceremonial opening on this page: running from its start until its timeline is through (no QR panel, no guests'
+  // lights, counter or photos), then guests: their lights fly in as its finale while the QR panel and the counter come
+  // back; then the evening as usual. Running also in the render where the phase has just turned to the ceremony,
+  // before the opening has taken it, so no guest light reaches the scene in between.
+  const [ceremonyStep, setCeremonyStep] = useState<'none' | 'running' | 'guests'>('none');
+  const ceremonyRunning = ceremonyStep === 'running' || (ceremonyNext.current && showInfo.phase === 'ceremony');
+  /** read by the cycle (its turns count once the ceremony has ended) and by the cards' obstacles (no QR panel meanwhile) */
+  const ceremonyOn = useRef(false);
+  ceremonyOn.current = ceremonyRunning;
   // a page that has shown the ceremony opens it on the globe and runs the cycle from there (?view=2d included)
   const ceremonyPage = useRef(false);
   if (showInfo.phase !== 'normal') ceremonyPage.current = true;
@@ -123,7 +143,7 @@ export default function Wall() {
   // no scene until the phase is known: a page that opens in the waiting picture starts on the globe right away
   const view: View | null = !showInfo.known ? null : waiting ? '3d' : fixedView ?? cycleView;
   const { ref, scene } = useGlobeScene({ view });
-  useEffect(() => { setGuestScene(showInfo.known && !dark ? scene : null); }, [scene, showInfo.known, dark]);
+  useEffect(() => { setGuestScene(showInfo.known && !dark && !ceremonyRunning ? scene : null); }, [scene, showInfo.known, dark, ceremonyRunning]);
   /** the cycle has changed the scene: the next openings start after the cross-fade */
   const switched = useRef(false);
   const [switching, setSwitching] = useState(false);
@@ -166,17 +186,18 @@ export default function Wall() {
   /** the running opening has called setCooperation (the cycle counts from then) */
   const begun = useRef(false);
   const played = useRef(new Set<string>());
-  /** the next opening is the ceremony (set by the waiting picture, taken by the opening) */
-  const ceremonyNext = useRef(false);
   // read by the opening when it starts (a later change of phase, e.g. to closed, must not restart it)
   const phase = useRef(showInfo.phase);
   phase.current = showInfo.phase;
   /** a photo's slot in the running opening (as its holds were planned): undefined = ARCHIVE.photoSeconds */
   const openingSlot = useRef<((p: ReadyArchivePhoto) => number) | undefined>(undefined);
-  const sayOnce = useCallback((key: string, clip: ShowClip | null) => {
+  /** speaks a clip of the running ceremony unless it has been spoken; returns its seconds (0: not spoken now) */
+  const sayOnce = useCallback((key: string, clip: ShowClip | null): number => {
     const c = ceremony.current;
-    if (!c || !clip || played.current.has(key)) return;
-    if (c.audio.say(clip) > 0) played.current.add(key);
+    if (!c || !clip || played.current.has(key)) return 0;
+    const seconds = c.audio.say(clip);
+    if (seconds > 0) played.current.add(key);
+    return seconds;
   }, []);
   const archiveSlot = useCallback((p: ReadyArchivePhoto) => openingSlot.current?.(p) ?? ARCHIVE.photoSeconds, []);
   const archiveShown = useCallback((p: ReadyArchivePhoto) => {
@@ -230,7 +251,8 @@ export default function Wall() {
     scene.setCooperation([]);
     scene.setGuests([]);
   }, [waiting, scene, guestScene, onYear]);
-  useEffect(() => { if (scene instanceof GlobeScene) scene.setWaiting(dark); }, [scene, dark]);
+  // the waiting picture turns the globe; from the ceremony's start it keeps still (GlobeScene.faceStart) until its reveal
+  useEffect(() => { if (scene instanceof GlobeScene) scene.setWaiting(waiting); }, [scene, waiting]);
 
   // ?zvuk=1: the audio is decoded during the waiting picture (once per page), so the start loads nothing
   useEffect(() => {
@@ -267,19 +289,16 @@ export default function Wall() {
     scene.onYear = onYear;
     const isCeremony = ceremonyNext.current && phase.current === 'ceremony';
     ceremonyNext.current = false;
-    const a = isCeremony && sound ? audio.current : null;
     let cancelled = false;
     const timers = new Set<number>();
     const sleep = (ms: number) => new Promise<void>(resolve => {
       const id = window.setTimeout(() => { timers.delete(id); resolve(); }, ms);
       timers.add(id);
     });
-    let musicOn = false;
 
     /** m: the ceremony's decoded clips (its timing), null for a silent opening with the normal timing */
     const begin = (m: ShowManifest | null) => {
       openingArchive.current = latestArchive();
-      ceremony.current = a && m && manifest.current ? { audio: a, m, all: manifest.current } : null;
       openingSlot.current = m ? p => photoSlotSeconds(sentenceFor(m, p)) : undefined;
       scene.setYearHolds(holdsOf(openingArchive.current, openingSlot.current));
       scene.setYearMinimum(m ? sentenceMinimum(m) : NO_MINIMUM);
@@ -287,40 +306,68 @@ export default function Wall() {
       const flat = scene instanceof MapScene;
       scene.setCooperation(data.places, switched.current ? { reveal: true, delay: flat ? 4 : 2.4, zoomIn: flat } : { reveal: true });
       begun.current = true;
-      setHolding(false); // the guests come to the scene now: their finale is scheduled after the last landing
+      setHolding(false); // outside the ceremony the guests come to the scene now: their finale follows the last landing
     };
 
-    // the ceremony with sound: the clips that decoded set its timing (a year waits for its sentence, a photo stays up
-    // for its sentence); any other opening, or no sound, keeps the normal timing
-    if (!a || !a.unlocked() || !audioLoaded.current) {
+    if (!isCeremony) {
+      ceremony.current = null; // only the ceremonial opening speaks
       begin(null);
       return () => { cancelled = true; };
     }
-    begun.current = false;
-    setHolding(true);
-    const loaded = audioLoaded.current;
-    // the waiting may have lasted a while: the ceremony takes the archive as it is at the start (photos whose image
-    // has not decoded within the wait below are left out, as at any opening)
-    const fresh = reloadArchive.current();
+
+    // the ceremonial opening: the globe turns to Košice (during the music's intro), the QR panel and the guests stay
+    // away until it has ended. With sound the clips that decoded set its timing (a year waits for its sentence, a photo
+    // stays up for its sentence); without (no ?zvuk=1, audio still locked, nothing loaded) it keeps the normal timing.
+    if (scene instanceof GlobeScene) scene.faceStart();
+    setCeremonyStep('running');
+    const a = sound && audio.current?.unlocked() ? audio.current : null;
+    const loaded = a ? audioLoaded.current : null;
+    let musicOn = false;
+    if (a && loaded) { begun.current = false; setHolding(true); }
     (async () => {
-      // still decoding: wait a moment (whatever is ready then sets the timing; late music still starts)
-      await Promise.race([Promise.all([loaded, fresh]), sleep(SOUND_WAIT_MS)]);
-      if (cancelled) return;
-      const m = manifest.current ? keepClips(manifest.current, f => a.decoded(f)) : null;
-      if (m) {
+      let m: ShowManifest | null = null;
+      if (a && loaded) {
+        // the waiting may have lasted a while: the ceremony takes the archive as it is at the start (photos whose
+        // image has not decoded within the wait below are left out, as at any opening)
+        const fresh = reloadArchive.current();
+        // still decoding: wait a moment (whatever is ready then sets the timing; late music still starts)
+        await Promise.race([Promise.all([loaded, fresh]), sleep(SOUND_WAIT_MS)]);
+        if (cancelled) return;
+        m = manifest.current ? keepClips(manifest.current, f => a.decoded(f)) : null;
+      }
+      ceremony.current = a && m && manifest.current ? { audio: a, m, all: manifest.current } : null;
+      if (a && m) {
         a.startMusic();
         musicOn = true;
-        if (m.music.length) await sleep(MUSIC_INTRO_MS); // the music opens before the first sentence
+        if (m.music.length) await sleep(MUSIC_INTRO_MS); // the music opens …
+        if (cancelled) return;
+        // … a few words about TUKE (also when the intro decoded only during the music's opening: it waits for its
+        // own length), then the years
+        const intro = sayOnce('intro', manifest.current?.intro ?? null);
+        if (intro > 0) await sleep((intro + SENTENCE_PAD) * 1000);
         if (cancelled) return;
       }
       begin(m);
-      if (!m) return;
-      // late music no longer starts after the reveal; the music fades out after the guests' finale and the
-      // ceremony ends with it
-      while (!cancelled && scene.revealing()) await sleep(250);
-      a.giveUpMusic();
-      await sleep(FINALE_SECONDS * 1000);
+      if (a && m) {
+        while (!cancelled && scene.revealing()) await sleep(250);
+        a.giveUpMusic(); // late music no longer starts after the reveal
+      }
+      // the ceremony has ended when its timeline is through (the last year's archive photos too), the sentence
+      // speaking then has finished and a short tail has passed
+      while (!cancelled && !scene.timelineDone()) await sleep(250);
+      for (let s = a?.speakingFor() ?? 0; !cancelled && s > 0; s = a?.speakingFor() ?? 0) await sleep(s * 1000 + 50);
       if (cancelled) return;
+      await sleep(CEREMONY_TAIL * 1000);
+      if (cancelled) return;
+      // the guests' lights fly in as its finale (they reach the scene with the summary, a moment later) while the QR
+      // panel and the guests' counter come back; the music plays on under them and fades once they have landed
+      scene.armGuestFinale();
+      setCeremonyStep('guests');
+      for (let waited = 0; !cancelled && scene.guestFinaleArmed() && waited < GUESTS_WAIT_MS; waited += 100) await sleep(100);
+      if (!cancelled && !scene.guestFinaleArmed() && scene.guestCount() > 0) await sleep(GUEST_FINALE_SECONDS * 1000);
+      if (cancelled) return;
+      setCeremonyStep('none'); // the evening as usual (guests' photos too)
+      if (!a || !m) return;
       a.fadeOut(MUSIC_FADE_S);
       await sleep(MUSIC_FADE_S * 1000);
       if (!cancelled && ceremony.current?.audio === a) ceremony.current = null;
@@ -329,11 +376,12 @@ export default function Wall() {
       cancelled = true;
       for (const id of timers) clearTimeout(id);
       setHolding(false);
+      setCeremonyStep('none'); // e.g. „Pripraviť znova": the waiting picture shows the QR panel again
       // the opening was replaced (or the waiting picture is back): no sound runs on into the next one
-      if (ceremony.current?.audio === a || (musicOn && !ceremony.current)) a.fadeOut(1);
-      if (ceremony.current?.audio === a) ceremony.current = null;
+      if (a && musicOn) a.fadeOut(1);
+      if (a && ceremony.current?.audio === a) ceremony.current = null;
     };
-  }, [scene, data, onYear, archive.settled, showInfo.known, waiting, sound, latestArchive]);
+  }, [scene, data, onYear, sayOnce, archive.settled, showInfo.known, waiting, sound, latestArchive]);
 
   // the cycle: opening, hold (the map: a while; the globe: a few turns), the lights go out, the other view
   useEffect(() => {
@@ -350,8 +398,9 @@ export default function Wall() {
     });
     const until = async (done: () => boolean) => { while (!cancelled && !done()) await sleep(1000); };
     (async () => {
-      // a ceremony waiting for its sound has not begun yet (its globe is still the waiting picture)
-      await until(() => begun.current && !scene.revealing());
+      // a ceremony waiting for its sound has not begun yet (its globe is still the waiting picture); the turns count
+      // once the ceremony has ended (its guests' finale flies during the first turn, as after any opening)
+      await until(() => begun.current && !scene.revealing() && !ceremonyOn.current);
       if (scene instanceof GlobeScene) {
         scene.resetTurns();
         await until(() => scene.turns() >= timing.turns);
@@ -424,9 +473,10 @@ export default function Wall() {
     });
   }, []);
 
-  // what the cards keep clear of: the title text while it is visible, the counters, the QR code and the buttons
+  // what the cards keep clear of: the title text while it is visible, the counters, the QR code (not while the
+  // ceremonial opening has hidden it) and the buttons
   const obstacles = useCallback(
-    (): Box[] => [...titleBoxes(), ...boxesOf(['.wall-stats', '.wall-join', '.wall-nav', '.feedback-open'])],
+    (): Box[] => [...titleBoxes(), ...boxesOf(['.wall-stats', ...(ceremonyOn.current ? [] : ['.wall-join']), '.wall-nav', '.feedback-open'])],
     [titleBoxes],
   );
 
@@ -474,7 +524,7 @@ export default function Wall() {
   const phoneJoin = kiosk && collecting;
 
   return (
-    <div className={`wall mode-${mode} view-${view ?? 'none'}${kiosk ? ' kiosk' : ''}${phoneJoin ? ' joinable' : ''}${switching ? ' switching' : ''}${dark ? ' waiting' : ''}`}>
+    <div className={`wall mode-${mode} view-${view ?? 'none'}${kiosk ? ' kiosk' : ''}${phoneJoin ? ' joinable' : ''}${switching ? ' switching' : ''}${dark ? ' waiting' : ''}${ceremonyRunning ? ' ceremony' : ''}`}>
       <div className="stage-light" />
       <Starfield />
       <div className="globe-host" ref={ref} />
@@ -483,7 +533,10 @@ export default function Wall() {
       {archiveOn && !dark && (
         <ArchiveMoments scene={scene} photos={openingArchive} stage={stage} obstacles={obstacles} slotOf={archiveSlot} onShown={archiveShown} />
       )}
-      {photos && !dark && <PhotoMoments scene={scene} slug={slug} feed={guests.photos} stage={stage} obstacles={obstacles} venue={venue} />}
+      {/* the guests' photos come after the ceremonial opening and its guests' finale */}
+      {photos && !dark && !ceremonyRunning && ceremonyStep === 'none' && (
+        <PhotoMoments scene={scene} slug={slug} feed={guests.photos} stage={stage} obstacles={obstacles} venue={venue} />
+      )}
 
       <header className="wall-title title-block" ref={titleRef}>
         <small>TECHNICKÁ UNIVERZITA V KOŠICIACH</small>
@@ -497,9 +550,10 @@ export default function Wall() {
             <span key={shownYear.current.milestone ?? ''}>{shownYear.current.milestone ?? ''}</span>
           </div>
         )}
+        {/* the guests' counter waits (hidden, in its place) until the ceremonial opening has ended */}
         {mode === 'live' ? (
           <>
-            <Stat value={guests.totals.pins} labels={LABELS.guests} warm />
+            <Stat value={guests.totals.pins} labels={LABELS.guests} warm guest />
             <Stat value={guests.totals.places} labels={LABELS.places} />
             <Stat value={guests.totals.countries} labels={LABELS.countries} />
           </>
@@ -508,13 +562,13 @@ export default function Wall() {
             <Stat value={counts.countries} labels={LABELS.countries} />
             <Stat value={counts.places} labels={LABELS.places} />
             <Stat value={counts.institutions} labels={LABELS.institutions} />
-            {guests.totals.pins > 0 && <Stat value={guests.totals.pins} labels={LABELS.guests} warm small />}
+            {(guests.totals.pins > 0 || ceremonyRunning) && <Stat value={guests.totals.pins} labels={LABELS.guests} warm small guest />}
           </>
         )}
       </section>
 
       {collecting && (
-        <aside className="wall-join" ref={joinRef}>
+        <aside className="wall-join" ref={joinRef} aria-hidden={ceremonyRunning || undefined}>
           <QrCode value={joinUrl} size={kiosk ? 150 : 112} plain={queryParam('qr') === 'plain'} />
           <div>
             <b>Pridaj svoje svetlo</b>
@@ -545,8 +599,13 @@ export default function Wall() {
   );
 }
 
-/** labels(n): the label for the number on screen (short: on a phone, where the counters share one row) */
-function Stat({ value, labels, warm, small }: { value: number; labels: (n: number) => { label: string; short?: string }; warm?: boolean; small?: boolean }) {
+/**
+ * labels(n): the label for the number on screen (short: on a phone, where the counters share one row); guest: the
+ * guests' lights (hidden while the ceremonial opening runs)
+ */
+function Stat({ value, labels, warm, small, guest }: {
+  value: number; labels: (n: number) => { label: string; short?: string }; warm?: boolean; small?: boolean; guest?: boolean;
+}) {
   // the labels follow the number on screen, not the target the counter runs to, so "3 krajiny" never reads "3 krajín";
   // they are written like the number (no re-render per frame), also when a span attaches after the first number
   const shown = useRef(value);
@@ -559,7 +618,7 @@ function Stat({ value, labels, warm, small }: { value: number; labels: (n: numbe
   }, [labels]);
   const show = useCallback((n: number) => { shown.current = n; apply(); }, [apply]);
   return (
-    <div className={`stat${warm ? ' warm' : ''}${small ? ' small' : ''}`}>
+    <div className={`stat${warm ? ' warm' : ''}${small ? ' small' : ''}${guest ? ' guest' : ''}`}>
       <CountUp value={value} onShow={show} />
       <span className="stat-long" ref={el => { long.current = el; apply(); }} />
       <span className="stat-short" ref={el => { brief.current = el; apply(); }} />

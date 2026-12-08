@@ -15,6 +15,9 @@
 .stat .stat-short { display: none; }
 .stat.warm b { color: var(--warm); text-shadow: 0 0 24px rgba(255, 181, 46, 0.6); }
 .stat.small b { font-size: clamp(22px, 2.2vw, 40px); }
+/* the guests' counter waits in its place while the ceremonial opening runs, and fades in with the guests' lights */
+.stat.guest { transition: opacity 1s ease; }
+.wall.ceremony .stat.guest { opacity: 0; }
 
 .wall-join {
   position: fixed; right: var(--gutter); bottom: 5vh; display: flex; gap: 18px; align-items: center;
@@ -31,6 +34,9 @@
   transform: scale(var(--join-scale, 1)); transform-origin: top right; transition: transform 0.6s ease, opacity 0.7s ease;
 }
 .wall.view-2d:not(.kiosk) .wall-join { top: calc(env(safe-area-inset-top, 0px) + 70px); }
+/* the ceremonial opening: the QR panel (on a phone the join button) leaves at its start and comes back at its end,
+   when the guests' lights fly in (the waiting picture before it shows the QR) */
+.wall.ceremony .wall-join, .wall.ceremony .wall-join-phone { opacity: 0; pointer-events: none; transition: opacity 1s ease; }
 .wall-join b { display: block; font: italic 600 clamp(20px, 1.8vw, 30px)/1.1 var(--font-display); color: var(--warm); }
 .wall-join span { display: block; color: var(--silver-dim); font-size: 13px; margin-top: 4px; }
 .qr { flex: none; }
@@ -63,7 +69,7 @@
   display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-width: 60vw;
 }
 /* the kiosk wall on a phone: the QR panel is hidden there, this button leads to the form */
-.wall-join-phone { display: none; }
+.wall-join-phone { display: none; transition: opacity 1s ease; }
 .wall-error { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); }
 /* ?zvuk=1 in the waiting picture while the browser keeps audio locked: a quiet note for the technician (a click or key
    on the wall unlocks the sound); bottom left, where the counters appear once the opening starts */

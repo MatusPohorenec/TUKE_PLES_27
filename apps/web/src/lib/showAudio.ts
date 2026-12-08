@@ -57,7 +57,9 @@ export class ShowAudio {
     const ctx = this.ctx;
     if (!ctx) return;
     this.music = m.music.map(c => c.file);
-    const files = new Set([...this.music, ...Object.values(m.milestones).map(c => c.file), ...Object.values(m.photos).map(c => c.file)]);
+    const files = new Set([
+      ...this.music, ...(m.intro ? [m.intro.file] : []), ...Object.values(m.milestones).map(c => c.file), ...Object.values(m.photos).map(c => c.file),
+    ]);
     const loads = new Map([...files].map(file => [file, (async () => {
       if (this.buffers.has(file)) return;
       try {
@@ -158,6 +160,11 @@ export class ShowAudio {
     g.setValueAtTime(DUCK, Math.max(now + DUCK_DOWN, this.voiceUntil));
     g.linearRampToValueAtTime(1, Math.max(now + DUCK_DOWN, this.voiceUntil) + DUCK_UP);
     return buf.duration;
+  }
+
+  /** Seconds until the sentence speaking now has finished, 0 when none is. */
+  speakingFor(): number {
+    return this.ctx ? Math.max(0, this.voiceUntil - this.ctx.currentTime) : 0;
   }
 
   /** The music fades out over `seconds` and stops (a sentence still speaking finishes). */

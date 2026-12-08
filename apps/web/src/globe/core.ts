@@ -6,7 +6,8 @@
  * The reveal runs on a clock: every place gets a launch time, its beam flies on the GPU (arcs.ts), its star
  * lights up when the beam lands (stars.ts) and its country fades in at that moment. Nothing is rebuilt while
  * the light spreads, which keeps the first half minute smooth. The guests' gold lights fly in as the finale of
- * the opening. fadeOut() runs the timeline backwards (the wall's 2D/3D cycle): the lights go out the same way.
+ * the opening (after the ceremonial opening, which keeps them away, as a finale of their own: armGuestFinale).
+ * fadeOut() runs the timeline backwards (the wall's 2D/3D cycle): the lights go out the same way.
  */
 import { DoubleSide, MeshBasicMaterial, SRGBColorSpace } from 'three';
 import { CATEGORY_GROUPS, MILESTONES, ORIGIN, TUKE_FOUNDED, type GroupCode } from '@ples/shared/constants';
@@ -54,8 +55,8 @@ const COUNTRY_FADE = 0.8; // s for a country to light up
 const NOTIFY_MS = 150; // the counters follow the landings at most this often
 const FINALE_GAP = 0.8; // s after the last landing of the opening before the guests' lights leave Košice …
 const FINALE_SPAN = 6; // … all of them within this time
-/** Seconds from the end of the opening's reveal until the guests' finale has landed (the ceremony's music fades then). */
-export const FINALE_SECONDS = FINALE_GAP + FINALE_SPAN + GUEST_LANDING;
+/** Seconds from the start of the guests' finale until it has landed (the ceremonial opening's music fades then). */
+export const GUEST_FINALE_SECONDS = FINALE_SPAN + GUEST_LANDING;
 const STAR_AFTER_ARC = 1; // s: going out, the arc withdraws to its place first, then the star goes out
 
 // one blue for both layers, so the map stays in the palette: the scene's subject lit, the other one faint
@@ -113,6 +114,10 @@ export abstract class WallScene {
   private readonly guestDeath = new Map<string, number>();
   /** the next moment a guest light lands or goes out: its country changes then */
   private nextGuestEvent = 0;
+  /** when the running opening is through: its last year (archive photos included) and its last landing */
+  private openingEnd = 0;
+  /** the next setGuests() flies the guests in at once (armGuestFinale) */
+  private finaleArmed = false;
 
   /** Called whenever the set of visible cooperation places changes (reveal, filters). */
   onCoopChange?: (visible: GlobePlace[]) => void;
@@ -146,8 +151,8 @@ export abstract class WallScene {
   protected starDim(_place: GlobePlace): number { return 1; }
   /** The lit places changed (reveal, filters, guests). */
   protected placesChanged(): void {}
-  /** The reveal starts (first: the page has just opened). */
-  protected revealStarts(_first: boolean): void {}
+  /** The reveal starts (first: nothing was lit before, e.g. the page has just opened); land: each place's landing time. */
+  protected revealStarts(_first: boolean, _land: ReadonlyMap<string, number>): void {}
   /** The map's own work every frame, before the shared updates (rotation, camera). */
   protected frameTick(_nowMs: number, _dt: number): void {}
   /** After all updates of the frame (a map that draws itself renders here). */
@@ -233,10 +238,11 @@ export abstract class WallScene {
       return landing;
     });
     this.coopShown = reveal ? 0 : this.coop.length;
+    this.openingEnd = reveal ? Math.max(this.years.at(-1)?.end ?? 0, ...this.landAt) : 0;
     this.shownYear = null;
     if (!this.years.length) this.onYear?.(null, null);
     this.coopStars.clear(); // births follow the new schedule (already lit without reveal)
-    if (reveal) this.revealStarts(first);
+    if (reveal) this.revealStarts(first, land);
     this.renderArcs();
     this.renderCoopStars();
     // the guests' lights: again as the finale of a new opening, lit at once without one (or after going out)
@@ -294,6 +300,12 @@ export abstract class WallScene {
 
   /** True while beams are still on their way (the counters are rising). */
   revealing(): boolean { return this.deathAt === null && this.coopShown < this.coop.length; }
+
+  /**
+   * True once the opening's timeline is through: every beam has landed and the last year is over, its archive photos
+   * included (revealing() turns false at the last landing, before the last year's photos).
+   */
+  timelineDone(): boolean { return !this.revealing() && seconds() >= this.openingEnd; }
 
   /** Cooperation places in the active groups that their beam has reached. */
   visibleCoop(): GlobePlace[] {
@@ -356,7 +368,8 @@ export abstract class WallScene {
 
   /**
    * All guest lights at once (initial load, reconnect). While the opening runs they fly in as its finale, after the
-   * last cooperation has landed; otherwise they are lit at once, without the flight.
+   * last cooperation has landed; after armGuestFinale() they fly in at once; otherwise they are lit at once, without
+   * the flight.
    */
   setGuests(places: GuestPlace[]): void {
     // arrivals still waiting for their turn are part of the new snapshot (or come again from the feed)
@@ -370,7 +383,10 @@ export abstract class WallScene {
       this.guests.set(p.key, prev ? { ...prev, count: prev.count + p.count } : p);
     }
     for (const key of this.guestBeams.keys()) if (!this.guests.has(key)) this.guestBeams.delete(key);
-    if (this.revealing()) this.scheduleGuests(); // during the opening: its finale (again, with the new snapshot)
+    const now = this.finaleArmed;
+    this.finaleArmed = false;
+    // during the opening: its finale (again, with the new snapshot); after the ceremonial opening: a finale of their own
+    if (this.revealing() || now) this.scheduleGuests(now);
     else for (const key of this.guests.keys()) this.litWithoutFlight(key);
     this.renderGuestStars();
     this.renderGuestArcs();
@@ -379,14 +395,14 @@ export abstract class WallScene {
   }
 
   /**
-   * The guests' lights fly in one after another as the finale of the opening (or appear at once when there is no
-   * opening running); their stars ignite and their countries light up when they land.
+   * The guests' lights fly in one after another as the finale of the opening, or from now on (now: the end of the
+   * ceremonial opening), else they appear at once; their stars ignite and their countries light up when they land.
    */
-  private scheduleGuests(): void {
+  private scheduleGuests(now = false): void {
     const t = seconds();
     this.guestLanding.clear();
     this.guestStars.clear(); // the stars ignite again when their light lands
-    const finale = this.revealing() ? Math.max(t, ...this.landAt) + FINALE_GAP : 0;
+    const finale = this.revealing() ? Math.max(t, ...this.landAt) + FINALE_GAP : now ? t : 0;
     const list = [...this.guests.values()].sort((a, b) => spread(a.key) - spread(b.key));
     list.forEach((g, i) => {
       if (!finale) { this.guestBeams.delete(g.key); this.litWithoutFlight(g.key); return; }
@@ -398,6 +414,19 @@ export abstract class WallScene {
     this.renderGuestStars();
     this.renderGuestArcs();
   }
+
+  /**
+   * The end of the ceremonial opening: the guests' lights were kept off the scene while it ran and come with the next
+   * setGuests() (the summary, a moment later). They fly in then as a finale of their own, at once, although no
+   * opening runs.
+   */
+  armGuestFinale(): void { this.finaleArmed = true; }
+
+  /** True while an armed finale still waits for the guests' lights (setGuests). */
+  guestFinaleArmed(): boolean { return this.finaleArmed; }
+
+  /** How many guest places the scene holds (landed or still in the air). */
+  guestCount(): number { return this.guests.size; }
 
   /** The next landing or going out of a guest light after t (0: none). */
   private nextGuestTime(t: number): number {

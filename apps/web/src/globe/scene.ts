@@ -9,17 +9,28 @@ import { ORIGIN } from '@ples/shared/constants';
 import type { GlobePlace } from '@ples/shared';
 import { ArcLayer, globeArcPath } from './arcs.ts';
 import { createBorders } from './borders.ts';
-import { GUEST_ARC_STYLE, GUEST_STAR_WHITE, WallScene, type CountryFeature } from './core.ts';
+import { GUEST_ARC_STYLE, GUEST_STAR_WHITE, WallScene, seconds, type CountryFeature } from './core.ts';
 import { StarLayer } from './stars.ts';
+import { firstFarLanding } from './timeline.ts';
 
 export { GROUP_COLOR, GUEST_COLOR, WallScene } from './core.ts';
 export type { CountryFeature, GuestPlace, PickResult, SceneMode } from './core.ts';
 
 const smoothstep = (e0: number, e1: number, x: number) => { const k = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return k * k * (3 - 2 * k); };
 
+/** Where a new globe looks: Europe, Košice in the middle a little above the centre (an opening starts there). */
+export const START_VIEW = { lat: 38, lng: 21 } as const;
+/** ms the globe takes to turn back to START_VIEW (the ceremonial opening's start, a replay) */
+export const START_TURN_MS = 2500;
 const GLOBE_RADIUS = 100; // three-globe units
 const FOCUS_SPEED = 1.6; // × base speed at most while a card or a guest's photo is on screen
 const REVEAL_SPEED = 0.3; // × base speed while the light spreads, so the beams can be followed
+// during the reveal the globe keeps still while every place lit so far lies within NEAR_KM of Košice (Europe, for
+// decades), and turns at REVEAL_SPEED from LEAD seconds before the first farther place lands
+const NEAR_KM = 3000;
+const LEAD = 2;
+/** degrees the view may be off START_VIEW when an opening starts before the globe turns back to it */
+const OFF_START = 10;
 
 export class GlobeScene extends WallScene {
   readonly globe: GlobeInstance;
@@ -28,8 +39,15 @@ export class GlobeScene extends WallScene {
   private title?: { el: HTMLElement; bottomGap: number; bottom: number; limit?: () => number | null };
   /** unit vectors of every lit place (x, y, z per place): how much is there to see in the current view */
   private interest = new Float32Array(0);
-  /** focused: a place card is up; photo: a guest's photo is coming or up */
-  private readonly rotation: { base: number; max: number; speed: number; focused: boolean; photo: boolean; waiting: boolean; waited: boolean; last: number };
+  /**
+   * focused: a place card is up; photo: a guest's photo is coming or up; waiting: the waiting picture (waited: shown
+   * once); parked: still from the ceremonial opening's start until its reveal; farFrom: during the reveal, when the
+   * globe may turn (seconds); turnUntil: auto-rotation comes back then after a turn to START_VIEW (performance.now ms)
+   */
+  private readonly rotation: {
+    base: number; max: number; speed: number; focused: boolean; photo: boolean; waiting: boolean; waited: boolean; last: number;
+    parked: boolean; farFrom: number; turnUntil: number;
+  };
   /** degrees the view has turned since resetTurns(), and the camera's last azimuth */
   private turned = { degrees: 0, azimuth: NaN };
 
@@ -52,13 +70,16 @@ export class GlobeScene extends WallScene {
     material.color.set('#030a24'); // the "switched-off" planet
     material.emissive.set('#01040f');
     material.shininess = 6;
-    this.globe.pointOfView({ lat: 38, lng: 21, altitude: opts.altitude ?? 2.1 });
+    this.globe.pointOfView({ ...START_VIEW, altitude: opts.altitude ?? 2.1 });
     const controls = this.globe.controls() as unknown as { autoRotate: boolean; autoRotateSpeed: number; enableZoom: boolean };
     controls.autoRotate = true;
     controls.autoRotateSpeed = opts.autoRotateSpeed ?? 0.45;
     controls.enableZoom = true;
     const base = opts.autoRotateSpeed ?? 0.45;
-    this.rotation = { base, max: base * 3, speed: base, focused: false, photo: false, waiting: false, waited: false, last: 0 };
+    this.rotation = {
+      base, max: base * 3, speed: base, focused: false, photo: false, waiting: false, waited: false, last: 0,
+      parked: false, farFrom: Infinity, turnUntil: 0,
+    };
 
     const scene = this.globe.scene() as Scene;
     const renderer = this.globe.renderer() as WebGLRenderer;
@@ -83,9 +104,10 @@ export class GlobeScene extends WallScene {
 
   /**
    * Turns faster where there is little to see: up to three times the base speed over an empty ocean
-   * (the Pacific), the base speed wherever a few dozen lit places face the viewer. During the reveal it turns
-   * slowly, so the beams can be followed to where they land; while a card or a guest's photo is on screen only a
-   * little faster than the base speed, so it can still be read.
+   * (the Pacific), the base speed wherever a few dozen lit places face the viewer. During the reveal it keeps still
+   * while the light stays near Košice (for decades only Central Europe lights up) and then turns slowly, so the beams
+   * can be followed to where they land; while a card or a guest's photo is on screen only a little faster than the
+   * base speed, so it can still be read.
    */
   protected override frameTick(now: number): void {
     const controls = this.globe.controls() as unknown as { autoRotate: boolean; autoRotateSpeed: number };
@@ -99,8 +121,13 @@ export class GlobeScene extends WallScene {
       this.turned.degrees += Math.abs(step);
     }
     this.turned.azimuth = azimuth;
+    if (r.turnUntil && now >= r.turnUntil) { // back at START_VIEW: auto-rotation again, from still
+      r.turnUntil = 0;
+      controls.autoRotateSpeed = r.speed;
+      controls.autoRotate = true;
+    }
     if (!controls.autoRotate) return;
-    let target = this.revealing() ? r.base * REVEAL_SPEED : r.base;
+    let target = this.revealing() ? (now / 1000 >= r.farFrom ? r.base * REVEAL_SPEED : 0) : r.base;
     if (!this.revealing() && !r.waiting) {
       const cam = this.camera().position;
       const len = cam.length();
@@ -111,20 +138,53 @@ export class GlobeScene extends WallScene {
       target += (r.max - r.base) * (1 - smoothstep(8, 45, seen));
       if (r.focused || r.photo) target = Math.min(target, r.base * FOCUS_SPEED);
     }
+    if (r.parked) target = 0;
     const ease = target > r.speed ? 2 : 0.8; // speed up gently (after the reveal), slow down within a second
     r.speed += (target - r.speed) * (1 - Math.exp(-dt / ease));
     controls.autoRotateSpeed = r.speed;
   }
 
-  protected override revealStarts(first: boolean): void {
-    // the page opens calm; a replay, or the ceremony after the waiting picture (the globe already turning), slows down smoothly
-    if (first && !this.rotation.waited) this.rotation.speed = this.rotation.base * REVEAL_SPEED;
+  protected override revealStarts(first: boolean, land: ReadonlyMap<string, number>): void {
+    const r = this.rotation;
+    r.parked = false; // the reveal decides from now on
+    r.farFrom = firstFarLanding(this.coop, land, NEAR_KM) - LEAD;
+    if (r.turnUntil) return; // turning to START_VIEW already (the ceremonial opening's start)
+    // a replay, or a page whose globe turned on while it waited for its data: back to Europe first
+    if (!first || this.offStart()) this.turnHome(START_TURN_MS);
+    // the page opens calm (the ceremony after the waiting picture keeps still already)
+    else if (!r.waited) r.speed = seconds() >= r.farFrom ? r.base * REVEAL_SPEED : 0;
   }
 
   /** The waiting picture before the ceremonial opening: nothing is lit, the globe turns at its base speed. */
   setWaiting(on: boolean): void {
-    this.rotation.waiting = on;
-    if (on) this.rotation.waited = true;
+    const r = this.rotation;
+    r.waiting = on;
+    if (!on) return;
+    r.waited = true;
+    r.parked = false; // back to waiting after a start („Pripraviť znova"): the globe turns again …
+    if (!r.turnUntil) this.setAutoRotate(true); // … also after the cycle's turn to Košice before the flat map
+  }
+
+  /**
+   * The ceremonial opening starts: the globe turns from wherever the waiting picture left it to START_VIEW (Košice in
+   * the middle) and keeps still there until its reveal lets it turn.
+   */
+  faceStart(): void {
+    this.rotation.parked = true;
+    this.turnHome(START_TURN_MS);
+  }
+
+  /** Turns to START_VIEW; auto-rotation comes back afterwards, from still. */
+  private turnHome(ms: number): void {
+    this.turnTo(START_VIEW.lat, START_VIEW.lng, ms);
+    this.rotation.speed = 0;
+    this.rotation.turnUntil = performance.now() + ms;
+  }
+
+  /** Whether the view is more than OFF_START degrees away from START_VIEW. */
+  private offStart(): boolean {
+    const { lat, lng } = this.globe.pointOfView();
+    return Math.abs(lat - START_VIEW.lat) > OFF_START || Math.abs(((lng - START_VIEW.lng + 540) % 360) - 180) > OFF_START;
   }
 
   /** While a card is on screen the globe turns at most a little faster than the base speed. */
@@ -154,9 +214,10 @@ export class GlobeScene extends WallScene {
 
   resetTurns(): void { this.turned.degrees = 0; }
 
-  /** Stops turning and brings a place to the middle of the view (before the flat map takes over). */
+  /** Stops turning and brings a place to the middle of the view (before the flat map takes over: for good). */
   turnTo(lat: number, lon: number, ms: number): void {
     this.setAutoRotate(false);
+    this.rotation.turnUntil = 0;
     const { altitude } = this.globe.pointOfView();
     this.globe.pointOfView({ lat, lng: lon, altitude }, ms);
   }

@@ -167,7 +167,7 @@ function Console({ venue }: { venue: Venue }) {
             ) : (
               <>
                 {event.show === 'waiting' && (
-                  <p className="muted">Stena ukazuje tmavú točiacu sa zemeguľu. Svetlá hostí sa zbierajú, ukážu sa až na konci otvorenia.</p>
+                  <p className="muted">Stena ukazuje tmavú točiacu sa zemeguľu a QR kód. Svetlá hostí sa zbierajú a priletia až po skončení otvorenia.</p>
                 )}
                 <button className="button" type="button" onClick={() => patch({ show: event.show === 'waiting' ? 'started' : 'waiting' })}>
                   {event.show === 'waiting' ? 'Ples práve začína' : 'Čaká na začiatok'}
