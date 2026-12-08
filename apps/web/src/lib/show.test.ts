@@ -4,8 +4,23 @@ import assert from 'node:assert/strict';
 import { ARCHIVE } from '@ples/shared/constants';
 import {
   showPhase, sentenceFor, milestoneSentence, photoSlotSeconds, parseManifest, keepClips, sentenceMinimum, yearHolds, soundHint, voiceWait,
-  SENTENCE_PAD, type ShowManifest,
+  wallView, SENTENCE_PAD, type ShowManifest,
 } from './show.ts';
+
+test('wallView: the waiting picture (and so the ceremony) on the flat map unless ?view keeps one view', () => {
+  assert.equal(wallView({ known: false, waiting: false, fixed: null, cycle: '2d' }), null); // no scene before the event
+  assert.equal(wallView({ known: false, waiting: false, fixed: '3d', cycle: '2d' }), null);
+  // waiting: no ?view → the map, whatever view the cycle was on; ?view=2d → the map; ?view=3d → the globe
+  assert.equal(wallView({ known: true, waiting: true, fixed: null, cycle: '3d' }), '2d');
+  assert.equal(wallView({ known: true, waiting: true, fixed: null, cycle: '2d' }), '2d');
+  assert.equal(wallView({ known: true, waiting: true, fixed: '2d', cycle: '3d' }), '2d');
+  assert.equal(wallView({ known: true, waiting: true, fixed: '3d', cycle: '2d' }), '3d');
+  // not waiting: ?view, else the cycle's view
+  assert.equal(wallView({ known: true, waiting: false, fixed: '2d', cycle: '3d' }), '2d');
+  assert.equal(wallView({ known: true, waiting: false, fixed: '3d', cycle: '2d' }), '3d');
+  assert.equal(wallView({ known: true, waiting: false, fixed: null, cycle: '3d' }), '3d');
+  assert.equal(wallView({ known: true, waiting: false, fixed: null, cycle: '2d' }), '2d');
+});
 
 test('showPhase', () => {
   assert.equal(showPhase({ show: 'off', status: 'live', sawWaiting: true }), 'normal');

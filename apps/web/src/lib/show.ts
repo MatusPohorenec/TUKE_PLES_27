@@ -1,5 +1,6 @@
 /** Pure logic of the ceremonial opening (waiting picture, then one narrated opening). No DOM, tested in show.test.ts. */
 import { ARCHIVE, MILESTONES, type EventStatus, type ShowState } from '@ples/shared/constants';
+import type { View } from '../globe/useGlobeScene.ts';
 
 export type ShowPhase = 'normal' | 'waiting' | 'ceremony';
 
@@ -9,6 +10,16 @@ export function showPhase(i: { show: ShowState; status: EventStatus; sawWaiting:
   if (i.show === 'waiting') return 'waiting';
   if (i.show === 'started' && i.sawWaiting) return 'ceremony';
   return 'normal';
+}
+
+/**
+ * The wall's view (null: no scene until the phase is known). The waiting picture is the flat map unless ?view keeps
+ * one view (fixed), and the ceremony runs where the waiting picture was (the wall sets the cycle's view to the map
+ * meanwhile); otherwise ?view, else the cycle's view.
+ */
+export function wallView(i: { known: boolean; waiting: boolean; fixed: View | null; cycle: View }): View | null {
+  if (!i.known) return null;
+  return i.fixed ?? (i.waiting ? '2d' : i.cycle);
 }
 
 export interface ShowClip { file: string; seconds: number }
