@@ -62,7 +62,8 @@ EVENING                the usual cycle (3 turns, fade, 2D, hold, fade, 3D …), 
     through, the sentence speaking then finished, + 1.5 s); then the guests' lights fly in while the QR panel and the
     counter fade in; a silent ceremony follows the same picture rules;
   - the timeline waits for each sentence: a milestone year holds at least as long as its sentence (+ ~0.6 s), a photo's
-    postcard stays up as long as its sentence (+ ~0.6 s) instead of the fixed 3.5 s.
+    sentence starts as its postcard starts to fly in (feedback 1b: „too many silent places") and the postcard stays up
+    as long as its sentence (+ ~0.6 s) instead of the fixed 3.5 s.
 - After the ceremonial opening the normal cycle runs exactly as today (silent, normal timing).
 - **Rehearsal before the ball** (Claude's call; the user did not object): the whole show (WAITING → opening with
   sound → „Pripraviť znova") also works while the status is open („Pred plesom"), but only in the admin preview

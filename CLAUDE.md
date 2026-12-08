@@ -458,7 +458,9 @@ is generated in advance and served as static files from the TUKE web server (the
 the ball). Branch not merged or deployed yet (see „Open questions / next").
 Feedback round 1 (2026-12-08, the user watched a recording of the ceremony): the 3D globe faced „somewhere over the
 Pacific the whole time", no QR code or guests' lights during the ceremony, open with a few general sentences about TUKE
-before the years. Built as below (code only: the intro text awaits the user's approval, no new audio yet).
+before the years. Built as below; then the texts were rewritten with an intro and approved by the user and recorded
+with eleven_v4 (38 clips), and from that recording („too many silent places") feedback 1b: a photo's sentence starts
+with its postcard's fly-in.
 - Show state: `ShowState` / `SHOW_STATES` (`off` | `waiting` | `started`) in packages/shared/constants.ts; migration 0006
   (`dbo.events.show_state` NVARCHAR(10) default 'off' + CHECK, `show_started_at` DATETIME2(3); purely additive; the
   UPDATE sets only `ples-2027` to `waiting`). The ball starts in `waiting`, the lobby stays `off`. EventInfo carries
@@ -493,7 +495,9 @@ before the years. Built as below (code only: the intro text awaits the user's ap
   polls, nothing is drawn), the guests' counters (`.stat.guest`, both `LABELS.guests` Stats) at opacity 0 in their
   place, no guests' photos (PhotoMoments unmounted). It has ended when the timeline is through
   (`WallScene.timelineDone()`: the last year's slot with its archive photos, not only the last landing), the sentence
-  speaking then has finished (`ShowAudio.speakingFor()`) and `CEREMONY_TAIL` 1.5 s have passed. Then `armGuestFinale()`:
+  speaking then has finished (`ShowAudio.speakingFor()` read once and capped at the longest sentence, `voiceWait`: the
+  audio clock stops with a suspended context or a lost output, and a wait that read it until 0 never ended, which kept
+  the guests, the QR panel and the cycle away for good) and `CEREMONY_TAIL` 1.5 s have passed. Then `armGuestFinale()`:
   the guests come with the summary (useGuests gets the scene; waited for at most `GUESTS_WAIT_MS` 4 s) and fly in at
   once as a finale of their own (`scheduleGuests(now)`: spread over `FINALE_SPAN` 6 s, stars ignite on landing,
   countries light up) while the QR panel and the counter fade in; guests' photos only after that finale. The cycle
@@ -502,10 +506,14 @@ before the years. Built as below (code only: the intro text awaits the user's ap
   also when it decoded only during the music's opening) → `SENTENCE_PAD` → the timeline (without an intro clip the
   timeline starts at 3 s as before; during the intro the globe faces Košice with only Košice's star: still `holding`,
   no counters, no year); a milestone year holds at least its clip + `SENTENCE_PAD` 0.6 s (`sentenceMinimum` → planYears
-  minimum); an archive photo's slot = max(`ARCHIVE.photoSeconds`, enterMs + leaveMs + clip + 0.6 s + gapMs) =
-  `photoSlotSeconds` (a 3.95 s clip gives 2 + 3.95 + 0.6 + 0.5 = 7.05 s), its sentence starts when the card has flown
-  in (after `ARCHIVE.enterMs`); `yearHolds` sums the slots of the first 3 photos per year. A sentence plays only while
-  the photo still has the caption it was recorded for (`sentenceFor`: a caption changed in /admin makes that photo
+  minimum); an archive photo's sentence starts when its postcard starts to fly in (ArchiveMoments `onEnter`, right
+  after the fly-in's `animate()`) and its slot = max(`ARCHIVE.photoSeconds`, clip + 0.6 s + leaveMs + gapMs) =
+  `photoSlotSeconds` (a 3.95 s clip gives max(6, 5.85) = 6 s, a 7.12 s clip 9.02 s); the card is fully in for the slot
+  − enterMs − leaveMs − gapMs (≥ 3.5 s; clamped at 0), so it leaves 0.6 s after its sentence (later at the floor),
+  less the card's start delay. Silence between two photo sentences 1.9 s (more below a 4.1 s clip: the 6 s floor).
+  Until feedback 1b the sentence started after `ARCHIVE.enterMs` and the slot counted enterMs too (7.05 / 10.22 s,
+  3.1 s of silence). `yearHolds` sums the slots of the first 3 photos per year. A sentence plays only while the photo
+  still has the caption it was recorded for (`sentenceFor`: a caption changed in /admin makes that photo
   silent until the audio is rebuilt). Each sentence and the music play once; later rounds (2D, 3D, the cycle) run silent
   with the normal timing. Music is lowered to 35 % (`DUCK`; down 0.3 s, up 0.8 s) while a sentence is spoken; it plays on
   under the guests' finale and fades out over `MUSIC_FADE_S` 3 s once that has landed (`GUEST_FINALE_SECONDS` =
@@ -523,19 +531,20 @@ before the years. Built as below (code only: the intro text awaits the user's ap
   „Zvuk: klikni na stenu" until the context runs and the files have loaded, „Zvuk: súbory sa nenačítali" when the
   manifest or every clip failed; no hint when all is well.
 - Audio files: apps/web/public/audio/otvaranie/ (committed, ships in the web zip): `manifest.json` (`music: [{file,
-  seconds}]`, optional `intro: {file, seconds, text}` (since feedback round 1; none yet), `milestones: { "<year>": {file,
-  seconds, text} }`, `photos: { "<archive photo id>": {file, seconds, caption, text} }`; `parseManifest` drops entries
-  without file/length, `keepClips` an intro that did not decode), `hudba-1.mp3`, `m<year>.mp3`, one MP3 per photo, later
-  `intro.mp3`. 37 sentence clips of 2.97–5.38 s, 2.42 MB; music 276.6 s; the whole ceremony ≈ 269 s (`length` mode,
-  the old end): 11 milestone sentences + 26 photo sentences, one for each of the 26 photos production `/archive` listed
-  at build time (27 were visible in /admin; /archive lists at most 3 per year and 1977 is at that cap; checked
-  2026-12-08: 26 listed in 20 years, all 26 ids match the manifest). Photos added or captions changed in /admin later
-  need a rebuild. With the new end (tail + guests' finale after the timeline) `length` gives 277 s without an intro
-  (offline, the same 26 photos with assumed years, which gave 269 s by the old end) and ≈ +8 s for a 15-word intro, so
-  the music (276.6 s) must be made longer once the intro is recorded (`length`, then `music --seconds` or another
-  atempo stretch); a music shorter than the ceremony just ends early (silence under the guests' finale).
-- Texts: data/otvaranie-texty.json (voice, milestones, photos by id with their caption; approved by the user
-  2026-12-08, names included; optional `"intro": "<text>"`, not written yet: the user approves the new texts first).
+  seconds}]`, optional `intro: {file, seconds, text}`, `milestones: { "<year>": {file, seconds, text} }`, `photos: {
+  "<archive photo id>": {file, seconds, caption, text} }`; `parseManifest` drops entries without file/length,
+  `keepClips` an intro that did not decode), `hudba-1.mp3`, `intro.mp3`, `m<year>.mp3`, one MP3 per photo. 38 sentence
+  clips recorded with eleven_v4 on 2026-12-08 (1abaffb, 11ee17e): the intro 17.76 s, 11 milestones 6.96–14.96 s,
+  26 photos 3.92–7.12 s, 4.28 MB; one per photo of the 26 production `/archive` listed at build time (27 were visible
+  in /admin; /archive lists at most 3 per year and 1977 is at that cap; checked 2026-12-08: 26 listed in 20 years, all
+  26 ids match the manifest). Photos added or captions changed in /admin later need a rebuild. `length` (offline, that
+  production list of 2026-12-08) gives 363 s with the intro (345 s without; 394 s before feedback 1b; 269 s with the
+  first texts, clips and end), so the music (276.6 s) must be made longer, to ≥ 363 s (`music --seconds 363`, or a
+  second track: the manifest takes 2, crossfaded); a music shorter than the ceremony just ends early (silence under
+  the rest).
+- Texts: data/otvaranie-texty.json (voice, intro, milestones, photos by id with their caption; names included):
+  rewritten and approved by the user 2026-12-08 (203b1c1: each milestone says its year in words and leads to the
+  next, 2–3 sentences; the intro, 40 words, is the festive variant about TUKE's representative ball, 11ee17e).
   The lock data/otvaranie-audio.lock.json records which sentence was made from which text, so both PCs skip unchanged
   sentences.
 - Generator tools/otvaranie-audio.mjs (ElevenLabs; modes `voices`, `samples [--voices ids] [--model a,b] [--texts
@@ -555,10 +564,9 @@ before the years. Built as below (code only: the intro text awaits the user's ap
 - Voice: Cassidy `56AoDkrOh6qfVPDXZ7Pt`. The user rejected Simona, Dušan and Andrej; Cassidy was found with
   `/v1/similar-voices` on a 36 s clip of last year's ball video (from 1:42), isolated with `/v1/audio-isolation`
   (Juniper `aMSt68OGf4xUZAnLpTU8` and Daniela `IZipF5JhqPlWzpduTV0E` were the next candidates). The user found the
-  eleven_multilingual_v2 narration robotic (2026-12-08); next: `samples --voices 56AoDkrOh6qfVPDXZ7Pt --model
-  eleven_multilingual_v2,eleven_v3 --texts intro,1952,1966` (after the intro text is in the file), then voice.model +
-  `build` (the model is in the lock's hash: every sentence is generated again). ElevenLabs' docs now recommend
-  eleven_v4 over v3 (`--model eleven_v4` is sent like v2; its settings are not handled specially).
+  eleven_multilingual_v2 narration robotic (2026-12-08), compared samples of v2, v3 and v4 and chose eleven_v4:
+  `voice.model` = eleven_v4 (sent like v2, its settings not handled specially; the model is in the lock's hash, so a
+  change of model generates every sentence again).
 - Music: Eleven Music, 3 variants asked for 280 s; the user chose variant 2, which decodes to only 260 s (< the
   ceremony's 269 s), so it was slowed by 6 % (the script cannot redo this step; run it on the chosen variant, then
   `build --music` with the result):
@@ -573,10 +581,11 @@ before the years. Built as below (code only: the intro text awaits the user's ap
   Košice, a light sent meanwhile not drawn; start → opening within ~1 s, camera continuous; music 1.7 s after the start
   (the 1952 sentence 3 s later), 11 milestone clips once each at their year, ducking 0.35 / 1 per sentence, fade ramp at
   97.8 s ≈ 8.6 s after the last landing, later rounds with no new sources; a photo's postcard entered at 10.96 s with
-  its sentence at 12.16 s and left at 17.5 s (clip 3.95 + pad + leave); a photo with an edited caption silent; a
-  milestone and a photo sentence never overlap; waiting again from 3D and from 2D clears the globe; started + reload →
-  2D normal opening; manifest removed → „Zvuk: súbory sa nenačítali"; no long tasks at the start (one
-  59 ms mid-opening). The „klikni na stenu" hint could not be tested (the pane's AudioContext runs without a gesture).
+  its sentence at 12.16 s and left at 17.5 s (clip 3.95 + pad + leave; the timing before feedback 1b); a photo with an
+  edited caption silent; a milestone and a photo sentence never overlap; waiting again from 3D and from 2D clears the
+  globe; started + reload → 2D normal opening; manifest removed → „Zvuk: súbory sa nenačítali"; no long tasks at the
+  start (one 59 ms mid-opening). The „klikni na stenu" hint could not be tested (the pane's AudioContext runs without a
+  gesture).
   Real gaps were shorter than planned only where the pane dropped frames (22 fps).
 - Deferred minors: smoke restore reads `show` from an earlier ev; the admin time uses the browser's time zone; /live
   shows `show` up to 2 s late; useShow reuses `ARCHIVE.firstWaitMs`; the ceremony page ref never resets; `R` during
@@ -588,8 +597,12 @@ before the years. Built as below (code only: the intro text awaits the user's ap
   `ShowManifest.music` type is not a 1–2 tuple. From feedback round 1: in the `live` scene the places/countries
   counters (guest totals there) stay visible during the ceremony (only the `LABELS.guests` ones hide); the QR panel
   fades in over 0.7 s (its own transition) and out over 1 s; a summary that never arrives leaves the finale armed (the
-  guests fly in whenever it comes); `R` during the ceremony re-plans its end; feedback round 1 not yet verified in a
-  browser (the controller does that).
+  guests fly in whenever it comes); `R` during the ceremony re-plans its end; a second `setGuests` during the guests'
+  own finale lights everything at once; the guests' wait counts loop iterations, not time; the opening effect is
+  ~100 lines with the ceremony state in 8 names (could be a `useCeremony` hook); no unit test for `timelineDone` /
+  `armGuestFinale` / the armed `setGuests`; `const now = this.finaleArmed` naming; `firstFarLanding` counts places
+  hidden by a group filter; the phone join link has no `aria-hidden` while hidden; feedback round 1, its fix round and
+  1b not yet verified in a browser (the controller does that).
 
 ## The wall (/) – behaviour as built
 
@@ -924,6 +937,10 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   every 3D reveal stays on Europe while the light is near; no QR panel, guests' lights, counter or photos until the
   ceremony has ended, then the guests fly in as its finale; a slot for an intro sentence before the timeline; the
   generator takes the intro and eleven_v3 (`samples --model … --texts …`); the admin hint mentions the QR code.
+  Then the texts were rewritten with an intro and approved by the user, and the narration recorded with eleven_v4
+  (38 clips; 203b1c1, 1abaffb, 11ee17e). Then a fix round (the wait for the last sentence read once and capped,
+  `voiceWait`) and feedback 1b (the user: „too many silent places"): a photo's sentence starts with its postcard's
+  fly-in, `length` 394 → 363 s.
 
 ## Open questions / next
 
@@ -937,10 +954,10 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   the admin preview) or, once it has started, „Pripraviť znova" puts it back to waiting. The LED PC setup (README „Zvuk na LED stene") and a full rehearsal in the admin preview
   (`/?nahlad=1&zvuk=1`, with the hall's PA: levels of music vs. sentences) are still to do; after the rehearsal „Pripraviť
   znova". If archive photos change before the ball, rebuild the audio (a changed caption silences its photo).
-  Feedback round 1 (2026-12-08): verify in the browser (the globe's turn to Košice and stillness while near, no QR or
-  guests until the end, the guests' finale, the music's fade after it); the new narration texts with the intro await the
-  user's approval: then write `"intro"` into data/otvaranie-texty.json, compare eleven_v3 with `samples`, `build`,
-  `length` and a longer music (the new end alone gives 277 s, the music is 276.6 s).
+  Feedback round 1 + 1b (2026-12-08): verify in the browser (the globe's turn to Košice and stillness while near, no
+  QR or guests until the end, the guests' finale, the music's fade after it, a photo's sentence with its postcard's
+  fly-in). The texts and the eleven_v4 narration are done (38 clips); still to do: a longer music (`length` 363 s with
+  the intro, the music is 276.6 s).
 - Production: web + API b96d03d since 2026-12-08 (archive photos; merged to main, tag `pred-archivom` = 2b0220e =
   before). With the user's OK migration 0005 ran on both TUKE databases; read-only counts before/after identical
   (ball: 6 attendances, 0 lights/photos/feedback, 111 audit rows, „Pred plesom" + photos auto; lobby: empty, draft,
