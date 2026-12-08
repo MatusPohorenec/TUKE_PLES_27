@@ -710,7 +710,7 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   iisnode.yml keeps the logs about six weeks, and build:tuke no longer deletes deploy/backups (the November backups
   were already gone). Verified locally: api-smoke passes for both venues on the source API and on the Node 18 bundle
   (also /app.js/api), the log lines carry no address, device or name; a thrown error logs its stack once a minute and
-  a line per request, a GET 503 a line.
+  a line per request, a GET 503 a line. 8790f46 uploaded by the user and verified (section „Open questions").
 
 ## Open questions / next
 
@@ -735,7 +735,14 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   valid admin session (pane) and „Pred plesom" srdcom.tuke.sk → /onboarding, /mapa → teaser; /admin shows „Náhľad
   stránky" (/?kiosk=0&nahlad=1, new tab); the preview shows the wall with the bar and the golden pill, /?nahlad=1 the
   kiosk wall without pill or comment button, /mapa the map with the pill; „Ukončiť náhľad" → teaser, / → /onboarding.
-- Production: web + API ac3b319 since 2026-12-01 (the ball info on /onboarding; the API code is still the same as
+- Production: web + API 8790f46 since 2026-12-08 (the API logs rejected writes and server errors, iisnode.yml keeps
+  the logs longer; the web code is the same as ac3b319). Verified: health and /build.txt 8790f46 with both databases
+  up, gate `onboarding` with CORS, preflight 204, /admin/me 401, /onboarding/ 200 with the same assets; one invalid
+  attendance (`{}` → 400, nothing stored: still 6 confirmations) wrote `[api] … 400 POST
+  /api/events/ples-2027/attendees invalid_input(name:invalid_type) 13ms` to the new process's stderr file; the
+  server's iisnode.yml has maxLogFiles 1000 and maxTotalLogFileSizeInKB 10240, and the restart deleted no old log
+  file (24 kept; with the defaults every start had trimmed them back to 22).
+- Before: web + API ac3b319 since 2026-12-01 (the ball info on /onboarding; the API code is still the same as
   fee9789). Verified: /build.txt and health ac3b319 with both databases up, gate `onboarding` (status open, CORS,
   no-store); the served chunks carry BALL_INFO, the card texts, the .ball-info styles and the fixed checkbox selector;
   in Chrome the production /onboarding showed the form without the info on a first visit and, with test names put
