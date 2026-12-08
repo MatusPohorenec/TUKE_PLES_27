@@ -64,6 +64,8 @@ Pred prvým nasadením tejto verzie treba na oboch databázach TUKE migráciu `0
 
 Na začiatku plesu stena ukáže najprv tmavú točiacu sa zemeguľu (čakanie), a keď organizátor v `/admin` stlačí **Ples práve začína**, prebehne jedno slávnostné otvorenie s hudbou a vetou pri každom míľniku a archívnej fotke (každý zvuk práve raz). Potom stena striedá 2D a 3D ako doteraz, bez zvuku. Zvuk sa prehráva len na stene otvorenej s `?zvuk=1`.
 
+Počas otvorenia sa zemeguľa najprv otočí na Košice a stojí, kým svetlo neopustí Európu; QR kód, svetlá hostí, ich počítadlo a fotky hostí sa neukazujú. Keď otvorenie skončí, priletia svetlá hostí a QR kód sa vráti. Ak je v textoch úvod (`"intro"`), zaznie po úvode hudby ešte pred rokom 1952.
+
 **PC pri LED stene (raz, pred plesom):**
 
 1. Chrome spustiť s `--autoplay-policy=no-user-gesture-required` (napr. v skratke: `chrome.exe --kiosk --autoplay-policy=no-user-gesture-required https://srdcom.tuke.sk/?zvuk=1`); celá obrazovka / kiosk, okno Chrome musí byť v popredí.
@@ -76,7 +78,9 @@ Na začiatku plesu stena ukáže najprv tmavú točiacu sa zemeguľu (čakanie),
 **Zvuk sa mení takto** (potrebný je `ELEVENLABS_API_KEY` v lokálnom `.env`, nikdy ho necommitovať; generuje sa len to, čo sa zmenilo):
 
 ```bash
-# texty viet: data/otvaranie-texty.json (popis fotky tam sa musí rovnať popisu v /admin)
+# texty viet: data/otvaranie-texty.json (popis fotky tam sa musí rovnať popisu v /admin; úvod: "intro": "<text>")
+# porovnanie modelov hlasu (ukážky do .data/otvaranie-ukazky/):
+node tools/otvaranie-audio.mjs samples --voices 56AoDkrOh6qfVPDXZ7Pt --model eleven_multilingual_v2,eleven_v3 --texts intro,1952,1966
 node tools/otvaranie-audio.mjs build                   # vety + manifest.json do apps/web/public/audio/otvaranie/
 node tools/otvaranie-audio.mjs length                  # očakávaná dĺžka otvorenia v sekundách
 node tools/otvaranie-audio.mjs music --seconds 280     # varianty hudby do .data/otvaranie-hudba/

@@ -456,6 +456,9 @@ ball, with epic music and one spoken sentence per milestone and per archive phot
 the evening stays silent (a band plays in the hall). Before it the hall sees a calm waiting picture. Everything audible
 is generated in advance and served as static files from the TUKE web server (the user: no dependence on ElevenLabs at
 the ball). Branch not merged or deployed yet (see „Open questions / next").
+Feedback round 1 (2026-12-08, the user watched a recording of the ceremony): the 3D globe faced „somewhere over the
+Pacific the whole time", no QR code or guests' lights during the ceremony, open with a few general sentences about TUKE
+before the years. Built as below (code only: the intro text awaits the user's approval, no new audio yet).
 - Show state: `ShowState` / `SHOW_STATES` (`off` | `waiting` | `started`) in packages/shared/constants.ts; migration 0006
   (`dbo.events.show_state` NVARCHAR(10) default 'off' + CHECK, `show_started_at` DATETIME2(3); purely additive; the
   UPDATE sets only `ples-2027` to `waiting`). The ball starts in `waiting`, the lobby stays `off`. EventInfo carries
@@ -464,8 +467,8 @@ the ball). Branch not merged or deployed yet (see „Open questions / next").
   behaves as before (`show` missing = off), but `db:seed` fails (its MERGE names `show_state`) and a PATCH of `show`
   fails: run 0006 before seeding or using the new web/API.
 - Admin (Admin.tsx, ball only, while the status is „Pred plesom" or „Ples prebieha"): card „Slávnostné otvorenie":
-  waiting → the hint „Stena ukazuje tmavú točiacu sa zemeguľu. Svetlá hostí sa zbierajú, ukážu sa až na konci
-  otvorenia." and the button „Ples práve začína"; started → „Otvorenie spustené o HH:MM." + „Pripraviť znova"
+  waiting → the hint „Stena ukazuje tmavú točiacu sa zemeguľu a QR kód. Svetlá hostí sa zbierajú a priletia až po
+  skončení otvorenia." (since feedback round 1) and the button „Ples práve začína"; started → „Otvorenie spustené o HH:MM." + „Pripraviť znova"
   (back to waiting, for rehearsals); off → „Čaká na začiatok" (switch to waiting). The wall follows within ~2 s.
 - Phases (useShow.ts + `showPhase` in show.ts): `normal` | `waiting` | `ceremony`. closed → always normal; show
   waiting → waiting; show started → ceremony only in a page that has seen the waiting picture (`sawWaiting`, kept for
@@ -476,18 +479,39 @@ the ball). Branch not merged or deployed yet (see „Open questions / next").
 - Waiting picture (Wall.tsx `waiting`/`dark`; GlobeScene.setWaiting): always the 3D globe at base rotation speed, nothing
   lit except Košice's star, counters, year, cards, archive and guest photos hidden, title and QR visible; the guests'
   lights are collected (the form works) but not drawn (`setGuests([])`, so a light sent meanwhile stays hidden); the
-  archive list is reloaded for the ceremony. Waiting again after a start clears the globe from 3D or 2D. The ceremony
-  continues the turning globe (camera longitude continuous, measured) and the cycle goes on from the globe.
-- Ceremony (Wall.tsx; the one opening after the waiting picture, no cross-fade delay): the guests' gold lights are its
-  finale as in every opening. With sound: timeline starts `MUSIC_INTRO_MS` 3 s after the music (so the music opens before
-  the 1952 sentence); a milestone year holds at least its clip + `SENTENCE_PAD` 0.6 s (`sentenceMinimum` → planYears
+  archive list is reloaded for the ceremony. Waiting again after a start clears the globe from 3D or 2D. At the start
+  (since feedback round 1) the globe turns from wherever the waiting picture left it to `START_VIEW` (lat 38, lng 21 =
+  the constructor's view: Košice in the middle, a little above the centre) in `START_TURN_MS` 2.5 s
+  (`GlobeScene.faceStart`, during `holding` / the music's opening; a silent ceremony during its first seconds) and keeps
+  still there (`parked`, not the waiting picture's base speed) until its reveal lets it turn (the rotation rule in „The
+  wall"); `turnHome` brings auto-rotation back after the turn (`turnTo` still switches it off for good before the flat
+  map). The cycle goes on from the globe. (Until then the ceremony continued the turning globe and drifted ~0.8°/s from
+  the start, so in a 3–5 min opening it showed the Pacific while only Central Europe was lit.)
+- Ceremony (Wall.tsx; the one opening after the waiting picture, no cross-fade delay). Since feedback round 1, from its
+  start (`holding` included) until its end: no QR panel or phone join button (`.wall.ceremony`: 1 s fade, no pointer
+  events, `aria-hidden`, not an obstacle for postcards), no guest lights in the scene (useGuests gets no scene: the feed
+  polls, nothing is drawn), the guests' counters (`.stat.guest`, both `LABELS.guests` Stats) at opacity 0 in their
+  place, no guests' photos (PhotoMoments unmounted). It has ended when the timeline is through
+  (`WallScene.timelineDone()`: the last year's slot with its archive photos, not only the last landing), the sentence
+  speaking then has finished (`ShowAudio.speakingFor()`) and `CEREMONY_TAIL` 1.5 s have passed. Then `armGuestFinale()`:
+  the guests come with the summary (useGuests gets the scene; waited for at most `GUESTS_WAIT_MS` 4 s) and fly in at
+  once as a finale of their own (`scheduleGuests(now)`: spread over `FINALE_SPAN` 6 s, stars ignite on landing,
+  countries light up) while the QR panel and the counter fade in; guests' photos only after that finale. The cycle
+  counts its turns from the end of the ceremony (the guests' finale flies during the first turn). A silent ceremony
+  keeps the same picture rules. With sound: music → `MUSIC_INTRO_MS` 3 s → the intro sentence (`manifest.intro`, once;
+  also when it decoded only during the music's opening) → `SENTENCE_PAD` → the timeline (without an intro clip the
+  timeline starts at 3 s as before; during the intro the globe faces Košice with only Košice's star: still `holding`,
+  no counters, no year); a milestone year holds at least its clip + `SENTENCE_PAD` 0.6 s (`sentenceMinimum` → planYears
   minimum); an archive photo's slot = max(`ARCHIVE.photoSeconds`, enterMs + leaveMs + clip + 0.6 s + gapMs) =
   `photoSlotSeconds` (a 3.95 s clip gives 2 + 3.95 + 0.6 + 0.5 = 7.05 s), its sentence starts when the card has flown
   in (after `ARCHIVE.enterMs`); `yearHolds` sums the slots of the first 3 photos per year. A sentence plays only while
   the photo still has the caption it was recorded for (`sentenceFor`: a caption changed in /admin makes that photo
   silent until the audio is rebuilt). Each sentence and the music play once; later rounds (2D, 3D, the cycle) run silent
-  with the normal timing. Music is lowered to 35 % (`DUCK`; down 0.3 s, up 0.8 s) while a sentence is spoken; after the
-  last landing + `FINALE_SECONDS` the music fades out over `MUSIC_FADE_S` 3 s (≈ 8.6 s after the last landing, measured).
+  with the normal timing. Music is lowered to 35 % (`DUCK`; down 0.3 s, up 0.8 s) while a sentence is spoken; it plays on
+  under the guests' finale and fades out over `MUSIC_FADE_S` 3 s once that has landed (`GUEST_FINALE_SECONDS` =
+  FINALE_SPAN + GUEST_LANDING = 7.82 s from the finale's start; with no guests right after the tail and the summary's
+  round trip; a fade never cuts a sentence: sentences bypass the fade node). Until feedback round 1 the guests were the
+  reveal's finale and the music faded `FINALE_SECONDS` after the last landing (≈ 8.6 s, measured).
   If the audio is not unlocked at the start (Chrome without the flag, nobody clicked), the ceremony runs with today's
   silent timing instead of the show timing (no long silent holds). A start while the files still decode waits for them
   at most `SOUND_WAIT_MS` 4 s (the waiting picture stays, `holding`); what decodes later still plays when its moment
@@ -499,30 +523,51 @@ the ball). Branch not merged or deployed yet (see „Open questions / next").
   „Zvuk: klikni na stenu" until the context runs and the files have loaded, „Zvuk: súbory sa nenačítali" when the
   manifest or every clip failed; no hint when all is well.
 - Audio files: apps/web/public/audio/otvaranie/ (committed, ships in the web zip): `manifest.json` (`music: [{file,
-  seconds}]`, `milestones: { "<year>": {file, seconds, text} }`, `photos: { "<archive photo id>": {file, seconds,
-  caption, text} }`; `parseManifest` drops entries without file/length), `hudba-1.mp3`, `m<year>.mp3`, one MP3 per photo.
-  37 sentence clips of 2.97–5.38 s, 2.42 MB; music 276.6 s; the whole ceremony ≈ 269 s (`length` mode): 11 milestone
-  sentences + 26 photo sentences, one for each of the 26 photos production `/archive` listed at build time (27 were
-  visible in /admin; /archive lists at most 3 per year and 1977 is at that cap; checked 2026-12-08: 26 listed in 20
-  years, all 26 ids match the manifest). Photos added or captions changed in /admin later need a rebuild.
+  seconds}]`, optional `intro: {file, seconds, text}` (since feedback round 1; none yet), `milestones: { "<year>": {file,
+  seconds, text} }`, `photos: { "<archive photo id>": {file, seconds, caption, text} }`; `parseManifest` drops entries
+  without file/length, `keepClips` an intro that did not decode), `hudba-1.mp3`, `m<year>.mp3`, one MP3 per photo, later
+  `intro.mp3`. 37 sentence clips of 2.97–5.38 s, 2.42 MB; music 276.6 s; the whole ceremony ≈ 269 s (`length` mode,
+  the old end): 11 milestone sentences + 26 photo sentences, one for each of the 26 photos production `/archive` listed
+  at build time (27 were visible in /admin; /archive lists at most 3 per year and 1977 is at that cap; checked
+  2026-12-08: 26 listed in 20 years, all 26 ids match the manifest). Photos added or captions changed in /admin later
+  need a rebuild. With the new end (tail + guests' finale after the timeline) `length` gives 277 s without an intro
+  (offline, the same 26 photos with assumed years, which gave 269 s by the old end) and ≈ +8 s for a 15-word intro, so
+  the music (276.6 s) must be made longer once the intro is recorded (`length`, then `music --seconds` or another
+  atempo stretch); a music shorter than the ceremony just ends early (silence under the guests' finale).
 - Texts: data/otvaranie-texty.json (voice, milestones, photos by id with their caption; approved by the user
-  2026-12-08, names included). The lock data/otvaranie-audio.lock.json records which sentence was made from which text,
-  so both PCs skip unchanged sentences.
-- Generator tools/otvaranie-audio.mjs (ElevenLabs; modes `voices`, `samples`, `build [--voice id] [--music file[,file]]
-  [--force]`, `length [--archive url|file]`, `music --seconds n [--variants 3]`; header documents them). Key:
-  `ELEVENLABS_API_KEY` only in the local `.env`, sent only in the `xi-api-key` header, never printed or committed. The key
-  has no `voices_write`; library voices work by id with `language_code: sk`. Speech is normalised to −16 LUFS, music to −20.
+  2026-12-08, names included; optional `"intro": "<text>"`, not written yet: the user approves the new texts first).
+  The lock data/otvaranie-audio.lock.json records which sentence was made from which text, so both PCs skip unchanged
+  sentences.
+- Generator tools/otvaranie-audio.mjs (ElevenLabs; modes `voices`, `samples [--voices ids] [--model a,b] [--texts
+  intro,1952,<photo id>]`, `build [--voice id] [--music file[,file]] [--force]`, `length [--archive url|file]`, `music
+  --seconds n [--variants 3]`; header documents them). Key: `ELEVENLABS_API_KEY` only in the local `.env`, sent only in
+  the `xi-api-key` header, never printed or committed. The key has no `voices_write`; library voices work by id. Speech
+  is normalised to −16 LUFS, music to −20. Since feedback round 1: `build` renders the intro like a milestone to
+  `intro.mp3` (+ `manifest.intro`); `length` = the music's opening + intro + pad + timeline + tail + guests' finale +
+  fade, the wall's constants read from Wall.tsx and core.ts; `samples` renders each voice × each model × each text
+  (`<n>-<voice>-<model>-<text>.mp3`, the texts file's voice settings); requests per model (checked in the ElevenLabs
+  docs 2026-12-08, not by calling the API): eleven_multilingual_v2 as before (`language_code: sk`, which the docs say
+  multilingual v2 ignores, + all settings), eleven_v3 `language_code` + only the stability snapped to its presets 0 / 0.5
+  / 1 (Creative / Natural / Robust; similarity, speaker boost and speed are not available for v3; Slovak is one of its
+  70+ languages; ≤ 5 000 characters); a with-timestamps request refused with 400/422 (not about the voice) falls back to
+  the plain endpoint (speechEnd null). Testing without editing the texts file: a `--import` preload that patches
+  `fs.readFileSync` (+ `syncBuiltinESMExports`) adds an intro in memory; `length --archive <file>` needs no network.
 - Voice: Cassidy `56AoDkrOh6qfVPDXZ7Pt`. The user rejected Simona, Dušan and Andrej; Cassidy was found with
   `/v1/similar-voices` on a 36 s clip of last year's ball video (from 1:42), isolated with `/v1/audio-isolation`
-  (Juniper `aMSt68OGf4xUZAnLpTU8` and Daniela `IZipF5JhqPlWzpduTV0E` were the next candidates).
+  (Juniper `aMSt68OGf4xUZAnLpTU8` and Daniela `IZipF5JhqPlWzpduTV0E` were the next candidates). The user found the
+  eleven_multilingual_v2 narration robotic (2026-12-08); next: `samples --voices 56AoDkrOh6qfVPDXZ7Pt --model
+  eleven_multilingual_v2,eleven_v3 --texts intro,1952,1966` (after the intro text is in the file), then voice.model +
+  `build` (the model is in the lock's hash: every sentence is generated again). ElevenLabs' docs now recommend
+  eleven_v4 over v3 (`--model eleven_v4` is sent like v2; its settings are not handled specially).
 - Music: Eleven Music, 3 variants asked for 280 s; the user chose variant 2, which decodes to only 260 s (< the
   ceremony's 269 s), so it was slowed by 6 % (the script cannot redo this step; run it on the chosen variant, then
   `build --music` with the result):
   `ffmpeg -i <variant-2>.mp3 -af atempo=0.94 <slowed>.mp3` (260 s → 276.6 s), then
   `node tools/otvaranie-audio.mjs build --music <slowed>.mp3`.
-- Change a sentence or photo: edit data/otvaranie-texty.json (a photo's caption there must equal its caption in
-  /admin), `node tools/otvaranie-audio.mjs build` (only changed sentences are generated and cost credits), commit the
-  files, `npm run build:tuke`, the user uploads the web zip (no API change, no migration).
+- Change a sentence, the intro or a photo: edit data/otvaranie-texty.json (a photo's caption there must equal its
+  caption in /admin), `node tools/otvaranie-audio.mjs build` (only changed sentences are generated and cost credits),
+  check `length` against the music, commit the files, `npm run build:tuke`, the user uploads the web zip (no API
+  change, no migration).
 - Verified 2026-12-08 (native PC, pane at 1280×720, `/?nahlad=1&zvuk=1&cycle=fast`, local DB; placeholder tones first,
   then the real audio with 4 local archive photos): manifest + MP3 200 during waiting; waiting shows only the globe and
   Košice, a light sent meanwhile not drawn; start → opening within ~1 s, camera continuous; music 1.7 s after the start
@@ -540,7 +585,11 @@ the ball). Branch not merged or deployed yet (see „Open questions / next").
   a duplicated sleep helper; ShowAudio untested; a manifest fetch slower than 4 s → silent ceremony without late music;
   a partly decoded music set plays only the decoded tracks; a redundant fadeOut(1) on cleanup; the texts file's
   `music[0].seconds` is unused; `length` ignores `--voice`; a music-only lock change was not re-measured; the
-  `ShowManifest.music` type is not a 1–2 tuple.
+  `ShowManifest.music` type is not a 1–2 tuple. From feedback round 1: in the `live` scene the places/countries
+  counters (guest totals there) stay visible during the ceremony (only the `LABELS.guests` ones hide); the QR panel
+  fades in over 0.7 s (its own transition) and out over 1 s; a summary that never arrives leaves the finale armed (the
+  guests fly in whenever it comes); `R` during the ceremony re-plans its end; feedback round 1 not yet verified in a
+  browser (the controller does that).
 
 ## The wall (/) – behaviour as built
 
@@ -557,7 +606,8 @@ arcs.ts, then the star dims and shrinks, `aDeath` in stars.ts, then the country 
 last third; Košice's star stays; counters count down; `busy()` (revealing or fading/dark) keeps cards away. The guests'
 lights are the finale of every opening: `setGuests` during a reveal (and `setCooperation` with reveal) schedules their
 beams 0.8 s after the last landing, all within 6 s (`scheduleGuests`), stars ignite on landing (per-star delay from
-`guestLanding`), countries follow via `nextGuestEvent`. Verified 2026-10-27 at 1280×720: the whole fast cycle (2D → 3D →
+`guestLanding`), countries follow via `nextGuestEvent` (the ceremonial opening keeps the guests away and flies them in
+after its end instead: `armGuestFinale`, section „Ceremonial opening"). Verified 2026-10-27 at 1280×720: the whole fast cycle (2D → 3D →
 2D), finale, fade schedule (832 → 0 on time), zoom-in (2000 → 240 units); a pane without focus runs at 1 fps, so counters
 lag there (the playback PC's browser must stay in front).
 
@@ -577,8 +627,14 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
 - A beam flies on the GPU (arcs.ts): bright head with tail; when it lands the star flares (StarLayer birth time), the country
   fades in over 0.8 s, the counters (CountUp, eased every frame) follow the landings (scene notifies at most every 150 ms).
 - After landing, light flows **both ways** (cooperation is mutual): first a pulse back to Košice, then out again, repeating.
-- Rotation: 30 % of base speed during the reveal (`REVEAL_SPEED`), then eases up; afterwards up to 3× base over empty areas
-  (Pacific), base where a few dozen lit places face the viewer, at most 1.6× while a card is shown. Base autoRotateSpeed 0.45.
+- Rotation: during every reveal on the globe (the ceremony and the cycle's 3D openings; since 2026-12-08, feedback round
+  1) the target speed is 0 while every place landed so far lies within `NEAR_KM` 3000 km of Košice (Europe: before 1990
+  only Miskolc, Praha, Budapest, Jena) and 30 % of base (`REVEAL_SPEED`) from `LEAD` 2 s before the first farther
+  landing (`firstFarLanding` in timeline.ts, tested; eased as before); a replay (`R`), or a globe that turned more than
+  10° while waiting for its data, first turns back to `START_VIEW` in 2.5 s. Until then it turned at 30 % from the start
+  (~0.8°/s), which in a 3–5 min opening ended over the Pacific. After the reveal it eases up; afterwards up to 3× base
+  over empty areas (Pacific), base where a few dozen lit places face the viewer, at most 1.6× while a card is shown. Base
+  autoRotateSpeed 0.45. The flat map does not turn.
 - Cards (PlaceSpotlight.tsx): none during the reveal; first card 4.5 s after the last landing; one per ~10 s (7 s shown) for
   a central place that stays visible; placement modes `margin` (free space next to the globe, preferred), `beside`,
   `above`/`below` (phones). Cards never cover the title text, counters, QR panel, buttons or their own place; coop cards show
@@ -864,6 +920,10 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   narration (section „Ceremonial opening with music and narration") on branch `slavnostne-otvorenie`: the waiting
   picture + „Ples práve začína" in /admin (migration 0006), narration (voice Cassidy, 37 clips) and music generated
   with ElevenLabs and served as static files; built and verified locally, not deployed yet.
+  Then the user watched a recording of it (feedback round 1, code only): the ceremony turns to Košice at its start and
+  every 3D reveal stays on Europe while the light is near; no QR panel, guests' lights, counter or photos until the
+  ceremony has ended, then the guests fly in as its finale; a slot for an intro sentence before the timeline; the
+  generator takes the intro and eleven_v3 (`samples --model … --texts …`); the admin hint mentions the QR code.
 
 ## Open questions / next
 
@@ -877,6 +937,10 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   the admin preview) or, once it has started, „Pripraviť znova" puts it back to waiting. The LED PC setup (README „Zvuk na LED stene") and a full rehearsal in the admin preview
   (`/?nahlad=1&zvuk=1`, with the hall's PA: levels of music vs. sentences) are still to do; after the rehearsal „Pripraviť
   znova". If archive photos change before the ball, rebuild the audio (a changed caption silences its photo).
+  Feedback round 1 (2026-12-08): verify in the browser (the globe's turn to Košice and stillness while near, no QR or
+  guests until the end, the guests' finale, the music's fade after it); the new narration texts with the intro await the
+  user's approval: then write `"intro"` into data/otvaranie-texty.json, compare eleven_v3 with `samples`, `build`,
+  `length` and a longer music (the new end alone gives 277 s, the music is 276.6 s).
 - Production: web + API b96d03d since 2026-12-08 (archive photos; merged to main, tag `pred-archivom` = 2b0220e =
   before). With the user's OK migration 0005 ran on both TUKE databases; read-only counts before/after identical
   (ball: 6 attendances, 0 lights/photos/feedback, 111 audit rows, „Pred plesom" + photos auto; lobby: empty, draft,

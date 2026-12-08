@@ -2,6 +2,9 @@
 
 2026-12-08. Status: approved 2026-12-08, built on branch slavnostne-otvorenie. ElevenLabs: Creator plan (bought by the user 2026-12-08: commercial
 use, API access incl. Eleven Music, ~124 k credits a month).
+Feedback round 1 (2026-12-08, the user watched a recording): the globe faced „somewhere over the Pacific the whole
+time", no QR code or guests' lights during the ceremony, a few general sentences about TUKE before the years. The
+sketch and the goals below follow it (marked „round 1").
 
 ## Intent
 
@@ -29,8 +32,13 @@ ElevenLabs or on any service except the TUKE server.
 WAITING                the wall: the dark globe turns slowly, nothing lit, no counters, no year, no cards or photos,
                        title and QR visible; guests can already send lights (they are collected, not shown); silent
    │  admin: „Ples práve začína" (show → started)
-CEREMONIAL OPENING     on the globe: timeline 1952 → 2027, music, a sentence at each milestone and archive photo,
-                       the guests' gold lights as the finale; each sound exactly once
+CEREMONIAL OPENING     the QR panel fades out; the globe turns to Košice (~2.5 s) and keeps still; music → a few
+                       words about TUKE (intro) → timeline 1952 → 2027 on the globe, which stays on Europe while the
+                       light is near; a sentence at each milestone and archive photo; no guests' lights, counter or
+                       photos; each sound exactly once                                                   (round 1)
+   │  the timeline through (last year's photos too) + the last sentence + 1.5 s
+GUESTS' FINALE         the guests' gold lights fly in, the QR panel and the guests' counter fade in; the music plays
+                       on and fades out once the lights have landed (no guests: right away)              (round 1)
    │
 EVENING                the usual cycle (3 turns, fade, 2D, hold, fade, 3D …), openings with photos, silent
 ```
@@ -40,12 +48,19 @@ EVENING                the usual cycle (3 turns, fade, 2D, hold, fade, 3D …), 
 - /admin (the ball's status card) gets a show control while the status is live: „Čaká na začiatok" (waiting) /
   „Ples práve začína" (start) and, for rehearsals, „Pripraviť znova" (back to waiting). The wall follows within ~2 s.
 - WAITING as sketched above. The QR panel and the guest form work; lights are stored as now but the wall shows none
-  of them until the finale of the ceremonial opening.
-- The ceremonial opening runs once, on the globe (it continues the turning globe of WAITING), with:
+  of them until the ceremonial opening has ended (round 1: then they fly in as its own finale).
+- The ceremonial opening runs once, on the globe (round 1: it turns from the waiting picture's position to the globe's
+  start view over Košice in ~2.5 s and keeps still; every 3D reveal keeps still while the places landed so far lie
+  within 3000 km of Košice and turns slowly from 2 s before the first farther landing), with:
   - one music track (generated with Eleven Music) for the whole opening, lowered while a sentence is spoken, faded out
-    after the finale;
+    after the guests' finale;
+  - round 1: an intro, a few general sentences about TUKE after the music's opening and before the timeline (its text
+    is approved by the user before it is generated);
   - one sentence per milestone (`MILESTONES`, 11 today) when its year is reached, and one per archive photo shown in
     that opening, while its postcard is on screen;
+  - round 1: no QR panel, guests' lights, guests' counter or guests' photos from its start until its end (the timeline
+    through, the sentence speaking then finished, + 1.5 s); then the guests' lights fly in while the QR panel and the
+    counter fade in; a silent ceremony follows the same picture rules;
   - the timeline waits for each sentence: a milestone year holds at least as long as its sentence (+ ~0.6 s), a photo's
     postcard stays up as long as its sentence (+ ~0.6 s) instead of the fixed 3.5 s.
 - After the ceremonial opening the normal cycle runs exactly as today (silent, normal timing).
@@ -124,8 +139,8 @@ EVENING                the usual cycle (3 turns, fade, 2D, hold, fade, 3D …), 
     the opening. (Claude's call after the builder check: `/` is a kiosk page for everyone, so a kiosk rule would not
     single out the LED PC.)
 - **Audio files** live in `apps/web/public/audio/otvaranie/` with a manifest `manifest.json`:
-  `{ music: { file, seconds }, milestones: { [year]: { file, seconds, text } }, photos: { [photoId]: { caption, file, seconds,
-  text } } }`. The wall fetches the manifest during WAITING.
+  `{ music: { file, seconds }, intro?: { file, seconds, text } (round 1), milestones: { [year]: { file, seconds, text } },
+  photos: { [photoId]: { caption, file, seconds, text } } }`. The wall fetches the manifest during WAITING.
 - **Texts** live in `data/otvaranie-texty.json` (milestone year / photo id → sentence), edited in the repo;
   `tools/otvaranie-audio.mjs` (Node 24 locally) reads it, calls ElevenLabs (text-to-speech for sentences, Eleven Music
   for the track), writes the MP3s and the manifest with durations; regenerates only changed entries.
