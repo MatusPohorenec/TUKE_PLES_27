@@ -7,6 +7,8 @@
  *
  * By default the wall alternates the flat map and the globe (the cycle below); ?view=2d or ?view=3d keeps one.
  * Guests' photos fly out of their lights as postcards (PhotoMoments); ?photos=0 leaves them out.
+ * The opening holds at the years that have archive photos of TUKE (uploaded in /admin) and shows them; ?archive=0
+ * leaves them out (the opening then runs as before).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ORIGIN } from '@ples/shared/constants';
@@ -22,6 +24,7 @@ import { QrCode } from '../components/QrCode.tsx';
 import { Starfield } from '../components/Starfield.tsx';
 import { useGlobeData } from '../lib/useGlobeData.ts';
 import { useGuests } from '../lib/useGuests.ts';
+import { holdsOf, useArchive } from '../lib/useArchive.ts';
 import { plural } from '../lib/format.ts';
 import { Link, kioskMode, queryParam, useVenue } from '../lib/router.tsx';
 import { pageOf } from '../lib/venue.ts';
@@ -93,6 +96,13 @@ export default function Wall() {
   // the guests' photos and the place cards take turns in front (photos first)
   const stage = useRef<Stage>({ photo: false, card: false }).current;
   const photos = queryParam('photos') !== '0';
+  // archive photos: loaded before the opening, which holds at their years (read from a ref: a new list must never
+  // restart a running opening, it counts from the next one)
+  const archive = useArchive(slug, queryParam('archive') !== '0');
+  const archivePhotos = useRef(archive.photos);
+  archivePhotos.current = archive.photos;
+  const reloadArchive = useRef(archive.reload);
+  reloadArchive.current = archive.reload;
 
   // the opening runs through the years; a milestone stays readable for a few seconds after its year
   const [year, setYear] = useState<{ year: number; milestone: string | null } | null>(null);
@@ -118,13 +128,14 @@ export default function Wall() {
   }, [year]);
 
   useEffect(() => {
-    if (!scene || !data) return;
+    if (!scene || !data || !archive.settled) return;
     scene.onCoopChange = setVisible;
     scene.onYear = onYear;
+    scene.setYearHolds(holdsOf(archivePhotos.current));
     // after a change of scene the opening waits for the cross-fade, and the flat map first flies in to Košice
     const flat = scene instanceof MapScene;
     scene.setCooperation(data.places, switched.current ? { reveal: true, delay: flat ? 4 : 2.4, zoomIn: flat } : { reveal: true });
-  }, [scene, data, onYear]);
+  }, [scene, data, onYear, archive.settled]);
 
   // the cycle: opening, hold (the map: a while; the globe: a few turns), the lights go out, the other view
   useEffect(() => {
@@ -148,6 +159,7 @@ export default function Wall() {
         await sleep(timing.holdMs);
       }
       if (cancelled) return;
+      void reloadArchive.current(); // the next opening (in the other view) gets the current archive
       await sleep(scene.fadeOut(timing.fadeS) * 1000 + 1500);
       if (cancelled) return;
       if (scene instanceof GlobeScene) {

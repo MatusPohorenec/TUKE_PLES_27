@@ -1,5 +1,5 @@
 import type {
-  AdminAttendee, AdminFeedback, AdminPhoto, AdminPin, AttendeeInput, AttendeeResponse, EventInfo, EventPatch, FeedbackInput, GateResponse,
+  AdminArchivePhoto, AdminAttendee, AdminFeedback, AdminPhoto, AdminPin, ArchiveList, ArchiveMeta, ArchivePatch, AttendeeInput, AttendeeResponse, EventInfo, EventPatch, FeedbackInput, GateResponse,
   GazetteerHit, GlobeResponse, LiveResponse, PhotoStatus, PhotoUpload, PhotoUploadResponse, PinSubmit, PlaceDetail, SubmitResponse,
   SummaryResponse, WallPhoto,
 } from '@ples/shared';
@@ -43,16 +43,18 @@ function fallbackMessage(status: number, path: string, method: string): string {
   const login = path === '/admin/login';
   const attendance = path.endsWith('/attendees') && method === 'POST';
   const photo = /\/events\/[^/]+\/photos(\/|$)/.test(path);
+  const archive = path.startsWith('/admin/archive');
   switch (status) {
-    case 400: return photo && method === 'POST' ? 'Fotku sa nepodarilo spracovať. Skús inú.' : 'Neplatné údaje. Skús to znova.';
+    case 400: return (photo || archive) && method === 'POST' ? 'Fotku sa nepodarilo spracovať. Skús inú.' : 'Neplatné údaje. Skús to znova.';
     case 401: return login ? 'Nesprávne heslo.' : 'Prihlás sa.';
     case 403: return currentVenue().key === 'ples' ? 'Na pridanie svetla naskenuj QR kód z plesu.' : 'Na pridanie svetla naskenuj QR kód na stene vo vestibule.';
     case 404:
       if (path.startsWith('/admin/attendees')) return 'Záznam už neexistuje.';
-      if (path.startsWith('/admin/photos')) return 'Fotka už neexistuje.';
+      if (path.startsWith('/admin/photos') || archive) return 'Fotka už neexistuje.';
       if (photo) return method === 'DELETE' ? 'Fotka sa už nedá zmazať.' : 'Toto svetlo nepoznáme. Rozsvieť miesto znova a pridaj k nemu fotku.';
       return method === 'DELETE' ? 'Svetlá sa už nedajú vrátiť.' : 'Nenašlo sa.';
-    case 409: return attendance ? 'Potvrdzovanie účasti je uzavreté.' : photo ? 'Posielanie fotiek je momentálne zatvorené.' : 'Pridávanie svetiel je momentálne zatvorené.';
+    case 409: if (archive) return 'Archívnych fotiek je už priveľa.';
+      return attendance ? 'Potvrdzovanie účasti je uzavreté.' : photo ? 'Posielanie fotiek je momentálne zatvorené.' : 'Pridávanie svetiel je momentálne zatvorené.';
     case 413: return 'Fotka je príliš veľká.';
     case 429: return login ? 'Priveľa pokusov. Skús to o 15 minút.' : attendance ? 'Veľa potvrdení naraz. Skús to o pár minút.' : photo ? 'Veľa fotiek naraz. Skús to o pár minút.' : 'Veľa požiadaviek naraz. Skús to o pár minút.';
     case 503: return path.startsWith('/admin') ? 'Administrácia nie je zapnutá.' : 'Služba je dočasne nedostupná. Skús to o chvíľu.';
@@ -64,8 +66,12 @@ function fallbackMessage(status: number, path: string, method: string): string {
 export const photoUrl = (slug: string, id: string, size?: 'thumb') =>
   `${API_URL}${currentVenue().prefix}/events/${slug}/photos/${id}${size ? `?size=${size}` : ''}`;
 
+/** An archive photo as an image address: v (changes when the photo is replaced) lets the browser keep it for a week. */
+export const archiveUrl = (slug: string, id: string, v: string, size?: 'thumb') =>
+  `${API_URL}${currentVenue().prefix}/events/${slug}/archive/${id}?v=${v}${size ? `&size=${size}` : ''}`;
+
 /** The photo as multipart form data: the fields as JSON, the picture and its small copy as JPEG files. */
-function photoForm(meta: PhotoUpload, photo: Blob, thumb: Blob): FormData {
+function photoForm(meta: PhotoUpload | ArchiveMeta | ArchivePatch, photo: Blob, thumb: Blob): FormData {
   const form = new FormData();
   form.append('meta', JSON.stringify(meta));
   form.append('photo', photo, 'photo.jpg');
@@ -93,6 +99,8 @@ export const api = {
     request<PhotoUploadResponse>(`/events/${slug}/photos`, { method: 'POST', body: photoForm(meta, photo, thumb) }),
   deletePhoto: (slug: string, id: string) => request<{ ok: true }>(`/events/${slug}/photos/${id}`, { method: 'DELETE' }),
   photos: (slug: string) => request<{ photos: WallPhoto[] }>(`/events/${slug}/photos`, { cache: 'no-store' }),
+  // the archive photos of the wall's opening (shared ~10 s on the server); the images come by archiveUrl
+  archive: (slug: string) => request<ArchiveList>(`/events/${slug}/archive`, { cache: 'no-store' }),
   feedback: (body: FeedbackInput) => request<{ id: number }>('/feedback', { method: 'POST', json: body }),
   admin: {
     login: (password: string) => request<{ ok: true }>('/admin/login', { method: 'POST', json: { password } }),
@@ -108,6 +116,15 @@ export const api = {
     patchPhoto: (id: string, status: PhotoStatus) => request<{ ok: true }>(`/admin/photos/${id}`, { method: 'PATCH', json: { status } }),
     deletePhoto: (id: string) => request<{ ok: true }>(`/admin/photos/${id}`, { method: 'DELETE' }),
     deleteAllPhotos: () => request<{ ok: true; deleted: number }>('/admin/photos', { method: 'DELETE' }),
+    archive: () => request<{ photos: AdminArchivePhoto[] }>('/admin/archive'),
+    addArchive: (meta: ArchiveMeta, photo: Blob, thumb: Blob) =>
+      request<{ id: string }>('/admin/archive', { method: 'POST', body: photoForm(meta, photo, thumb) }),
+    // a new picture (photo + thumb) replaces the old one; without it only the fields change (JSON)
+    patchArchive: (id: string, patch: ArchivePatch, files?: { photo: Blob; thumb: Blob }) =>
+      request<{ ok: true }>(`/admin/archive/${id}`, files
+        ? { method: 'PATCH', body: photoForm(patch, files.photo, files.thumb) }
+        : { method: 'PATCH', json: patch }),
+    deleteArchive: (id: string) => request<{ ok: true }>(`/admin/archive/${id}`, { method: 'DELETE' }),
     feedback: () => request<{ feedback: AdminFeedback[] }>('/admin/feedback'),
     patchFeedback: (id: number, status: string) => request<{ ok: true }>(`/admin/feedback/${id}`, { method: 'PATCH', json: { status } }),
   },
