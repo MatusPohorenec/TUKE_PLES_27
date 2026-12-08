@@ -2,11 +2,14 @@ import type { Context } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { z } from 'zod';
 
+/** `detail` goes to the log only (app.ts), never to the client: e.g. the field that failed validation. */
 export class ApiFailure extends Error {
-  constructor(readonly status: ContentfulStatusCode, readonly code: string, message: string) { super(message); }
+  constructor(readonly status: ContentfulStatusCode, readonly code: string, message: string, readonly detail?: string) { super(message); }
 }
 
-export const fail = (status: ContentfulStatusCode, code: string, message: string): never => { throw new ApiFailure(status, code, message); };
+export const fail = (status: ContentfulStatusCode, code: string, message: string, detail?: string): never => {
+  throw new ApiFailure(status, code, message, detail);
+};
 
 /**
  * Response caching in the browser (max-age) and in a shared cache, if one sits in front of the API (s-maxage).
@@ -58,7 +61,9 @@ export async function readJson<S extends z.ZodType>(c: Context, schema: S): Prom
   const parsed = schema.safeParse(body);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
-    fail(400, 'invalid_input', `Neplatné údaje${issue ? ` (${issue.path.join('.') || 'telo'}: ${issue.message})` : ''}.`);
+    // the log gets the field and zod's issue code (e.g. companion:too_small), never the value
+    fail(400, 'invalid_input', `Neplatné údaje${issue ? ` (${issue.path.join('.') || 'telo'}: ${issue.message})` : ''}.`,
+      issue ? `${issue.path.join('.') || 'body'}:${issue.code}` : undefined);
   }
   return parsed.data as z.infer<S>;
 }

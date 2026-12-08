@@ -162,7 +162,9 @@ iisnode.yml or App_Data\.env change (otherwise Plesk → Node.js → Restart App
 Backups: before the 2026-11-04 upload the user downloaded the running sites from Plesk into `deploy/backups`
 (git-ignored, native PC): `backup-411_http.zip` (httpdocs incl. Plesk's web.config) and `backup-411-api.zip` (the API
 site incl. App_Data with the production **`.env`** and iisnode logs), both acc353b. A rollback = upload a backup zip the
-same way; the `.env` in it can restore lost keys (read it only from scripts, never print it).
+same way; the `.env` in it can restore lost keys (read it only from scripts, never print it). Those two zips are gone
+(found 2026-12-08): build:tuke removed the whole deploy/ folder until the logging commit after 46f367f; since then it
+removes only deploy/web, deploy/api and the two zips, so a new download into deploy/backups survives a build.
 
 **What is on the server**
 - srdcom.tuke.sk (`httpdocs`): static `deploy/web`; every page route has a folder with a copy of index.html (`/mapa` →
@@ -180,12 +182,17 @@ same way; the `.env` in it can restore lost keys (read it only from scripts, nev
   id 166, `currentDir=/api.srdcom.tuke.sk/App_Data/iisnode`; a file's text comes from
   `/smb/file-manager/code-editor/domainId/166/?currentDir=…&file=…` (JSON, return only its `content`: the Chrome
   extension blocks output with query strings; close the editor with Cancel). Each start of Node (after the idle site's
-  process was stopped; 11 starts on 2026-12-07/08) writes a stdout/stderr pair and iisnode keeps about the newest 20
-  files, so the logs reach back about a day. A normal start: stdout `[api] listening on \\.\pipe\… (iisnode 0.2.21,
-  node v18.20.6)`, stderr `DEP0005 Buffer() is deprecated` (not from api.mjs, which never calls Buffer()). No IIS access
-  logs are kept for either site (Log Browser empty, `logs\iis\W3SVC154` and `155` hold only web_stat_executor.conf,
-  `logs\FailedRequests` empty) and the ModSecurity audit.log of both sites is 0 B: 4xx answers (400, 409, 429) leave no
-  trace anywhere; only the API's console.error lines (unexpected errors, database failures) reach the iisnode log.
+  process was stopped; 11 starts on 2026-12-07/08) writes a stdout/stderr pair; with iisnode's defaults (20 files,
+  1 MB in all) the logs reached back about a day. A normal start: stdout `[api] listening on \\.\pipe\… (iisnode
+  0.2.21, node v18.20.6)`, stderr `DEP0005 Buffer() is deprecated` (not from api.mjs, which never calls Buffer()). No
+  IIS access logs are kept for either site (Log Browser empty, `logs\iis\W3SVC154` and `155` hold only
+  web_stat_executor.conf, `logs\FailedRequests` empty) and the ModSecurity audit.log of both sites is 0 B, so until
+  the logging commit after 46f367f a refused request (400, 409, 429) left no trace anywhere. Since then app.ts writes
+  one stderr line per rejected write (POST/PATCH/DELETE answered 4xx or 5xx) and per 5xx of any request:
+  `[api] <ISO time> <status> <method> <path, ids as :id> <code>[(<field>:<zod issue>)] <ms>ms`, e.g.
+  `400 POST /api/events/ples-2027/attendees invalid_input(companion:too_small) 8ms` (no address, device, name, body or
+  query; the field comes from ApiFailure.detail, set by readJson); an unexpected error's stack at most once a minute
+  per message; iisnode.yml keeps 1000 files and 10 MB in all (about six weeks at 22 files a day).
   Certificates: Let's Encrypt for both sites (SSL It!), valid to 2027-01-18 (5 days before the ball), „Will be
   automatically renewed"; check after ~2026-12-20 that the dates moved (`openssl s_client … | openssl x509 -noout
   -dates`). www.srdcom.tuke.sk resolves but has no certificate (not used anywhere).
@@ -699,6 +706,11 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   (form not sent). The ball's TUKE database (SELECT only, aggregates only, scratchpad script): see „Open questions";
   admin logins on 7 and 8 December, no failed login since 2026-11-16. Plesk (the user logged in, „only srdcom"):
   iisnode logs without errors, no IIS access logs, both certificates renew automatically (section „Production").
+  Then, at the user's request, the API logs rejected writes and server errors (one line each, section „Production"),
+  iisnode.yml keeps the logs about six weeks, and build:tuke no longer deletes deploy/backups (the November backups
+  were already gone). Verified locally: api-smoke passes for both venues on the source API and on the Node 18 bundle
+  (also /app.js/api), the log lines carry no address, device or name; a thrown error logs its stack once a minute and
+  a line per request, a GET 503 a line.
 
 ## Open questions / next
 

@@ -16,6 +16,31 @@ import { photoRoutes } from './routes/photos.ts';
 
 export const app = new Hono().basePath('/api');
 
+/** Path for the log: GUIDs and numeric ids masked, nothing but printable ASCII, cut short. */
+const logPath = (path: string) => path
+  .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, ':id')
+  .replace(/\/\d+(?=\/|$)/g, '/:id')
+  .replace(/[^\x21-\x7e]/g, '?')
+  .slice(0, 160);
+
+/**
+ * One line in the iisnode log (stderr) per rejected write (POST, PATCH, DELETE answered with 4xx or 5xx) and per
+ * server error of any request. The TUKE server keeps no IIS access logs, so a light, photo or attendance the API
+ * refused left no trace anywhere (checked 2026-12-08). Time, status, method, path, error code and duration only:
+ * no address, device, name, body or query string. Registered first, so it sees the final answer of every route.
+ */
+app.use('*', async (c, next) => {
+  const started = Date.now();
+  await next();
+  const { status } = c.res;
+  const write = c.req.method !== 'GET' && c.req.method !== 'HEAD' && c.req.method !== 'OPTIONS';
+  if (status < (write ? 400 : 500)) return;
+  const err = c.error;
+  const code = err instanceof ApiFailure ? (err.detail ? `${err.code}(${err.detail.replace(/[^\x21-\x7e]/g, '?').slice(0, 80)})` : err.code)
+    : err instanceof HTTPException ? 'http_error' : err ? 'server_error' : status === 404 ? 'not_found' : '-';
+  console.error(`[api] ${new Date().toISOString()} ${status} ${c.req.method} ${logPath(c.req.path)} ${code} ${Date.now() - started}ms`);
+});
+
 /**
  * WEB_ORIGIN: origins of the web app when it runs on another host than the API, comma separated
  * (e.g. https://srdcom.tuke.sk). The web then calls the API with credentials (admin cookie), so the
@@ -70,9 +95,19 @@ for (const venue of Object.values(VENUES)) {
 
 app.notFound(c => c.json({ error: { code: 'not_found', message: 'Neznáma adresa API.' } }, 404));
 
+// An unexpected error with its stack at most once a minute per message (the line above still counts every request):
+// a database outage while the wall polls must not push everything else out of the iisnode log (10 MB in all).
+const reported = new Map<string, number>();
+
 app.onError((err, c) => {
   if (err instanceof ApiFailure) return c.json({ error: { code: err.code, message: err.message } }, err.status);
   if (err instanceof HTTPException) return c.json({ error: { code: 'http_error', message: err.message } }, err.status);
-  console.error('[api]', c.req.method, c.req.path, err);
+  const key = `${err.name}: ${err.message}`.slice(0, 300);
+  const now = Date.now();
+  if (now - (reported.get(key) ?? 0) >= 60_000) {
+    if (reported.size >= 100) reported.clear();
+    reported.set(key, now);
+    console.error('[api]', new Date(now).toISOString(), c.req.method, logPath(c.req.path), err);
+  }
   return c.json({ error: { code: 'server_error', message: 'Na serveri sa niečo pokazilo. Skús to znova.' } }, 500);
 });

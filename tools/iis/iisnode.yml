@@ -10,6 +10,10 @@ debuggingEnabled: false
 # stdout/stderr of Node go to App_Data\iisnode: readable in Plesk File Manager, never served by IIS
 loggingEnabled: true
 logDirectory: App_Data\iisnode
+# every start of Node after an idle spell writes two small files: the defaults (20 files, 1 MB in all) kept about a
+# day (2026-12-08), these about six weeks; app.ts logs rejected writes and server errors there, one line each
+maxLogFiles: 1000
+maxTotalLogFileSizeInKB: 10240
 node_env: production
 # a new bundle or new settings restart the Node process
 watchedFiles: *.js;*.mjs;iisnode.yml;App_Data\.env

@@ -27,7 +27,9 @@ const apiUrl = (arg('--api-url') ?? process.env.VITE_API_URL ?? 'https://api.srd
 const git = cmd => execSync(`git ${cmd}`, { cwd: root, encoding: 'utf8' }).trim();
 const commit = git('rev-parse --short=7 HEAD') + (git('status --porcelain') ? '-dirty' : '');
 
-rmSync(out, { recursive: true, force: true });
+// only what this script makes: deploy/ also holds the backups downloaded from Plesk (deploy/backups), which the old
+// rmSync of the whole folder deleted with every build
+for (const name of ['web', 'api', 'srdcom-web.zip', 'srdcom-api.zip']) rmSync(join(out, name), { recursive: true, force: true });
 mkdirSync(join(out, 'api'), { recursive: true });
 
 // ------------------------------------------------------------ web
