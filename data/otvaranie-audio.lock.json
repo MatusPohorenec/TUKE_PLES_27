@@ -1,0 +1,193 @@
+{
+  "_comment": "Written by tools/otvaranie-audio.mjs build: which text each MP3 was recorded from.",
+  "voice": "56AoDkrOh6qfVPDXZ7Pt",
+  "model": "eleven_multilingual_v2",
+  "sentences": {
+    "m1952.mp3": {
+      "hash": "8f69e8055b48bcb635e77937b03e1aaa2ef615b0deed9161c532ae65428db62f",
+      "seconds": 4.69,
+      "speechEnd": 4.69
+    },
+    "m1966.mp3": {
+      "hash": "20957317058ff15dae60dcce2c9249fb951122c337cf62eb97fe8fdfff881946",
+      "seconds": 5.38,
+      "speechEnd": 5.387
+    },
+    "m1969.mp3": {
+      "hash": "a4606b49fac027defba303f34de4b8d771e45192f81d4a7ca1d250958c542eb7",
+      "seconds": 3.2,
+      "speechEnd": 3.204
+    },
+    "m1972.mp3": {
+      "hash": "1883d4258f69bf89046cc51b431feba71abd8caa105495e50912b7410b902c00",
+      "seconds": 4.08,
+      "speechEnd": 4.087
+    },
+    "m1977.mp3": {
+      "hash": "da59d30a0b3ee62275ae36dad5eb7da1bd5b5479df358002f4c47ed05aa15f65",
+      "seconds": 3.29,
+      "speechEnd": 3.297
+    },
+    "m1985.mp3": {
+      "hash": "5ec05d53884cdf09b2d049d584440ca730ea4b583482a4fc5437dae08fd90a9e",
+      "seconds": 4.41,
+      "speechEnd": 4.412
+    },
+    "m1989.mp3": {
+      "hash": "fd4ce95797963de2c6d25f8512a3ac7606bd971310900b440f49ea4107848f9d",
+      "seconds": 3.9,
+      "speechEnd": 3.901
+    },
+    "m1991.mp3": {
+      "hash": "4dbbb11d7fb7e35ff09d27617f12c5cd966f0c74437ff0871b6e767b884c4c75",
+      "seconds": 3.43,
+      "speechEnd": 3.437
+    },
+    "m2004.mp3": {
+      "hash": "fba17bc96320951c15d003c7dd2634365a7224eb67aaf7689862415b9c816b3d",
+      "seconds": 4.36,
+      "speechEnd": 4.365
+    },
+    "m2020.mp3": {
+      "hash": "eeb231d34ff9cafa44a290c3fdd8346302018d474bcaf0099c52273eabb302b8",
+      "seconds": 3.76,
+      "speechEnd": 3.762
+    },
+    "m2027.mp3": {
+      "hash": "cd3c0dbd884b599bf8e2f1b0b86c790d9ee4f8e6ac8f58e51736882ba8973303",
+      "seconds": 4.27,
+      "speechEnd": 4.272
+    },
+    "p-d2ff07aa.mp3": {
+      "hash": "92ba132f47dce0e68ff92b8bd3e4d8c57729509795d6c0e44cf63992a8192cac",
+      "seconds": 3.94,
+      "speechEnd": 3.947
+    },
+    "p-af036e56.mp3": {
+      "hash": "43d0b35712a2af91d3e959713555d25f353b922ec30fa6c870e38491414995a1",
+      "seconds": 3.8,
+      "speechEnd": 3.808
+    },
+    "p-ffcfb9ce.mp3": {
+      "hash": "1ca7e02710f3a289a21d3e20af242f7cbbe45209bfcb666bcfce6c6549a01b13",
+      "seconds": 3.99,
+      "speechEnd": 3.994
+    },
+    "p-0c6445c9.mp3": {
+      "hash": "2fa0293bac2806454d6326c061dcce12b387a4d38faca9adc5a925afb09985f1",
+      "seconds": 3.85,
+      "speechEnd": 3.855
+    },
+    "p-51dde7d1.mp3": {
+      "hash": "ed7861af0f9b41b55975f3ac6dd6c787896c4c24bab37aa3557752cefcb3ef89",
+      "seconds": 3.29,
+      "speechEnd": 3.297
+    },
+    "p-45f34440.mp3": {
+      "hash": "b5a27f8e2d9f9dc856e5172a16b1259155d336ad6b2e692cc5740276d780c374",
+      "seconds": 2.97,
+      "speechEnd": 2.972
+    },
+    "p-19faeb1e.mp3": {
+      "hash": "b5bcf3ed2e304ed779ce3d036c76986e6e9678721dd5a1b40d1d194af162df75",
+      "seconds": 3.9,
+      "speechEnd": 3.901
+    },
+    "p-dfcea512.mp3": {
+      "hash": "208f31d91f051450bb77fd2726392589fbcdd20cb70ce2e97246949429a53863",
+      "seconds": 4.59,
+      "speechEnd": 4.598
+    },
+    "p-78f8ac84.mp3": {
+      "hash": "b3e28daa0eba2ca6602cb73294667dd3704eb875f6ec0663f70fd9e396587ba5",
+      "seconds": 4.31,
+      "speechEnd": 4.319
+    },
+    "p-9b441b5c.mp3": {
+      "hash": "229c02a346808bcce89e5bc7fb3c07c536d9ea29cdc576e79ec0de47fe9e9146",
+      "seconds": 4.82,
+      "speechEnd": 4.83
+    },
+    "p-29db7109.mp3": {
+      "hash": "0e4403caa4cf424a58fef55b10a347134220b5f45017901af1aad4c393535e25",
+      "seconds": 4.17,
+      "speechEnd": 4.18
+    },
+    "p-3b1e43b0.mp3": {
+      "hash": "f5e2bdd22af26cdf7198368a79cb9492eb972c0dccd02da6bf4b18e5778521c7",
+      "seconds": 3.01,
+      "speechEnd": 3.019
+    },
+    "p-bbd3dd76.mp3": {
+      "hash": "ece07b48bbe41b4c4feda335c19cad8994eb7a9a7e30b7bfc08cf9550cf93126",
+      "seconds": 3.76,
+      "speechEnd": 3.762
+    },
+    "p-da887d4d.mp3": {
+      "hash": "9f0ac728a4f1ac62cb25e28b7e21e6d712bd8266955c0a248f1e541079eab577",
+      "seconds": 5.01,
+      "speechEnd": 5.016
+    },
+    "p-dd9030bb.mp3": {
+      "hash": "81372c7951b83dfb44423e9c290df1ec02db36e377e702cf81cf17c1d350c02d",
+      "seconds": 3.94,
+      "speechEnd": 3.947
+    },
+    "p-feec40a9.mp3": {
+      "hash": "a781d62b79bf5ef74fbd3632843dd34254846a26e5e36a550b81be40e738a635",
+      "seconds": 3.8,
+      "speechEnd": 3.808
+    },
+    "p-1d61ef9c.mp3": {
+      "hash": "85eebb7143752a4ba55630e7c88eabce6ba8287a4d657ef2d3fe534716c9e299",
+      "seconds": 3.29,
+      "speechEnd": 3.297
+    },
+    "p-90a2a67e.mp3": {
+      "hash": "6a666afbf93fe16cf0953b03bbf0c2206aed052e9dd2a92ee6c4416417d1f196",
+      "seconds": 4.36,
+      "speechEnd": 4.365
+    },
+    "p-42469e72.mp3": {
+      "hash": "dd8c82d0e091e93ee2fb5456b981f39918a8d3f2221facf779990781f4d4be2b",
+      "seconds": 3.94,
+      "speechEnd": 3.947
+    },
+    "p-38f7e91e.mp3": {
+      "hash": "d38edff854d9bb03dfb1b7205ff2fee2a5f32b1e2e5eec2801a79dd60a826536",
+      "seconds": 3.66,
+      "speechEnd": 3.669
+    },
+    "p-8d640581.mp3": {
+      "hash": "755150569825e6365673cd27c7913a27ed2c2a6a2e68dd0320ebe4ea560f2e66",
+      "seconds": 3.39,
+      "speechEnd": 3.39
+    },
+    "p-a19bf46d.mp3": {
+      "hash": "37cbef07f408ba2c30b85468f430de64c16bce341ae690748ab6ea863668cbca",
+      "seconds": 4.08,
+      "speechEnd": 4.087
+    },
+    "p-daffb3c1.mp3": {
+      "hash": "36b289dc06c7e7f4f7b7c2e063dfcaf506fd76a662475a8746fdd43d3c3a11c5",
+      "seconds": 5.34,
+      "speechEnd": 5.341
+    },
+    "p-e648d7a6.mp3": {
+      "hash": "06f1b68a5564af1dc2e28df40c9d09306575a5fb69c07434981c16c3ec532ab7",
+      "seconds": 4.08,
+      "speechEnd": 4.087
+    },
+    "p-4282c5ce.mp3": {
+      "hash": "bfe6844ddd50c21a35d1bb629712bed0ad12d303e69b4aab21214b802df7b2ab",
+      "seconds": 4.17,
+      "speechEnd": 4.18
+    },
+    "p-a85a23cd.mp3": {
+      "hash": "3d1bae587d9e806a8819c895cbe9f8cd185689d444c969bf15cee3449b569489",
+      "seconds": 4.64,
+      "speechEnd": 4.644
+    }
+  },
+  "music": []
+}

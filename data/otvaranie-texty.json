@@ -1,7 +1,7 @@
 {
   "_comment": "Narration of the ball's ceremonial opening (tools/otvaranie-audio.mjs). One sentence per milestone year and per archive photo (production id + its caption exactly as in /admin). Years are not spoken: they are on screen.",
   "voice": {
-    "id": "",
+    "id": "56AoDkrOh6qfVPDXZ7Pt",
     "model": "eleven_multilingual_v2"
   },
   "music": [

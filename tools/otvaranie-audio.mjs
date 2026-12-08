@@ -272,11 +272,20 @@ async function accountVoices() {
   return ids;
 }
 
-/** TTS with timestamps; a shared voice the account has not added yet is added once (it then has its own id). */
-async function tts(voice, text, model, settings) {
+/** Language of the narration: sent as language_code, so a non-Slovak library voice still pronounces Slovak. */
+const languageOf = texts => texts.voice?.language ?? 'sk';
+/** What a recorded sentence depends on (the lock's cache key). */
+const sentenceHash = (texts, voiceId, text) =>
+  sha256(`${voiceId}\n${texts.voice?.model ?? 'eleven_multilingual_v2'}\n${languageOf(texts)}\n${JSON.stringify(texts.voice?.settings ?? null)}\n${text}`);
+
+/**
+ * TTS with timestamps. Any voice id may be used (library voices work directly by their id); only if the API refuses
+ * the voice and its owner is known is it added to the account once (that needs the key's voices_write permission).
+ */
+async function tts(voice, text, model, settings, language) {
   const call = id => api(`/v1/text-to-speech/${id}/with-timestamps`, {
     method: 'POST', query: { output_format: 'mp3_44100_128' },
-    body: { text, model_id: model, ...(settings ? { voice_settings: settings } : {}) },
+    body: { text, model_id: model, ...(language ? { language_code: language } : {}), ...(settings ? { voice_settings: settings } : {}) },
   });
   let r;
   try {
@@ -307,7 +316,10 @@ async function cmdSamples() {
       const shared = library.find(v => v.id === id);
       if (shared) return shared;
       const o = own.find(v => v.voice_id === id);
-      if (!o) fail(`voice ${id} is neither in the Slovak shared library nor on the account`);
+      if (!o) {
+        console.warn(`note: voice ${id} is neither a native Slovak library voice nor on the account; using it by its id`);
+        return { id, ownerId: null, name: id, gender: null, accent: null, description: '' };
+      }
       return { id, ownerId: null, name: o.name, gender: o.labels?.gender ?? null, accent: o.labels?.accent ?? null, description: o.description ?? '' };
     });
   } else {
@@ -325,7 +337,7 @@ async function cmdSamples() {
     for (const year of years) {
       const name = `${i + 1}-${slug(v.name)}-${year}.mp3`;
       console.log(`${name}: ${v.name} (${v.gender ?? '?'}, ${v.accent ?? '?'})`);
-      const { audio, speechEnd } = await tts(voice, texts.milestones[year], model);
+      const { audio, speechEnd } = await tts(voice, texts.milestones[year], model, undefined, languageOf(texts));
       const raw = join(scratch(), `raw-${name}`);
       writeFileSync(raw, audio);
       normalise(raw, join(SAMPLES, name), { lufs: SPEECH_LUFS, mono: true });
@@ -365,7 +377,7 @@ async function cmdBuild() {
   const nextLock = { _comment: 'Written by tools/otvaranie-audio.mjs build: which text each MP3 was recorded from.', voice: voiceId, model, sentences: {}, music: [] };
   let made = 0;
   for (const s of list) {
-    const hash = sha256(`${voiceId}\n${model}\n${JSON.stringify(settings ?? null)}\n${s.text}`);
+    const hash = sentenceHash(texts, voiceId, s.text);
     const target = join(OUT, s.file);
     const old = lock.sentences[s.file];
     let entry;
@@ -373,7 +385,7 @@ async function cmdBuild() {
       entry = old;
     } else {
       console.log(`${s.file}: ${s.text}`);
-      const { audio, speechEnd } = await tts({ id: voiceId, ownerId: null, name: voiceId }, s.text, model, settings);
+      const { audio, speechEnd } = await tts({ id: voiceId, ownerId: null, name: voiceId }, s.text, model, settings, languageOf(texts));
       const raw = join(scratch(), `raw-${s.file}`);
       writeFileSync(raw, audio);
       normalise(raw, target, { lufs: SPEECH_LUFS, mono: true });
@@ -424,11 +436,10 @@ async function cmdBuild() {
 /** Sentence length in seconds: the recorded file if its text is current, else an estimate from the words. */
 function sentenceSeconds(texts, lock) {
   const voiceId = texts.voice?.id || lock.voice;
-  const model = texts.voice?.model ?? 'eleven_multilingual_v2';
   let estimated = 0;
   const of = (file, text) => {
     const e = lock.sentences?.[file];
-    if (e && voiceId && e.hash === sha256(`${voiceId}\n${model}\n${JSON.stringify(texts.voice?.settings ?? null)}\n${text}`)) return e.seconds;
+    if (e && voiceId && e.hash === sentenceHash(texts, voiceId, text)) return e.seconds;
     estimated++;
     return 0.4 + text.split(/\s+/).filter(Boolean).length / 2.4; // ~2.4 words/s for a calm Slovak narration
   };
