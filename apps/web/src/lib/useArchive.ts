@@ -8,16 +8,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ARCHIVE } from '@ples/shared/constants';
 import type { ArchivePhoto } from '@ples/shared';
 import { api, archiveUrl } from './api.ts';
+import { yearHolds } from './show.ts';
 
 export type ReadyArchivePhoto = ArchivePhoto & { src: string };
 
 const DECODE_TIMEOUT_MS = 8000;
 
-/** Seconds the timeline holds per year: one ARCHIVE.photoSeconds per photo shown in that year. */
-export function holdsOf(photos: readonly ReadyArchivePhoto[]): Map<number, number> {
-  const counts = new Map<number, number>();
-  for (const p of photos) counts.set(p.year, (counts.get(p.year) ?? 0) + 1);
-  return new Map([...counts].map(([year, n]) => [year, Math.min(ARCHIVE.perYear, n) * ARCHIVE.photoSeconds]));
+/** Seconds the timeline holds per year: one slot per photo shown in that year (default ARCHIVE.photoSeconds). */
+export function holdsOf(photos: readonly ReadyArchivePhoto[], slot: (p: ReadyArchivePhoto) => number = () => ARCHIVE.photoSeconds): Map<number, number> {
+  return yearHolds(photos, slot);
 }
 
 /** Resolves true once the image is decoded (and stays in the browser's memory cache), false on error or timeout. */

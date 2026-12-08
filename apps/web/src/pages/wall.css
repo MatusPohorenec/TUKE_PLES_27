@@ -65,6 +65,12 @@
 /* the kiosk wall on a phone: the QR panel is hidden there, this button leads to the form */
 .wall-join-phone { display: none; }
 .wall-error { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+/* ?zvuk=1 in the waiting picture while the browser keeps audio locked: a quiet note for the technician (a click or key
+   on the wall unlocks the sound); bottom left, where the counters appear once the opening starts */
+.wall-sound-hint {
+  position: fixed; left: var(--gutter); bottom: 5vh; margin: 0; pointer-events: none;
+  font-size: clamp(10px, 0.8vw, 13px); letter-spacing: 0.24em; text-transform: uppercase; color: var(--silver-dim); opacity: 0.7;
+}
 
 /* phone: title on top, globe in the middle, counters in one row above one row of buttons */
 @media (max-width: 760px) {

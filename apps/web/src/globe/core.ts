@@ -54,6 +54,8 @@ const COUNTRY_FADE = 0.8; // s for a country to light up
 const NOTIFY_MS = 150; // the counters follow the landings at most this often
 const FINALE_GAP = 0.8; // s after the last landing of the opening before the guests' lights leave Košice …
 const FINALE_SPAN = 6; // … all of them within this time
+/** Seconds from the end of the opening's reveal until the guests' finale has landed (the ceremony's music fades then). */
+export const FINALE_SECONDS = FINALE_GAP + FINALE_SPAN + GUEST_LANDING;
 const STAR_AFTER_ARC = 1; // s: going out, the arc withdraws to its place first, then the star goes out
 
 // one blue for both layers, so the map stays in the palette: the scene's subject lit, the other one faint
@@ -97,6 +99,8 @@ export abstract class WallScene {
   private years: YearSlot[] = [];
   /** seconds of archive photos per year, for the next opening (setYearHolds) */
   private holds: ReadonlyMap<number, number> = new Map();
+  /** seconds the places' part of a year lasts at least, for the next opening (setYearMinimum: narrated sentences) */
+  private minimum: ReadonlyMap<number, number> = new Map();
   /** years of this opening whose archive photos have started (onHold fired) */
   private held = new Set<number>();
   private shownYear: number | null = null;
@@ -213,7 +217,7 @@ export abstract class WallScene {
       const perYear = new Map<number, GlobePlace[]>();
       for (const p of byDistance) perYear.set(yearOf(p), [...(perYear.get(yearOf(p)) ?? []), p]); // nearest first within a year
       const planned = planYears({
-        start: t + delay, first: TUKE_FOUNDED, last, perYear, milestones: new Set(MILESTONES.map(m => m.year)), holds: this.holds,
+        start: t + delay, first: TUKE_FOUNDED, last, perYear, milestones: new Set(MILESTONES.map(m => m.year)), holds: this.holds, minimum: this.minimum,
       });
       this.years = planned.years;
       for (const [id, at] of planned.land) land.set(id, at);
@@ -245,6 +249,9 @@ export abstract class WallScene {
 
   /** Seconds of archive photos per year: the next opening holds at those years (after their places have landed). */
   setYearHolds(holds: ReadonlyMap<number, number>): void { this.holds = holds; }
+
+  /** Seconds the places' part of a year lasts at least in the next opening (a sentence spoken there); empty: none. */
+  setYearMinimum(minimum: ReadonlyMap<number, number>): void { this.minimum = minimum; }
 
   /**
    * The lights go out, the timeline running backwards: the newest cooperation first, the oldest last (Košice's own

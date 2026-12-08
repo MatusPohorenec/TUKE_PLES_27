@@ -1,7 +1,10 @@
 // npm test: the pure logic of the ceremonial opening (phase, sentence lookup, photo slot length).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { showPhase, sentenceFor, milestoneSentence, photoSlotSeconds, type ShowManifest } from './show.ts';
+import {
+  showPhase, sentenceFor, milestoneSentence, photoSlotSeconds, parseManifest, keepClips, sentenceMinimum, yearHolds, SENTENCE_PAD,
+  type ShowManifest,
+} from './show.ts';
 
 test('showPhase', () => {
   assert.equal(showPhase({ show: 'off', status: 'live', sawWaiting: true }), 'normal');
@@ -36,4 +39,55 @@ test('photoSlotSeconds', () => {
   assert.equal(photoSlotSeconds(null), 6);
   assert.equal(photoSlotSeconds({ file: 'x', seconds: 2 }), 6);
   assert.ok(Math.abs(photoSlotSeconds({ file: 'x', seconds: 7 }) - 10.1) < 1e-9);
+});
+
+test('parseManifest', () => {
+  assert.equal(parseManifest(null), null);
+  assert.equal(parseManifest('x'), null);
+  assert.equal(parseManifest([1]), null);
+  assert.deepEqual(parseManifest({}), { music: [], milestones: {}, photos: {} });
+  assert.deepEqual(parseManifest({ music: { file: 'm.mp3', seconds: 200 }, milestones: [], photos: 'no' }),
+    { music: [{ file: 'm.mp3', seconds: 200 }], milestones: {}, photos: {} });
+  const m = parseManifest({
+    music: [{ file: 'a.mp3', seconds: 100 }, { file: '', seconds: 3 }, { file: 'b.mp3', seconds: 'x' }],
+    milestones: { 1966: { file: 'm.mp3', seconds: 4, text: 'T' }, 1969: { file: 'n.mp3' }, 1972: null },
+    photos: { p1: { file: 'p.mp3', seconds: 5, caption: 'C', text: 'T' }, p2: { file: 'q.mp3', seconds: 5 } },
+  });
+  assert.deepEqual(m, {
+    music: [{ file: 'a.mp3', seconds: 100 }],
+    milestones: { 1966: { file: 'm.mp3', seconds: 4, text: 'T' } },
+    photos: { p1: { file: 'p.mp3', seconds: 5, caption: 'C', text: 'T' } },
+  });
+});
+
+test('keepClips: only decoded clips, with their decoded length, at most two tracks', () => {
+  const m: ShowManifest = {
+    music: [{ file: 'm1', seconds: 100 }, { file: 'bad', seconds: 50 }, { file: 'm2', seconds: 100 }, { file: 'm3', seconds: 100 }],
+    milestones: { '1966': { file: 'a', seconds: 4, text: 't' }, '1969': { file: 'bad', seconds: 4, text: 't' } },
+    photos: { p1: { file: 'p1', seconds: 5, caption: 'C', text: 't' }, p2: { file: 'bad', seconds: 5, caption: 'C', text: 't' } },
+  };
+  const k = keepClips(m, f => (f === 'bad' ? null : f === 'a' ? 4.5 : 10));
+  assert.deepEqual(k.music.map(c => c.file), ['m1', 'm2']);
+  assert.deepEqual(Object.keys(k.milestones), ['1966']);
+  assert.equal(k.milestones['1966']!.seconds, 4.5);
+  assert.deepEqual(Object.keys(k.photos), ['p1']);
+  assert.equal(k.photos.p1!.caption, 'C');
+  assert.deepEqual(keepClips(m, () => null), { music: [], milestones: {}, photos: {} });
+});
+
+test('sentenceMinimum: milestone years with a sentence only', () => {
+  const m: ShowManifest = {
+    music: [],
+    milestones: { '1966': { file: 'a', seconds: 4, text: 't' }, '1967': { file: 'b', seconds: 3, text: 't' } },
+    photos: {},
+  };
+  assert.deepEqual([...sentenceMinimum(m)], [[1966, 4 + SENTENCE_PAD]]); // 1967 is no milestone
+  assert.equal(sentenceMinimum({ music: [], milestones: {}, photos: {} }).size, 0);
+});
+
+test('yearHolds: the slots of the first three photos of each year', () => {
+  const photos = [{ year: 1970, s: 6 }, { year: 1972, s: 8 }, { year: 1972, s: 6 }, { year: 1972, s: 7 }, { year: 1972, s: 100 }];
+  assert.deepEqual([...yearHolds(photos, p => p.s)], [[1970, 6], [1972, 21]]);
+  assert.deepEqual([...yearHolds(photos, () => 6)], [[1970, 6], [1972, 18]]);
+  assert.equal(yearHolds([], () => 6).size, 0);
 });

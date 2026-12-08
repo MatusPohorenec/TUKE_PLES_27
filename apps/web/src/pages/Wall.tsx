@@ -14,11 +14,17 @@
  * nothing lit or counted, only the title and the QR (also over ?view=2d); when the admin starts it, this page plays the
  * opening on that globe and the cycle goes on from there (its turns, then the flat map). A page opened after the start
  * runs as normal.
+ *
+ * Sound only with ?zvuk=1 (the LED playback PC): during the waiting picture the wall loads the music and the spoken
+ * sentences (public/audio/otvaranie, ShowAudio) and, while the browser keeps audio locked, shows a small hint (a click
+ * or key unlocks it). The ceremony then plays the music, speaks a sentence at each milestone and archive photo (each
+ * once) and holds the timeline for them; the music fades after the guests' finale. Every other opening is silent with
+ * the normal timing, and so is the ceremony when audio is still locked or nothing loaded.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ORIGIN } from '@ples/shared/constants';
+import { ARCHIVE, ORIGIN } from '@ples/shared/constants';
 import type { GlobePlace } from '@ples/shared';
-import type { WallScene } from '../globe/core.ts';
+import { FINALE_SECONDS, type WallScene } from '../globe/core.ts';
 import { MapScene } from '../globe/map2d.ts';
 import { GlobeScene } from '../globe/scene.ts';
 import { CROSSFADE_MS, useGlobeScene, type View } from '../globe/useGlobeScene.ts';
@@ -32,6 +38,10 @@ import { Starfield } from '../components/Starfield.tsx';
 import { useGlobeData } from '../lib/useGlobeData.ts';
 import { useGuests } from '../lib/useGuests.ts';
 import { useShow } from '../lib/useShow.ts';
+import {
+  keepClips, milestoneSentence, parseManifest, photoSlotSeconds, sentenceFor, sentenceMinimum, type ShowClip, type ShowManifest,
+} from '../lib/show.ts';
+import { ShowAudio } from '../lib/showAudio.ts';
 import { holdsOf, useArchive, type ReadyArchivePhoto } from '../lib/useArchive.ts';
 import { plural } from '../lib/format.ts';
 import { Link, kioskMode, queryParam, useVenue } from '../lib/router.tsx';
@@ -66,6 +76,12 @@ function cycleTiming() {
   const hold = Number(queryParam('hold')), turns = Number(queryParam('turns'));
   return { ...base, ...(hold > 0 ? { holdMs: hold * 60_000 } : {}), ...(turns > 0 ? { turns } : {}) };
 }
+
+/** The folder of the ceremony's audio files and its manifest (apps/web/public/audio/otvaranie). */
+const AUDIO_BASE = `${import.meta.env.BASE_URL}audio/otvaranie/`;
+/** Seconds the ceremony's music fades out after the guests' finale. */
+const MUSIC_FADE_S = 3;
+const NO_MINIMUM: ReadonlyMap<number, number> = new Map();
 
 /** Screen boxes of the elements that exist and have a size (hidden panels on narrow screens have none). */
 function boxesOf(selectors: string[]): Box[] {
@@ -126,6 +142,33 @@ export default function Wall() {
   const reloadArchive = useRef(archive.reload);
   reloadArchive.current = archive.reload;
 
+  // the ceremony's sound (?zvuk=1 only): loaded during the waiting picture; `ceremony` is set while the narrated
+  // opening runs (the clips that decoded, planned into its timing), `played` keeps every clip to once per ceremony
+  const sound = queryParam('zvuk') === '1';
+  const audio = useRef<ShowAudio | null>(null);
+  const manifest = useRef<ShowManifest | null>(null);
+  const [audioRunning, setAudioRunning] = useState(false);
+  const ceremony = useRef<{ audio: ShowAudio; m: ShowManifest } | null>(null);
+  const played = useRef(new Set<string>());
+  /** the next opening is the ceremony (set by the waiting picture, taken by the opening) */
+  const ceremonyNext = useRef(false);
+  // read by the opening when it starts (a later change of phase, e.g. to closed, must not restart it)
+  const phase = useRef(showInfo.phase);
+  phase.current = showInfo.phase;
+  /** a photo's slot in the running opening (as its holds were planned): undefined = ARCHIVE.photoSeconds */
+  const openingSlot = useRef<((p: ReadyArchivePhoto) => number) | undefined>(undefined);
+  const sayOnce = useCallback((key: string, clip: ShowClip | null) => {
+    const c = ceremony.current;
+    if (!c || !clip || played.current.has(key)) return;
+    played.current.add(key);
+    c.audio.say(clip);
+  }, []);
+  const archiveSlot = useCallback((p: ReadyArchivePhoto) => openingSlot.current?.(p) ?? ARCHIVE.photoSeconds, []);
+  const archiveShown = useCallback((p: ReadyArchivePhoto) => {
+    const c = ceremony.current;
+    if (c) sayOnce(`photo:${p.id}`, sentenceFor(c.m, p));
+  }, [sayOnce]);
+
   // the opening runs through the years; a milestone stays readable for a few seconds after its year
   const [year, setYear] = useState<{ year: number; milestone: string | null } | null>(null);
   const shownYear = useRef<{ year: number; milestone: string | null }>({ year: 0, milestone: null });
@@ -133,12 +176,14 @@ export default function Wall() {
   const onYear = useCallback((y: number | null, milestone: string | null) => {
     if (y === null) { setYear(null); return; }
     if (milestone) {
+      const c = ceremony.current;
+      if (c) sayOnce(`milestone:${y}`, milestoneSentence(c.m, y));
       clearTimeout(milestoneTimer.current);
       milestoneTimer.current = window.setTimeout(() => setYear(v => v && { ...v, milestone: null }), 3200);
     }
     // the milestone keeps its own year in front, because the counter runs on while it is shown
     setYear(v => ({ year: y, milestone: milestone ? `${y} · ${milestone}` : v?.milestone ?? null }));
-  }, []);
+  }, [sayOnce]);
   useEffect(() => () => clearTimeout(milestoneTimer.current), []);
   if (year) shownYear.current = year; // keeps the last year on screen while it fades out
   // after the fade the year leaves the layout, so the counters (and the cards' free space) are as before
@@ -155,6 +200,11 @@ export default function Wall() {
     if (!waiting) return;
     switched.current = false;
     setCycleView('3d');
+    // a rehearsal („Pripraviť znova"): silence, and the next start speaks everything again
+    audio.current?.stop();
+    ceremony.current = null;
+    played.current.clear();
+    ceremonyNext.current = true;
     void reloadArchive.current(); // the waiting may last a while: the ceremony gets the archive as it is by then
   }, [waiting]);
   useEffect(() => {
@@ -167,16 +217,75 @@ export default function Wall() {
   }, [waiting, scene, guestScene, onYear]);
   useEffect(() => { if (scene instanceof GlobeScene) scene.setWaiting(waiting); }, [scene, waiting]);
 
+  // ?zvuk=1: the audio is decoded during the waiting picture (once per page), so the start loads nothing
+  useEffect(() => {
+    if (!sound || !waiting || audio.current) return;
+    const a = new ShowAudio();
+    audio.current = a;
+    a.onState = () => setAudioRunning(a.unlocked());
+    setAudioRunning(a.unlocked());
+    fetch(`${AUDIO_BASE}manifest.json`, { cache: 'no-cache' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(json => {
+        const m = parseManifest(json);
+        if (!m || audio.current !== a) return;
+        manifest.current = m;
+        return a.load(AUDIO_BASE, m);
+      })
+      .catch(() => {}); // no manifest: the ceremony runs silent
+  }, [sound, waiting]);
+  useEffect(() => () => { audio.current?.close(); audio.current = null; }, []);
+  // Chrome without the autoplay flag: a click or key on the wall during the waiting picture unlocks the sound
+  useEffect(() => {
+    if (!sound || !waiting) return;
+    const unlock = () => audio.current?.unlock();
+    addEventListener('pointerdown', unlock);
+    addEventListener('keydown', unlock);
+    return () => { removeEventListener('pointerdown', unlock); removeEventListener('keydown', unlock); };
+  }, [sound, waiting]);
+
   useEffect(() => {
     if (!scene || !data || !archive.settled || !showInfo.known || waiting) return;
     scene.onCoopChange = setVisible;
     scene.onYear = onYear;
     openingArchive.current = archivePhotos.current;
-    scene.setYearHolds(holdsOf(openingArchive.current));
+    // the ceremony with sound: the clips that decoded set its timing (a year waits for its sentence, a photo stays up
+    // for its sentence); any other opening, or no sound, keeps the normal timing
+    const isCeremony = ceremonyNext.current && phase.current === 'ceremony';
+    ceremonyNext.current = false;
+    const a = isCeremony && sound ? audio.current : null;
+    const m = a?.unlocked() && manifest.current ? keepClips(manifest.current, f => a.decoded(f)) : null;
+    ceremony.current = a && m ? { audio: a, m } : null;
+    openingSlot.current = m ? p => photoSlotSeconds(sentenceFor(m, p)) : undefined;
+    scene.setYearHolds(holdsOf(openingArchive.current, openingSlot.current));
+    scene.setYearMinimum(m ? sentenceMinimum(m) : NO_MINIMUM);
+    if (a && m) a.startMusic();
     // after a change of scene the opening waits for the cross-fade, and the flat map first flies in to Košice
     const flat = scene instanceof MapScene;
     scene.setCooperation(data.places, switched.current ? { reveal: true, delay: flat ? 4 : 2.4, zoomIn: flat } : { reveal: true });
-  }, [scene, data, onYear, archive.settled, showInfo.known, waiting]);
+    if (!a || !m) return;
+    // the music fades out after the guests' finale; the ceremony ends with it
+    let cancelled = false;
+    const timers = new Set<number>();
+    const sleep = (ms: number) => new Promise<void>(resolve => {
+      const id = window.setTimeout(() => { timers.delete(id); resolve(); }, ms);
+      timers.add(id);
+    });
+    (async () => {
+      while (!cancelled && scene.revealing()) await sleep(250);
+      await sleep(FINALE_SECONDS * 1000);
+      if (cancelled) return;
+      a.fadeOut(MUSIC_FADE_S);
+      await sleep(MUSIC_FADE_S * 1000);
+      if (!cancelled && ceremony.current?.audio === a) ceremony.current = null;
+    })();
+    return () => {
+      cancelled = true;
+      for (const id of timers) clearTimeout(id);
+      // the opening was replaced (or the waiting picture is back): no sound runs on into the next one
+      if (ceremony.current?.audio === a) { a.fadeOut(1); ceremony.current = null; }
+    };
+  }, [scene, data, onYear, archive.settled, showInfo.known, waiting, sound]);
 
   // the cycle: opening, hold (the map: a while; the globe: a few turns), the lights go out, the other view
   useEffect(() => {
@@ -321,7 +430,9 @@ export default function Wall() {
       <div className="globe-host" ref={ref} />
       {!kiosk && <GlobeTooltip scene={scene} host={ref.current} />}
       {!waiting && <PlaceSpotlight scene={scene} obstacles={obstacles} stage={stage} />}
-      {archiveOn && !waiting && <ArchiveMoments scene={scene} photos={openingArchive} stage={stage} obstacles={obstacles} />}
+      {archiveOn && !waiting && (
+        <ArchiveMoments scene={scene} photos={openingArchive} stage={stage} obstacles={obstacles} slotOf={archiveSlot} onShown={archiveShown} />
+      )}
       {photos && !waiting && <PhotoMoments scene={scene} slug={slug} feed={guests.photos} stage={stage} obstacles={obstacles} venue={venue} />}
 
       <header className="wall-title title-block" ref={titleRef}>
@@ -378,6 +489,7 @@ export default function Wall() {
           <button type="button" className="chip wall-replay" aria-label="Znova" onClick={() => scene?.replay()}>↻ <span>Znova (R)</span></button>
         </nav>
       )}
+      {sound && waiting && !audioRunning && <p className="wall-sound-hint">Zvuk: klikni na stenu</p>}
       {error && !data && <p className="wall-error error">{error}</p>}
     </div>
   );

@@ -1,5 +1,5 @@
 /** Pure logic of the ceremonial opening (waiting picture, then one narrated opening). No DOM, tested in show.test.ts. */
-import { ARCHIVE, type EventStatus, type ShowState } from '@ples/shared/constants';
+import { ARCHIVE, MILESTONES, type EventStatus, type ShowState } from '@ples/shared/constants';
 
 export type ShowPhase = 'normal' | 'waiting' | 'ceremony';
 
@@ -37,4 +37,83 @@ export function photoSlotSeconds(sentence: ShowClip | null): number {
   if (!sentence) return ARCHIVE.photoSeconds;
   return Math.max(ARCHIVE.photoSeconds,
     (ARCHIVE.enterMs + ARCHIVE.leaveMs) / 1000 + sentence.seconds + SENTENCE_PAD + ARCHIVE.gapMs / 1000);
+}
+
+/** At most this many music tracks are played (the second crossfades in before the first ends). */
+export const MAX_TRACKS = 2;
+
+function clipOf(v: unknown): ShowClip | null {
+  if (!v || typeof v !== 'object') return null;
+  const { file, seconds } = v as Record<string, unknown>;
+  return typeof file === 'string' && file && typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0
+    ? { file, seconds } : null;
+}
+const textOf = (v: unknown, key: string) => {
+  const t = (v as Record<string, unknown>)[key];
+  return typeof t === 'string' ? t : '';
+};
+
+/**
+ * The fetched manifest.json, checked: entries without a file name or a length are left out, a missing part is empty
+ * (music may also be one clip instead of a list). null if it is no object at all, so lookups never throw.
+ */
+export function parseManifest(json: unknown): ShowManifest | null {
+  if (!json || typeof json !== 'object' || Array.isArray(json)) return null;
+  const raw = json as Record<string, unknown>;
+  const list = Array.isArray(raw.music) ? raw.music : raw.music ? [raw.music] : [];
+  const music = list.map(clipOf).filter((c): c is ShowClip => c !== null);
+  const entries = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.entries(v) : []);
+  const milestones: ShowManifest['milestones'] = {};
+  for (const [year, v] of entries(raw.milestones)) {
+    const c = clipOf(v);
+    if (c) milestones[year] = { ...c, text: textOf(v, 'text') };
+  }
+  const photos: ShowManifest['photos'] = {};
+  for (const [id, v] of entries(raw.photos)) {
+    const c = clipOf(v);
+    const caption = c && (v as Record<string, unknown>).caption;
+    if (c && typeof caption === 'string') photos[id] = { ...c, caption, text: textOf(v, 'text') };
+  }
+  return { music, milestones, photos };
+}
+
+/**
+ * Only the clips that actually decoded, each with its decoded length (durationOf: seconds, or null when the file is
+ * missing or broken), and at most MAX_TRACKS music tracks. The timing is planned from this, so a failed sentence
+ * leaves its year or photo with the normal silent timing.
+ */
+export function keepClips(m: ShowManifest, durationOf: (file: string) => number | null): ShowManifest {
+  const keep = <T extends ShowClip>(c: T): T | null => {
+    const seconds = durationOf(c.file);
+    return seconds !== null && seconds > 0 ? { ...c, seconds } : null;
+  };
+  const pick = <T extends ShowClip>(r: Record<string, T>) =>
+    Object.fromEntries(Object.entries(r).flatMap(([k, c]) => { const k2 = keep(c); return k2 ? [[k, k2]] : []; })) as Record<string, T>;
+  return {
+    music: m.music.map(keep).filter((c): c is ShowClip => c !== null).slice(0, MAX_TRACKS),
+    milestones: pick(m.milestones),
+    photos: pick(m.photos),
+  };
+}
+
+/** Seconds the places' part of each milestone year lasts at least: its sentence and a pause (planYears' minimum). */
+export function sentenceMinimum(m: ShowManifest): Map<number, number> {
+  const minimum = new Map<number, number>();
+  for (const { year } of MILESTONES) {
+    const s = milestoneSentence(m, year);
+    if (s) minimum.set(year, s.seconds + SENTENCE_PAD);
+  }
+  return minimum;
+}
+
+/** Seconds the timeline holds per year for its archive photos: the slots of the first ARCHIVE.perYear photos. */
+export function yearHolds<T extends { year: number }>(photos: readonly T[], slot: (p: T) => number): Map<number, number> {
+  const counts = new Map<number, number>();
+  const holds = new Map<number, number>();
+  for (const p of photos) {
+    const n = counts.get(p.year) ?? 0;
+    counts.set(p.year, n + 1);
+    if (n < ARCHIVE.perYear) holds.set(p.year, (holds.get(p.year) ?? 0) + slot(p));
+  }
+  return holds;
 }
