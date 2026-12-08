@@ -12,6 +12,7 @@ import { DoubleSide, MeshBasicMaterial, SRGBColorSpace } from 'three';
 import { CATEGORY_GROUPS, MILESTONES, ORIGIN, TUKE_FOUNDED, type GroupCode } from '@ples/shared/constants';
 import type { GlobePlace } from '@ples/shared';
 import { DEATH_FADE, type ArcLayer } from './arcs.ts';
+import { beamSeconds, planYears, type YearSlot } from './timeline.ts';
 import type { PlacedStar, StarLayer } from './stars.ts';
 
 export const GROUP_COLOR = Object.fromEntries(CATEGORY_GROUPS.map(g => [g.code, g.color])) as Record<GroupCode, string>;
@@ -36,8 +37,7 @@ interface Country { material: MeshBasicMaterial; shown: Look; from: Look; to: Lo
 
 /** The clock of the arc and star shaders, in seconds. */
 export const seconds = () => performance.now() / 1000;
-/** Seconds a beam needs from Košice to a place. */
-export const beamSeconds = (km: number) => 0.6 + km / 8000;
+export { beamSeconds } from './timeline.ts';
 /** Seconds from the launch of a guest light to its landing. */
 export const GUEST_LANDING = 1.82;
 /** One round of the steady light on a guest arc (arcs.ts: 4 × 3 × travel): spreads the pulses of the guest places. */
@@ -47,13 +47,8 @@ const spread = (key: string) => ([...key].reduce((h, c) => (h * 31 + c.charCodeA
 
 const REVEAL_DELAY = 0.8; // s before the first beam leaves Košice
 const REVEAL_SPAN = 24; // s over which the beams leave, nearest places first (when the places have no years)
-// the timeline: every year from the founding to today gets its moment, longer when more places light up in it
-const YEAR_EMPTY = 0.09; // s for a year without new places
-const YEAR_BASE = 0.16; // s for a year with new places …
-const YEAR_PER_PLACE = 0.018; // … plus this per place
-const YEAR_MAX = 1.6; // s at most for one year
-const MILESTONE_HOLD = 2.4; // s at least for a year with a milestone, so it can be read (they follow each other 1966–1991)
-const LAUNCH_WINDOW = 3; // a beam leaves at most this many years before the year it lands in (the years before stretch)
+// the timeline (timeline.ts): every year from the founding to today gets its moment, longer when more places light up
+// in it, and a year with archive photos holds for them
 const YEAR_AFTER = 3; // s the last year stays on screen after the last light has landed
 const COUNTRY_FADE = 0.8; // s for a country to light up
 const NOTIFY_MS = 150; // the counters follow the landings at most this often
@@ -99,7 +94,11 @@ export abstract class WallScene {
   private lookSets = { main: new Set<string>(), other: new Set<string>() };
   private countriesFading = false;
   /** the timeline: when each year starts and ends, in seconds of the shader clock */
-  private years: { year: number; start: number; end: number }[] = [];
+  private years: YearSlot[] = [];
+  /** seconds of archive photos per year, for the next opening (setYearHolds) */
+  private holds: ReadonlyMap<number, number> = new Map();
+  /** years of this opening whose archive photos have started (onHold fired) */
+  private held = new Set<number>();
   private shownYear: number | null = null;
   private frame = 0;
   /** while the lights go out (fadeOut): when the star of each place in this.coop goes out; null otherwise */
@@ -115,6 +114,8 @@ export abstract class WallScene {
   onCoopChange?: (visible: GlobePlace[]) => void;
   /** Called when the timeline moves to another year; null when the timeline is over. */
   onYear?: (year: number | null, milestone: string | null) => void;
+  /** The opening holds at this year for its archive photos now (once per year and opening). */
+  onHold?: (year: number) => void;
 
   // ---------------------------------------------------------------- what a map provides
 
@@ -199,6 +200,7 @@ export abstract class WallScene {
     const t = seconds();
     this.timing.clear();
     this.years = [];
+    this.held.clear();
     const wasDark = this.deathAt !== null;
     this.deathAt = null;
     this.arcDeath.clear();
@@ -210,24 +212,11 @@ export abstract class WallScene {
       const yearOf = (p: GlobePlace) => Math.min(last, Math.max(TUKE_FOUNDED, p.since ?? last));
       const perYear = new Map<number, GlobePlace[]>();
       for (const p of byDistance) perYear.set(yearOf(p), [...(perYear.get(yearOf(p)) ?? []), p]); // nearest first within a year
-      const milestones = new Set(MILESTONES.map(m => m.year));
-      let at = t + delay;
-      for (let year = TUKE_FOUNDED; year <= last; year++) {
-        const list = perYear.get(year) ?? [];
-        let length = list.length ? Math.min(YEAR_MAX, YEAR_BASE + YEAR_PER_PLACE * list.length) : YEAR_EMPTY;
-        if (milestones.has(year)) length = Math.max(length, MILESTONE_HOLD);
-        if (list.length && this.years.length) {
-          // a far beam would leave decades early in the quiet years: hold the previous year until it may leave
-          const earliest = this.years[Math.max(0, this.years.length - LAUNCH_WINDOW)]!.start;
-          let start = at;
-          list.forEach((p, i) => { start = Math.max(start, earliest + beamSeconds(p.distanceKm) - (length * (i + 0.5)) / list.length); });
-          this.years.at(-1)!.end = start;
-          at = start;
-        }
-        list.forEach((p, i) => land.set(p.id, at + (length * (i + 0.5)) / list.length)); // the beam lands within its year
-        this.years.push({ year, start: at, end: at + length });
-        at += length;
-      }
+      const planned = planYears({
+        start: t + delay, first: TUKE_FOUNDED, last, perYear, milestones: new Set(MILESTONES.map(m => m.year)), holds: this.holds,
+      });
+      this.years = planned.years;
+      for (const [id, at] of planned.land) land.set(id, at);
     } else if (reveal) {
       byDistance.forEach((p, i) => land.set(p.id, t + delay + (REVEAL_SPAN * i) / Math.max(1, byDistance.length - 1) + beamSeconds(p.distanceKm)));
     }
@@ -253,6 +242,9 @@ export abstract class WallScene {
   }
 
   replay(): void { this.setCooperation(this.coop, { reveal: true }); }
+
+  /** Seconds of archive photos per year: the next opening holds at those years (after their places have landed). */
+  setYearHolds(holds: ReadonlyMap<number, number>): void { this.holds = holds; }
 
   /**
    * The lights go out, the timeline running backwards: the newest cooperation first, the oldest last (Košice's own
@@ -337,7 +329,13 @@ export abstract class WallScene {
     if (!this.years.length) return;
     const lastYear = this.years.at(-1)!;
     let year: number | null = this.years[0]!.year;
-    for (const y of this.years) if (t >= y.start) year = y.year;
+    for (const y of this.years) {
+      if (t >= y.start) year = y.year;
+      if (y.holdAt !== null && t >= y.holdAt && t < y.end && !this.held.has(y.year)) {
+        this.held.add(y.year);
+        this.onHold?.(y.year);
+      }
+    }
     if (!this.revealing() && t > Math.max(lastYear.end, this.landAt.at(-1) ?? 0) + YEAR_AFTER) {
       year = null;
       this.years = []; // done
