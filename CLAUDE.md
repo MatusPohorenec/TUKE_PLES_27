@@ -440,7 +440,7 @@ people (Facebook groups, TASR) need their author's permission first. Candidates:
   opening (the guest's photo came after it); `?cycle=fast` 2D → 3D, a photo hidden during 2D gone from the 3D opening;
   long tasks only at the view switch (WebGL, as before); archive request hanging → the opening after 5.1 s, no holds;
   the admin card at 375 px and 1280 px (add, edit, replace, reorder, hide, delete, switch, the lobby's own empty card).
-  Not yet on production (needs migration 0005 on both TUKE databases with the user's OK, then both zips).
+  Deployed 2026-12-08 (section „Open questions").
 
 ## The wall (/) – behaviour as built
 
@@ -763,10 +763,18 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
 
 ## Open questions / next
 
-- Archive photos: merge `archivne-fotky` to main (the user's call); deploy = tag `pred-archivom`, read-only counts of
-  both TUKE databases, migration 0005 on both (`-- --env .env.tuke`, + `--venue vestibul`; no seed), counts again,
-  both zips. Live attendance data must survive (0005 is additive). Then the user uploads the photos in /admin
-  (TUKE's own first; others after their authors agree) and watches the opening's length (+X s in the card).
+- Production: web + API b96d03d since 2026-12-08 (archive photos; merged to main, tag `pred-archivom` = 2b0220e =
+  before). With the user's OK migration 0005 ran on both TUKE databases; read-only counts before/after identical
+  (ball: 6 attendances, 0 lights/photos/feedback, 111 audit rows, „Pred plesom" + photos auto; lobby: empty, draft,
+  5 audit rows), archive_photos empty, archive_on 1 in both. The old API 8790f46 ran on the migrated databases until
+  the upload. Verified: health and /build.txt b96d03d with both databases up; /events/ples-2027/archive 200
+  `{on:true, photos:[]}` with CORS; the event carries `archive: true`; preflight 204; /admin/archive and /admin/me
+  401; unknown archive JPEG 404; the lobby's archive 404 like its event (switched off); the served Admin and Wall
+  chunks are byte-identical to the build. Next: the user uploads the archive photos in /admin (TUKE's own first;
+  others after their authors agree) and watches the opening's length (+X s in the card).
+  Deferred minors from the final review (2026-12-08): a transient DB error in GET /archive is cached 10 s as empty;
+  years past the timeline counted in +X s; the JPEG route ignores ?v; an interrupted play() leaves a pending
+  promise; archive_edit audit rows store caption/credit; the admin count includes hidden photos.
 
 - Guests' photos (section above) deployed 2026-10-28: migration 0004 on both TUKE databases with the user's OK (read-only
   check: 0001–0004 recorded, ples-2027 open + photo_mode review, vestibul draft + review, dbo.photos empty; the old API
@@ -789,7 +797,7 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   valid admin session (pane) and „Pred plesom" srdcom.tuke.sk → /onboarding, /mapa → teaser; /admin shows „Náhľad
   stránky" (/?kiosk=0&nahlad=1, new tab); the preview shows the wall with the bar and the golden pill, /?nahlad=1 the
   kiosk wall without pill or comment button, /mapa the map with the pill; „Ukončiť náhľad" → teaser, / → /onboarding.
-- Production: web + API 8790f46 since 2026-12-08 (the API logs rejected writes and server errors, iisnode.yml keeps
+- Before: web + API 8790f46 since 2026-12-08 (the API logs rejected writes and server errors, iisnode.yml keeps
   the logs longer; the web code is the same as ac3b319). Verified: health and /build.txt 8790f46 with both databases
   up, gate `onboarding` with CORS, preflight 204, /admin/me 401, /onboarding/ 200 with the same assets; one invalid
   attendance (`{}` → 400, nothing stored: still 6 confirmations) wrote `[api] … 400 POST
