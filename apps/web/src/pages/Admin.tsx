@@ -229,6 +229,7 @@ function ClearLights({ venue, event, count, onDone }: { venue: Venue; event: Eve
   const [message, setMessage] = useState('');
   const allowed = event?.status === 'draft' || event?.status === 'open';
   useEffect(() => { if (!allowed) setAsking(false); }, [allowed]);
+  // the reason only once the event is known (not while /admin is still loading it)
   const clear = async () => {
     setAsking(false);
     setBusy(true);
@@ -243,7 +244,7 @@ function ClearLights({ venue, event, count, onDone }: { venue: Venue; event: Eve
     }
   };
   return (
-    <div className="admin-night">
+    <div className="admin-night admin-clear">
       {asking ? (
         <div className="admin-photo-actions admin-night-ask" role="group" aria-label="Zmazať všetky svetlá">
           <span className="small">Zmazať všetky svetlá hostí ({count >= 100 ? '100 a viac' : count}) aj s fotkami k nim? Nedá sa to vrátiť.</span>
@@ -253,7 +254,7 @@ function ClearLights({ venue, event, count, onDone }: { venue: Venue; event: Eve
       ) : (
         <button className="button ghost" type="button" disabled={!allowed || !count || busy} onClick={() => { setMessage(''); setAsking(true); }}>Zmazať všetky svetlá</button>
       )}
-      {!allowed && (
+      {event && !allowed && (
         <p className="muted small">
           {venue.key === 'ples' ? 'Svetlá sa dajú zmazať len v stave Pred plesom, keď ich hostia nemôžu posielať.' : 'Svetlá sa dajú zmazať, len keď je vestibul Vypnutý alebo Pripravený.'}
         </p>
