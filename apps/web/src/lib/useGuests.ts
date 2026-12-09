@@ -13,7 +13,7 @@ import type { EventInfo, LivePin, LiveTotals, PhotoFeed } from '@ples/shared';
 import type { WallScene } from '../globe/core.ts';
 import { api } from './api.ts';
 import { usePoll } from './usePoll.ts';
-import { eventFromSummary } from './feed.ts';
+import { eventFromSummary, switchedOff } from './feed.ts';
 
 /** Same place = same star; summary and live feed both carry the place coordinates. */
 export const pinKey = (p: { countryCode: string; lat: number; lon: number }) => `${p.countryCode}:${p.lat.toFixed(2)},${p.lon.toFixed(2)}`;
@@ -108,6 +108,8 @@ export function useGuests(scene: WallScene | null, slug: string, { intervalMs = 
     } catch (err) {
       // 503 = no database yet: the cooperation globe keeps running without guest lights
       setAvailable(false);
+      // 404 = the event is switched off: a state, not an outage, so the poll keeps its pace (switchedOff)
+      if (switchedOff(err)) return;
       throw err;
     }
   }, intervalMs, feedWithoutScene || Boolean(scene), feedWithoutScene ? scene : undefined);

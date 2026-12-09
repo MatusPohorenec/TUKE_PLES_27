@@ -18,6 +18,7 @@ import { previewHref, refreshGate } from '../lib/gate.ts';
 import { Link, useVenue } from '../lib/router.tsx';
 import { startedAtLabel } from '../lib/show.ts';
 import { venueHref } from '../lib/venue.ts';
+import { writeGuard } from '../lib/writes.ts';
 import './admin.css';
 
 /** The lobby's status as the operator's switch (gateOf in packages/shared decides what visitors see); the ball has the night machine (NightCard). */
@@ -100,8 +101,9 @@ function Login({ onDone }: { onDone: () => void }) {
   );
 }
 
-// The walls poll /live every 2 s and the API drops its cache on the PATCH, so 6 s lets every wall see `waiting` and start
-// loading the sound before the start; a start that a wall never saw as `waiting` plays no ceremony there.
+// The walls poll /live every 2 s (also while the ball is „Vypnuté": its 404 does not slow the poll down, feed.ts
+// switchedOff) and the API drops its cache on the PATCH, so 6 s lets every wall see `waiting` and start loading the
+// sound before the start; a start that a wall never saw as `waiting` plays no ceremony there.
 const SHOW_SETTLE_MS = 6000;
 
 /** The night's states in a row; the rehearsal shows in place of „Pred plesom". */
@@ -212,18 +214,22 @@ function Console({ venue }: { venue: Venue }) {
   const [error, setError] = useState('');
   const [code, setCode] = useState('');
 
+  // a write's answer is newer than any reload still on its way: such a reload must not show the old event again
+  const writes = useRef(writeGuard());
   const load = useCallback(() => {
+    const fresh = writes.current.read();
     Promise.all([
       api.admin.event(venue.event), api.admin.pins(), api.admin.feedback(),
       venue.onboarding ? api.admin.attendees() : Promise.resolve({ attendees: [] }),
     ])
-      .then(([e, p, f, a]) => { setEvent(e); setPins(p.pins); setFeedback(f.feedback); setAttendees(a.attendees); setError(''); })
+      .then(([e, p, f, a]) => { if (fresh()) setEvent(e); setPins(p.pins); setFeedback(f.feedback); setAttendees(a.attendees); setError(''); })
       .catch(err => setError((err as Error).message));
   }, [venue.event, venue.onboarding]);
   useEffect(() => { load(); const t = window.setInterval(load, 10_000); return () => clearInterval(t); }, [load]);
 
+  const wrote = useCallback((e: EventInfo) => { writes.current.wrote(); setEvent(e); }, []);
   const patch = async (p: Parameters<typeof api.admin.patchEvent>[1]) => {
-    try { setEvent(await api.admin.patchEvent(venue.event, p)); } catch (err) { setError((err as Error).message); }
+    try { wrote(await api.admin.patchEvent(venue.event, p)); } catch (err) { setError((err as Error).message); }
   };
   const removeAttendee = async (a: AdminAttendee) => {
     if (!confirm(`Zmazať potvrdenie účasti: ${a.name}${a.companion ? ` (aj s doprovodom ${a.companion})` : ''}?`)) return;
@@ -237,7 +243,7 @@ function Console({ venue }: { venue: Venue }) {
       <section className="admin-card admin-wide">
         <h2>{venue.key === 'ples' ? 'Stav plesu' : 'Stav vestibulu'}</h2>
         {venue.key === 'ples' ? (
-          event && <NightCard slug={venue.event} event={event} onEvent={setEvent} reload={load} />
+          event && <NightCard slug={venue.event} event={event} onEvent={wrote} reload={load} />
         ) : (
           <>
             <div className="join-options">
@@ -254,7 +260,7 @@ function Console({ venue }: { venue: Venue }) {
             <span>
               Otvorí v novej karte stenu a všetky stránky ako {venue.key === 'ples' ? 'počas plesu' : 'po zapnutí'}. Vidíš to len ty
               a len v tej karte, hostia stále vidia stav nastavený vyššie. {venue.key === 'ples'
-                ? 'PC pri LED stene: prihlás sa na ňom v deň plesu (prihlásenie platí 12 hodín) a otvor /?nahlad=1&zvuk=1, stena ukáže čakací obraz a po „Ples práve začína“ otvorenie so zvukom.'
+                ? 'PC pri LED stene: prihlás sa na ňom až popoludní v deň plesu (prihlásenie platí 12 hodín a musí vydržať do začiatku plesu) a otvor /?nahlad=1&zvuk=1, stena ukáže čakací obraz a po „Ples práve začína“ otvorenie so zvukom.'
                 : `Skúška na LED stene: prihlás sa na jej PC a otvor ${venue.prefix}/?nahlad=1.`}
             </span>
           </p>
