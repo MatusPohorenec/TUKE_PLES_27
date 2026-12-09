@@ -1121,16 +1121,18 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   tag `pred-automatom` = 9fee15f = before) and the user uploaded 79a851d: verified on production (section „Open
   questions"); the cheat sheet „Stavy plesu TUKE" republished for it. Then the first „Skúška otvorenia" on
   production: silent for the user, with sound in the user's Chrome (section „Open questions"). It showed the music
-  fading early without guest lights: fixed with `finaleSeconds` (the music keeps the finale's 7.82 s).
+  fading early without guest lights: fixed with `finaleSeconds` (the music keeps the finale's 7.82 s). 43d1db9
+  (web only) uploaded by the user and verified the same day (the „Production" bullet in „Open questions").
 
 ## Open questions / next
 
-- Night state machine (section above): deployed 2026-12-09 (web + API 79a851d, the „Production" bullet below); the
-  cheat sheet „Stavy plesu TUKE" republished (its footer names 79a851d; source .data/stavy-plesu.html). First steps on
-  production 2026-12-09: „Skúška otvorenia" and „Pripraviť znova" (the user's own tries, then Claude's in the user's
-  Chrome at the user's request; the next bullet); the start, close, back, reopen and off not yet (each shows to
-  guests). Organisers: no step closes the confirmations while staying „Pred plesom" (only „Vypnúť" does, and then
-  guests see the teaser); add one if they want the confirmations closed some days before the ball.
+- Night state machine (section above): deployed 2026-12-09 (web + API 79a851d; the web is 43d1db9 since that
+  afternoon, the „Production" bullet below); the cheat sheet „Stavy plesu TUKE" republished (its footer names
+  79a851d; source .data/stavy-plesu.html). First steps on production 2026-12-09: „Skúška otvorenia" and
+  „Pripraviť znova" (the user's own tries, then Claude's in the user's Chrome at the user's request; the next
+  bullet); the start, close, back, reopen and off not yet (each shows to guests). Organisers: no step closes the
+  confirmations while staying „Pred plesom" (only „Vypnúť" does, and then guests see the teaser); add one if they
+  want the confirmations closed some days before the ball.
 - Ceremonial opening: deployed 2026-12-09 (web + API 2dc62ca, the „Production" bullet below). Since the night state
   machine the waiting picture belongs to „Pred plesom" (visitors get only /onboarding; the waiting picture shows only in
   the admin preview) and „Ples práve začína" opens the ball and the show in one step. The LED PC setup (README
@@ -1155,7 +1157,8 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   361.76 s), cutting its final chord (≈ 361.0 s), and at the ball's start there will usually be no lights yet. Fixed
   the same day: with the music the finale lasts its 7.82 s also when nobody flies in (`finaleSeconds` in show.ts,
   tested). Checked locally in headless Chrome (`/?nahlad=1&zvuk=1&archive=0`, no lights, the 12 sentences): the fade
-  began 7.90 s after the ceremony's end (QR back at 168.3 s, fade at 176.2 s after the music started).
+  began 7.90 s after the ceremony's end (QR back at 168.3 s, fade at 176.2 s after the music started). On
+  production since web 43d1db9 (2026-12-09); not heard there yet (it needs a rehearsal with sound, ~6 min).
   Feedback round 1 + 1b verified 2026-12-08 in a recording of the whole ceremony (video v2: local, a scratch build of
   fb2c43f, the 26 production archive photos copied into ples_dev, page clock slowed to 0.4): the waiting picture with
   the QR; from the start no QR and, during the intro, no counters; the 38 clips each once (the intro 3.00 s after the
@@ -1188,7 +1191,15 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   clips each once, the last sentence ended at 350.27 s; the QR and the guests' counter fade in at 353.9–354.7 s with
   the guests' finale; the fade ramp at 361.76 s (as in v3). (The first take stopped at +305 s: the recorder sent its
   whole growing camera log in one message once a minute and the connection closed; the wall ran smoothly.)
-- Production: web + API 79a851d since 2026-12-09 (the night state machine; tag `pred-automatom` = 9fee15f = before;
+- Production: web 43d1db9 + API 79a851d since 2026-12-09 afternoon (web only: the ceremony's music keeps the
+  guests' finale also without guest lights, `finaleSeconds`; the API code is unchanged). Verified after the upload:
+  /build.txt 43d1db9, health 79a851d with both databases up; every index.html and asset of the web (42 files) and
+  the 40 files of /audio/otvaranie (manifest + 39 MP3s, 10.2 MB, `application/json` / `audio/mpeg`) byte-identical
+  to the build; the 26 photos of the public /archive match the manifest (no photo silent); the ball's gate
+  `onboarding` (status open) with CORS and no-store, its event and /live `show: 'waiting'`, `showStartedAt: null`,
+  0 lights; the lobby `off`; preflight 204, /admin/me 401; /onboarding 301 → /onboarding/ 200. State: „Pred
+  plesom", show `waiting`.
+- Before: web + API 79a851d since 2026-12-09 (the night state machine; tag `pred-automatom` = 9fee15f = before;
   no migration). Verified after the upload: health and /build.txt 79a851d with both databases up; the ball's gate
   `onboarding` (status open), its event and /live `show: 'waiting'`, `showStartedAt: null` (night state „Pred
   plesom"), 0 lights; the lobby `off` (draft); CORS on /gate, preflights 204 for PATCH /admin/events and POST
