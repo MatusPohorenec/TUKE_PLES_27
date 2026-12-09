@@ -161,8 +161,8 @@ export type DisplayScene = (typeof DISPLAY_SCENES)[number]['code'];
 export const PHOTO_MODES = ['off', 'review', 'auto'] as const;
 export type PhotoMode = (typeof PHOTO_MODES)[number];
 /**
- * The wall's ceremonial opening (the operator switches it in /admin): off: no ceremony · waiting: the dark rotating
- * globe, guests' lights gathered but hidden · started: the opening runs from `showStartedAt`.
+ * The wall's ceremonial opening (the ball only; a step of the night machine in night.ts sets it): off: no ceremony ·
+ * waiting: the waiting picture (the dark world map, only Košice lit) · started: the opening runs from `showStartedAt`.
  */
 export const SHOW_STATES = ['off', 'waiting', 'started'] as const;
 export type ShowState = (typeof SHOW_STATES)[number];
@@ -230,3 +230,6 @@ export function archiveHoldSeconds(countsPerYear: ReadonlyMap<number, number>): 
   for (const n of countsPerYear.values()) total += Math.min(ARCHIVE.perYear, n) * ARCHIVE.photoSeconds;
   return total;
 }
+
+// the ball night as a state machine (pure, no zod: the browser bundle imports it from here)
+export * from './night.ts';

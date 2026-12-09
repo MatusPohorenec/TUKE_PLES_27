@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  ARCHIVE, TUKE_FOUNDED, DISPLAY_SCENES, EVENT_STATUSES, FACULTIES, LIMITS, PERSON_ROLES, PHOTO_MODES, PHOTO_STATUSES, SHOW_STATES, VISIT_KINDS,
+  ARCHIVE, TUKE_FOUNDED, DISPLAY_SCENES, EVENT_STATUSES, FACULTIES, LIMITS, NIGHT_ACTIONS, NIGHT_STATES, PERSON_ROLES, PHOTO_MODES, PHOTO_STATUSES, SHOW_STATES, VISIT_KINDS,
   type DisplayScene, type EventStatus, type GateState, type GroupCode, type PhotoKind, type PhotoMode, type PhotoStatus, type ShowState, type VisitKind,
 } from './constants.ts';
 
@@ -59,9 +59,12 @@ export const EventPatchSchema = z.object({
   photos: z.enum(PHOTO_MODES).optional(),
   /** archive photos in the wall's opening on/off */
   archive: z.boolean().optional(),
-  /** the ceremonial opening: off, waiting or started */
+  /** the ceremonial opening: off, waiting or started (the lobby has none; the ball changes it only by `action`) */
   show: z.enum(SHOW_STATES).optional(),
-});
+  /** the ball: a step of the night machine (NIGHT in night.ts) from `from`, the state the admin's page showed */
+  action: z.enum(NIGHT_ACTIONS).optional(),
+  from: z.enum(NIGHT_STATES).optional(),
+}).refine(p => !p.action || p.from !== undefined, { path: ['from'], message: 'Chýba stav, z ktorého krok vychádza.' });
 export type EventPatch = z.infer<typeof EventPatchSchema>;
 
 export const PinPatchSchema = z.object({ status: z.enum(['visible', 'hidden']) });
