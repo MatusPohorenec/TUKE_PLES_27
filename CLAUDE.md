@@ -1118,15 +1118,17 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   review (opus) found that a preview wall in „Vypnuté" backed off to 30 s and so could miss `waiting` before a start
   soon after „Zapnúť"; fixed together with two Minors re-graded by effect (72676b0). Merged into main (fast-forward,
   tag `pred-automatom` = 9fee15f = before) and the user uploaded 79a851d: verified on production (section „Open
-  questions"); the cheat sheet „Stavy plesu TUKE" republished for it.
+  questions"); the cheat sheet „Stavy plesu TUKE" republished for it. Then the first „Skúška otvorenia" on
+  production: silent for the user, with sound in the user's Chrome (section „Open questions").
 
 ## Open questions / next
 
 - Night state machine (section above): deployed 2026-12-09 (web + API 79a851d, the „Production" bullet below); the
-  cheat sheet „Stavy plesu TUKE" republished (its footer names 79a851d; source .data/stavy-plesu.html). Not tried on
-  production: the steps themselves (each one shows on the wall or to guests; the first real one is „Skúška otvorenia"
-  at the LED rehearsal, then „Pripraviť znova"). Organisers: no step closes the confirmations while staying „Pred plesom" (only „Vypnúť" does, and then guests see
-  the teaser); add one if they want the confirmations closed some days before the ball.
+  cheat sheet „Stavy plesu TUKE" republished (its footer names 79a851d; source .data/stavy-plesu.html). First steps on
+  production 2026-12-09: „Skúška otvorenia" and „Pripraviť znova" (the user's own tries, then Claude's in the user's
+  Chrome at the user's request; the next bullet); the start, close, back, reopen and off not yet (each shows to
+  guests). Organisers: no step closes the confirmations while staying „Pred plesom" (only „Vypnúť" does, and then
+  guests see the teaser); add one if they want the confirmations closed some days before the ball.
 - Ceremonial opening: deployed 2026-12-09 (web + API 2dc62ca, the „Production" bullet below). Since the night state
   machine the waiting picture belongs to „Pred plesom" (visitors get only /onboarding; the waiting picture shows only in
   the admin preview) and „Ples práve začína" opens the ball and the show in one step. The LED PC setup (README
@@ -1135,6 +1137,21 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   profile of the night: in a fresh profile the first archive postcard stalls the picture once for ~0.5 s (the GPU
   compiles its shaders; measured headless 144 + 350 ms, ~0.09 s with a warm profile); after the rehearsal „Pripraviť
   znova". If archive photos change before the ball, rebuild the audio (a changed caption silences its photo).
+  First whole ceremony with sound on production 2026-12-09 (the user's Chrome, a wall tab `/?nahlad=1&zvuk=1` kept in
+  front, „Skúška otvorenia" pressed in the admin tab): the music 1.5 s after the click, the intro 3 s later, the 38
+  clips each once, the last sentence ended 350.3 s after the music started (as in v3/v4), the QR back at 353.9 s;
+  AudioContext running on the default output, peak 0.82, ≈ −16 dBFS RMS; all 26 photos of /archive have their clip;
+  then „Pripraviť znova" (the wall back to waiting within the 2 s poll, the 6 s settle shown). The user's own tries
+  were silent: the first through „Náhľad stránky" (no `zvuk=1`, by design), the second most likely because the
+  wall's sound was still locked at the start (no click on the wall page; a click after the start adds nothing, Wall.tsx
+  reads `unlocked()` once at the start) or because the wall was a background tab beside the admin (no poll while
+  hidden; a wall that missed the waiting picture plays the normal opening, silent). Test on one PC with the wall in a
+  window of its own. README „PC pri LED stene" step 1 now starts the kiosk on the preview (it said `/?zvuk=1`, which
+  shows the attendance form before the ball, and a kiosk cannot type an address): log in first in a normal window of
+  the same profile (the admin cookie has Max-Age 12 h and survives a restart). Found: with no guest lights the music
+  fades right at the ceremony's end (here 353.96 s after the music started; v4 with guests 361.76 s), cutting its
+  final chord (≈ 361.0 s): Wall.tsx waits GUEST_FINALE_SECONDS before the fade only when `guestCount() > 0`, and at
+  the ball's start there will usually be no lights yet.
   Feedback round 1 + 1b verified 2026-12-08 in a recording of the whole ceremony (video v2: local, a scratch build of
   fb2c43f, the 26 production archive photos copied into ples_dev, page clock slowed to 0.4): the waiting picture with
   the QR; from the start no QR and, during the intro, no counters; the 38 clips each once (the intro 3.00 s after the
