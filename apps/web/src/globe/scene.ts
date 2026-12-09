@@ -161,7 +161,7 @@ export class GlobeScene extends WallScene {
     r.waiting = on;
     if (!on) return;
     r.waited = true;
-    r.parked = false; // back to waiting after a start („Pripraviť znova"): the globe turns again …
+    r.parked = false; // back to waiting after a start („Vrátiť do dňa plesu"): the globe turns again …
     if (!r.turnUntil) this.setAutoRotate(true); // … also after the cycle's turn to Košice before the flat map
   }
 

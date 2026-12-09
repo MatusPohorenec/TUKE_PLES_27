@@ -7,13 +7,14 @@
  *   GET    /api/events/:slug/live?after=<id>    lights since a cursor, uncached (debugging, tools)
  *   GET    /api/events/:slug/summary            all lights aggregated per place (initial load, shared for 2 s)
  *   POST   /api/events/:slug/attendees          confirmation of attendance from /onboarding (only before the ball)
- * Lights are accepted while the ball is live; before it (status open) only from a logged-in admin (rehearsal).
+ * Lights are accepted while the ball is live (from the day of the ball on); before it (status open) only from a logged-in
+ * admin.
  * The guests' photos have routes of their own under the same path (photos.ts); the live feed carries the newest.
  */
 import { Hono } from 'hono';
 import {
-  AttendeeSchema, LIMITS, PinSubmitSchema, type AttendeeResponse, type EventInfo, type LivePin, type LiveResponse, type LiveTotals,
-  type SubmitResponse, type SummaryPlace, type SummaryResponse, type VenueKey,
+  AttendeeSchema, CEREMONY_SECONDS, LIMITS, PinSubmitSchema, nightState, type AttendeeResponse, type EventInfo, type LivePin,
+  type LiveResponse, type LiveTotals, type NightState, type SubmitResponse, type SummaryPlace, type SummaryResponse, type VenueKey,
 } from '@ples/shared';
 import { getDb, isDatabaseConfigured, sql, type Db, type EventRow, type PinRow } from '@ples/db';
 import { CACHE, fail, readJson, shared } from '../lib/http.ts';
@@ -40,6 +41,16 @@ export async function loadEvent(venue: VenueKey, slug: string): Promise<EventRow
   return ev!;
 }
 
+/** How long the opening counts as running: CEREMONY_SECONDS in the environment shortens it for local smoke tests only. */
+const ceremonyMs = () => {
+  const seconds = Number(process.env.CEREMONY_SECONDS);
+  return (Number.isFinite(seconds) && seconds > 0 ? seconds : CEREMONY_SECONDS) * 1000;
+};
+
+/** The ball night's state of an event now (night.ts): the opening turns into the ball by time, nobody writes it. */
+export const nightOf = (ev: Pick<EventRow, 'status' | 'show_state' | 'show_started_at'>, now = Date.now()): NightState =>
+  nightState(ev.status, ev.show_state ?? 'off', ev.show_started_at ?? null, now, ceremonyMs());
+
 export const eventInfo = (ev: EventRow): EventInfo => ({
   slug: ev.slug, name: ev.name, status: ev.status, requiresCode: Boolean(ev.code_hash), displayScene: ev.display_scene,
   // without migration 0004 the column is missing: no photos
@@ -47,12 +58,14 @@ export const eventInfo = (ev: EventRow): EventInfo => ({
   archive: ev.archive_on ?? false, // undefined before migration 0005
   show: ev.show_state ?? 'off', // undefined before migration 0006
   showStartedAt: ev.show_started_at?.toISOString() ?? null,
+  night: nightOf(ev),
 });
 
 /** The access code of the QR link, when the event has one. */
 export const codeAccepted = (ev: EventRow, code: string | undefined) => !ev.code_hash || Boolean(code && safeEqual(sha256(code.toUpperCase()), ev.code_hash));
 
-/** Guests may send lights and photos: the ball night, and before it an admin trying the whole flow (rehearsal). */
+/** Guests may send lights and photos: from the day of the ball until it is closed (live), and before it an admin trying
+ *  the whole flow. On the day of the ball the screen collects them and shows them after the opening. */
 export const acceptsGuests = (ev: EventRow, admin: boolean) => ev.status === 'live' || (ev.status === 'open' && admin);
 
 /** Lights shown on the wall: visible, and not in a hidden country. */
@@ -78,6 +91,8 @@ const toLivePin = (p: PinRow): LivePin => ({
 const liveFeed = shared<LiveResponse>(2_000);
 export const forgetLive = (venue: VenueKey, slug: string) => liveFeed.forget(`${venue}/${slug}`);
 const summaryFeed = shared<SummaryResponse>(2_000); // as fresh as the live feed: a resync must not fall behind it
+/** Drops both shared feeds of an event (an admin removed lights). */
+export const forgetFeeds = (venue: VenueKey, slug: string) => { forgetLive(venue, slug); summaryFeed.forget(`${venue}/${slug}`); };
 
 export const eventRoutes = new Hono()
   .get('/:slug', async c => {

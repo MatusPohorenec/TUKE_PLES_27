@@ -1,7 +1,8 @@
 // node tools/api-smoke.mjs [baseUrl] [origin] [--venue vestibul]
 // Smoke test of every API route against a running local API (default http://localhost:8787/api, e.g. npm run dev):
 // globe, place detail, search, the gate and the venue's status (before the ball: onboarding only, lights from the
-// admin only; the ball night; after the ball: read only), confirmation of attendance, submit + undo, live/summary,
+// admin only, deleting every light; the day of the ball, the opening and the ball; after the ball: read only; the
+// ball's night machine), confirmation of attendance, submit + undo, live/summary,
 // guests' photos (upload, metadata stripped, moderation, the wall's feed, undo, the photo modes), archive photos of
 // the opening (admin upload, 3 per year, hide, replace, switch), feedback, admin login,
 // moderation, scene, access code. It puts the venue's status and photo mode back where it found them.
@@ -9,7 +10,8 @@
 // every run checks that its lights never show in the other venue. With an origin (e.g. http://localhost:4173, the
 // cross-origin setup in CLAUDE.md) every response must carry CORS headers. It writes test lights (undone again),
 // a feedback row and audit rows, so it refuses non-local servers. The admin password comes from the repository
-// .env and is never printed.
+// .env and is never printed. The ball's opening turns into the ball CEREMONY_SECONDS after its start (night.ts): run
+// the API and this test with a short one, e.g. CEREMONY_SECONDS=3 for both (the test waits it out several times).
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -29,6 +31,13 @@ if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(root)) {
   console.error(`refusing ${root}: the smoke test writes data, run it against a local API only`);
   process.exit(2);
 }
+// the API has to run with the same CEREMONY_SECONDS (its default, 370 s, would make every wait take six minutes)
+const CEREMONY_SECONDS = Number(process.env.CEREMONY_SECONDS) || 370;
+if (venueKey === 'ples' && !(CEREMONY_SECONDS <= 15)) {
+  console.error('the ball\'s opening lasts CEREMONY_SECONDS: start the API and this test with CEREMONY_SECONDS=3 (in the environment of both)');
+  process.exit(2);
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 const base = root + venue.prefix;
 const EV = `/events/${venue.event}`;
 const others = Object.entries(VENUES).filter(([key]) => key !== venueKey);
@@ -169,23 +178,26 @@ const gateOf = s => (s === 'live' || s === 'closed' ? 'open' : s === 'open' ? 'o
 check('gate for visitors follows the status', gateVisitor.status === 200 && gateVisitor.json.admin === false && gateVisitor.json.state === gateOf(startStatus), `${startStatus} -> ${JSON.stringify(gateVisitor.json)}`);
 const gateAdmin = await call('GET', '/gate');
 check('gate knows the admin', gateAdmin.status === 200 && gateAdmin.json.admin === true, JSON.stringify(gateAdmin.json));
-// the ball's night machine (NIGHT in packages/shared/src/night.ts), copied here as the spec the API has to follow;
-// the ball's status and show change only by a step from the state the page saw, the lobby sets its status directly
+// the ball's night machine (NIGHT and NIGHT_AUTO in packages/shared/src/night.ts), copied here as the spec the API has
+// to follow; the ball's status and show change only by a step from the state the page saw (the answers carry the state
+// as `night`), the lobby sets its status directly. `wait`: the opening turns into the ball by itself.
 const NIGHT = {
   off: { on: 'before' },
-  before: { start: 'ball', rehearse: 'rehearsal', off: 'off' },
-  rehearsal: { rearm: 'before', off: 'off' },
-  ball: { close: 'after', back: 'before' },
-  after: { reopen: 'ball', off: 'off' },
+  before: { day: 'day' },
+  day: { start: 'ceremony', reset: 'before' },
+  ceremony: { rewind: 'day', wait: 'ball' },
+  ball: { close: 'after', rewind: 'day' },
+  after: { reopen: 'ball', reset: 'before' },
 };
-const nightOf = e => (e.status === 'draft' ? 'off' : e.status === 'open' ? (e.show === 'started' ? 'rehearsal' : 'before') : e.status === 'live' ? 'ball' : 'after');
+const nightOf = e => e?.night;
+const waitCeremony = () => sleep(CEREMONY_SECONDS * 1000 + 500);
 /** The actions on the shortest way through NIGHT (breadth first). */
 function nightPath(from, to) {
   const prev = { [from]: null };
   const queue = [from];
   while (queue.length) {
     const state = queue.shift();
-    for (const [action, next] of Object.entries(NIGHT[state])) if (!(next in prev)) { prev[next] = [state, action]; queue.push(next); }
+    for (const [action, next] of Object.entries(NIGHT[state] ?? {})) if (!(next in prev)) { prev[next] = [state, action]; queue.push(next); }
   }
   const actions = [];
   for (let state = to; prev[state]; state = prev[state][0]) actions.unshift(prev[state][1]);
@@ -195,13 +207,14 @@ function nightPath(from, to) {
 async function nightTo(target) {
   let res = await call('GET', `/admin${EV}`);
   for (const action of nightPath(nightOf(res.json), target)) {
+    if (action === 'wait') { await waitCeremony(); res = await call('GET', `/admin${EV}`); continue; }
     res = await call('PATCH', `/admin${EV}`, { action, from: nightOf(res.json) });
     if (res.status !== 200) break;
   }
   return res.json;
 }
 const startNight = venueKey === 'ples' ? nightOf(ev.json) : null;
-const NIGHT_OF_STATUS = { draft: 'off', open: 'before', live: 'ball', closed: 'after' };
+const NIGHT_OF_STATUS = { draft: 'off', open: 'before', live: 'day', closed: 'after' };
 const setStatus = async status => (venueKey === 'ples' ? await nightTo(NIGHT_OF_STATUS[status]) : (await call('PATCH', `/admin${EV}`, { status })).json)?.status;
 
 // ---------------------------------------------------------------- before the ball: only the onboarding
@@ -212,9 +225,26 @@ check('gate before the ball: onboarding', gateOpen.json.state === 'onboarding' &
 check('gate tells the status and when it changed', gateOpen.json.status === 'open' && typeof gateOpen.json.changed === 'string', JSON.stringify(gateOpen.json));
 const early = await anonymous(() => call('POST', `${EV}/pins`, { places: [{ countryCode: 'NP' }], visitKind: 'erasmus_study' }, { 'x-device-id': device }));
 check('light from a visitor before the ball 409', early.status === 409, `HTTP ${early.status}`);
-const rehearsal = await call('POST', `${EV}/pins`, { places: [{ countryCode: 'NP' }], visitKind: 'erasmus_study' }, { 'x-device-id': device });
-check('light from the admin before the ball (rehearsal)', rehearsal.status === 201, `HTTP ${rehearsal.status}`);
-if (rehearsal.json?.submissionId) await call('DELETE', `${EV}/submissions/${rehearsal.json.submissionId}`, undefined, { 'x-device-id': device });
+const adminLight = await call('POST', `${EV}/pins`, { places: [{ countryCode: 'NP' }], visitKind: 'erasmus_study' }, { 'x-device-id': device });
+check('light from the admin before the ball', adminLight.status === 201, `HTTP ${adminLight.status}`);
+if (adminLight.json?.submissionId) await call('DELETE', `${EV}/submissions/${adminLight.json.submissionId}`, undefined, { 'x-device-id': device });
+// „Zmazať všetky svetlá" (test lights before the ball): only when the event has no lights of its own, which it would delete
+const lightsAtStart = (await call('GET', '/admin/pins?limit=500')).json.pins?.length;
+if (lightsAtStart === 0) {
+  const photosWere = (await call('GET', `/admin${EV}`)).json.photos;
+  await call('PATCH', `/admin${EV}`, { photos: 'auto' });
+  const testLight = await call('POST', `${EV}/pins`, { places: [{ countryCode: 'NP' }, { countryCode: 'PE' }], visitKind: 'travel' }, { 'x-device-id': device });
+  const testPhoto = await sendPhoto({ kind: 'place', pinId: testLight.json.pins?.[0]?.id });
+  const keptPhoto = await sendPhoto({ kind: 'ball' });
+  check('a test light with a photo before the ball', testLight.status === 201 && testPhoto.status === 201 && keptPhoto.status === 201, `${testLight.status} ${testPhoto.status} ${keptPhoto.status}`);
+  const all = await call('DELETE', '/admin/pins');
+  check('admin deletes every light before the ball', all.status === 200 && all.json.deleted === 2 && (await call('GET', '/admin/pins')).json.pins.length === 0, `HTTP ${all.status} ${JSON.stringify(all.json)}`);
+  const photosLeft = (await call('GET', '/admin/photos')).json.photos ?? [];
+  check('the photos of the lights go with them, a ball photo stays', !photosLeft.some(p => p.id === testPhoto.json.id) && photosLeft.some(p => p.id === keptPhoto.json.id), `${photosLeft.length} photos`);
+  await call('DELETE', `/admin/photos/${keptPhoto.json.id}`);
+  await call('PATCH', `/admin${EV}`, { photos: photosWere });
+  check('deleting every light needs the admin 401', (await anonymous(() => call('DELETE', '/admin/pins'))).status === 401);
+} else console.log(`note deleting every light skipped: the event has ${lightsAtStart} lights of its own`);
 
 const attendee = await anonymous(() => call('POST', `${EV}/attendees`, { name: 'Skúšobný Hosť Ľščťžý', affiliation: 'FEI TUKE', companion: 'Skúšobný Doprovod' }, { 'x-device-id': device }));
 check('attendance with a companion confirmed', attendee.status === 201 && typeof attendee.json.id === 'number' && attendee.json.name === 'Skúšobný Hosť Ľščťžý' && attendee.json.companion === 'Skúšobný Doprovod', `${attendee.status} ${JSON.stringify(attendee.json)}`);
@@ -229,22 +259,25 @@ check('admin attendance list', attendees.status === 200 && attendees.json.attend
 const attendeesVisitor = await anonymous(() => call('GET', '/admin/attendees'));
 check('attendance list needs the admin 401', attendeesVisitor.status === 401, `HTTP ${attendeesVisitor.status}`);
 
-// ---------------------------------------------------------------- the ball night: every page, lights from guests
-check('status live (the ball)', (await setStatus('live')) === 'live');
+// ---------------------------------------------------------------- the day of the ball: every page, lights from guests
+check('status live (the day of the ball)', (await setStatus('live')) === 'live');
 const gateLive = await anonymous(() => call('GET', '/gate'));
-check('gate on the ball night: open', gateLive.json.state === 'open', JSON.stringify(gateLive.json));
+check('gate on the day of the ball: open', gateLive.json.state === 'open', JSON.stringify(gateLive.json));
 check('gate follows the switch at once', gateLive.json.status === 'live' && gateLive.json.changed !== gateOpen.json.changed, `${gateOpen.json.changed} -> ${gateLive.json.changed}`);
 
 const event = await call('GET', EV);
 check('event', event.status === 200 && event.json.slug === venue.event && event.json.status === 'live', JSON.stringify(event.json));
 const during = await anonymous(() => call('POST', `${EV}/attendees`, { name: 'Skúšobný Hosť', affiliation: 'Hosť' }, { 'x-device-id': device }));
-check('attendance during the ball 409', during.status === 409, `HTTP ${during.status}`);
+check('attendance on the day of the ball 409', during.status === 409, `HTTP ${during.status}`);
 const before = await call('GET', `${EV}/summary`);
 check('summary', before.status === 200 && before.json.totals, JSON.stringify(before.json.totals));
 
 const kosice = (await call('GET', '/gazetteer/search?q=kosice')).json.hits.find(h => h.kind === 'city');
 const submit = await anonymous(() => call('POST', `${EV}/pins`, { places: [{ geonameId: kosice.geonameId }, { countryCode: 'NP' }], visitKind: 'erasmus_study', role: 'student', faculty: 'FEI' }, { 'x-device-id': device }));
 check('submit 2 lights (a guest)', submit.status === 201 && submit.json.pins?.length === 2 && /^[0-9a-f-]{36}$/.test(submit.json.submissionId), `${submit.status} ${JSON.stringify(submit.json).slice(0, 200)}`);
+const busy = await call('DELETE', '/admin/pins');
+check('no deleting every light while guests send them 409, the lights stay', busy.status === 409
+  && (await call('GET', '/admin/pins?limit=5')).json.pins.some(p => p.id === submit.json.pins?.[0]?.id), `HTTP ${busy.status}`);
 
 await new Promise(r => setTimeout(r, 2100)); // the live feed is shared for 2 s
 const live = await call('GET', `${EV}/live`);
@@ -321,42 +354,56 @@ check('missing archive photo 404', (await call('DELETE', '/admin/archive/0000000
 if (venueKey === 'ples') {
   const now = async () => (await call('GET', `/admin${EV}`)).json;
   const stepTo = (action, from) => call('PATCH', `/admin${EV}`, { action, from });
-  // here the ball runs (status live): the night state `ball`
+  // here the day of the ball runs (status live, show waiting): the night state `day`
+  const here = await now();
+  check('the day of the ball: live, waiting, no start time', here.night === 'day' && here.status === 'live' && here.show === 'waiting' && here.showStartedAt === null, JSON.stringify(here));
   const raw = await call('PATCH', `/admin${EV}`, { status: 'open' });
-  check('raw status on the ball 400', raw.status === 400 && (await now()).status === 'live', `HTTP ${raw.status}`);
-  const rawShow = await call('PATCH', `/admin${EV}`, { show: 'waiting' });
-  check('raw show on the ball 400', rawShow.status === 400 && (await now()).show !== 'waiting', `HTTP ${rawShow.status}`);
-  const noFrom = await call('PATCH', `/admin${EV}`, { action: 'close' });
-  check('a step without from 400', noFrom.status === 400 && (await now()).status === 'live', `HTTP ${noFrom.status}`);
-  const stale = await stepTo('close', 'before');
-  check('a step from a state the page saw earlier 409', stale.status === 409 && (await now()).status === 'live', `HTTP ${stale.status}`);
-  const unlisted = await stepTo('rehearse', 'ball');
-  check('a step the table does not list 409', unlisted.status === 409 && (await now()).status === 'live', `HTTP ${unlisted.status}`);
+  check('raw status on the ball 400', raw.status === 400 && (await now()).night === 'day', `HTTP ${raw.status}`);
+  const rawShow = await call('PATCH', `/admin${EV}`, { show: 'started' });
+  check('raw show on the ball 400', rawShow.status === 400 && (await now()).night === 'day', `HTTP ${rawShow.status}`);
+  const noFrom = await call('PATCH', `/admin${EV}`, { action: 'start' });
+  check('a step without from 400', noFrom.status === 400 && (await now()).night === 'day', `HTTP ${noFrom.status}`);
+  const stale = await stepTo('day', 'before');
+  check('a step from a state the page saw earlier 409', stale.status === 409 && (await now()).night === 'day', `HTTP ${stale.status}`);
+  const unlisted = await stepTo('close', 'day');
+  check('a step the table does not list 409', unlisted.status === 409 && (await now()).night === 'day', `HTTP ${unlisted.status}`);
+  // an /admin tab of the previous bundle after the upload: its rehearsal, its „Vrátiť pred ples", its start
+  for (const [action, from] of [['rehearse', 'before'], ['back', 'ball'], ['start', 'before'], ['start', 'rehearsal']]) {
+    const old = await stepTo(action, from);
+    check(`a step of the old admin page (${action} from ${from}) refused, nothing changed`, (old.status === 400 || old.status === 409) && (await now()).night === 'day', `HTTP ${old.status}`);
+  }
+  await sleep(2100); // /live is shared for 2 s (every step drops it too)
+  check('live carries the night state', (await call('GET', `${EV}/live`)).json.event?.night === 'day');
 
-  const back = await stepTo('back', 'ball');
-  check('back before the ball: open, waiting, no start time', back.json?.status === 'open' && back.json.show === 'waiting' && back.json.showStartedAt === null, JSON.stringify(back.json));
-  check('visitors get the onboarding again', (await anonymous(() => call('GET', '/gate'))).json.state === 'onboarding');
-  await new Promise(r => setTimeout(r, 2100)); // /live is shared for 2 s (the PATCH drops it too)
-  check('live carries show waiting', (await call('GET', `${EV}/live`)).json.event?.show === 'waiting');
-
-  const rehearse = await stepTo('rehearse', 'before');
-  check('rehearsal: open, started, a start time', rehearse.json?.status === 'open' && rehearse.json.show === 'started' && typeof rehearse.json.showStartedAt === 'string', JSON.stringify(rehearse.json));
-  check('visitors still get only the onboarding during a rehearsal', (await anonymous(() => call('GET', '/gate'))).json.state === 'onboarding');
-  const noStart = await stepTo('start', 'rehearsal');
-  check('no start from a rehearsal 409', noStart.status === 409 && (await now()).status === 'open', `HTTP ${noStart.status}`);
-  const rearm = await stepTo('rearm', 'rehearsal');
-  check('rearm: waiting, no start time', rearm.json?.status === 'open' && rearm.json.show === 'waiting' && rearm.json.showStartedAt === null, JSON.stringify(rearm.json));
-
-  const start = await stepTo('start', 'before');
-  check('the start opens the ball and starts the show in one step', start.json?.status === 'live' && start.json.show === 'started'
+  const start = await stepTo('start', 'day');
+  check('the start: the opening runs (live, started, a start time)', start.json?.night === 'ceremony' && start.json.status === 'live' && start.json.show === 'started'
     && Math.abs(Date.now() - Date.parse(start.json.showStartedAt)) < 60_000, JSON.stringify(start.json));
-  check('visitors get every page from the start', (await anonymous(() => call('GET', '/gate'))).json.state === 'open');
-  const twice = await stepTo('start', 'before');
+  check('visitors get every page during the opening', (await anonymous(() => call('GET', '/gate'))).json.state === 'open');
+  const twice = await stepTo('start', 'day');
   check('a second start (double tap) 409', twice.status === 409 && (await now()).showStartedAt === start.json.showStartedAt, `HTTP ${twice.status}`);
+  check('no closing during the opening 409', (await stepTo('close', 'ceremony')).status === 409 && (await now()).night === 'ceremony');
+  const rewind = await stepTo('rewind', 'ceremony');
+  check('back to the day of the ball: waiting, no start time', rewind.json?.night === 'day' && rewind.json.show === 'waiting' && rewind.json.showStartedAt === null, JSON.stringify(rewind.json));
+  const restart = await stepTo('start', 'day');
+  check('a new start', restart.json?.night === 'ceremony', JSON.stringify(restart.json));
+  await waitCeremony();
+  const ended = await now();
+  check(`the opening turns into the ball by itself after ${CEREMONY_SECONDS} s`, ended.night === 'ball' && ended.status === 'live' && ended.show === 'started'
+    && ended.showStartedAt === restart.json.showStartedAt, JSON.stringify(ended));
+  const late = await stepTo('rewind', 'ceremony');
+  check('a step from a page that still shows the opening after its end', late.status === 200 && late.json.night === 'day', `HTTP ${late.status} ${JSON.stringify(late.json)}`);
+  const third = await stepTo('start', 'day');
+  await waitCeremony();
   const close = await stepTo('close', 'ball');
-  check('close: after the ball, the start time kept', close.json?.status === 'closed' && close.json.showStartedAt === start.json.showStartedAt, JSON.stringify(close.json));
+  check('close: after the ball, the start time kept', close.json?.night === 'after' && close.json.status === 'closed' && close.json.showStartedAt === third.json.showStartedAt, JSON.stringify(close.json));
   const reopen = await stepTo('reopen', 'after');
-  check('reopen: the ball again, the show not restarted', reopen.json?.status === 'live' && reopen.json.show === 'started' && reopen.json.showStartedAt === start.json.showStartedAt, JSON.stringify(reopen.json));
+  check('reopen: the ball again, the opening not restarted', reopen.json?.night === 'ball' && reopen.json.show === 'started' && reopen.json.showStartedAt === third.json.showStartedAt, JSON.stringify(reopen.json));
+  await stepTo('close', 'ball');
+  const reset = await stepTo('reset', 'after');
+  check('reset after a night test: before the ball, waiting, no start time', reset.json?.night === 'before' && reset.json.status === 'open' && reset.json.show === 'waiting'
+    && reset.json.showStartedAt === null, JSON.stringify(reset.json));
+  check('visitors get the onboarding again', (await anonymous(() => call('GET', '/gate'))).json.state === 'onboarding');
+  check('back to the day of the ball', nightOf(await nightTo('day')) === 'day');
 } else {
   const before = await call('GET', `/admin${EV}`);
   check('show refused outside the ball 400', (await call('PATCH', `/admin${EV}`, { show: 'waiting' })).status === 400);
@@ -507,7 +554,8 @@ const delAlone = await call('DELETE', `/admin/attendees/${alone.json.id}`);
 check('admin delete the second attendance', delAlone.status === 200);
 const delAgain = await call('DELETE', `/admin/attendees/${attendee.json.id}`);
 check('admin delete attendance twice 404', delAgain.status === 404);
-if (venueKey === 'ples') check(`night back to ${startNight}`, nightOf(await nightTo(startNight)) === startNight);
+if (venueKey === 'ples' && startNight === 'off') console.log(`note no step leads back to off: the ball stays ${nightOf(await nightTo('before'))}`);
+else if (venueKey === 'ples') check(`night back to ${startNight}`, nightOf(await nightTo(startNight)) === startNight);
 else check(`status back to ${startStatus}`, (await setStatus(startStatus)) === startStatus);
 const logout = await call('POST', '/admin/logout');
 check('admin logout', logout.status === 200);

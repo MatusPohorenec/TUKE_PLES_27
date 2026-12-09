@@ -28,6 +28,7 @@ const FIRST_AGAIN_MS = 20_000; // the first older photo after the page opens …
 const AGAIN_MS = 40_000; // … then one every this often, while no new ones come
 const LOAD_MS = 8000; // a photo that has not loaded by then is skipped
 const FRESH_AT_LOAD_MS = 3 * 60_000; // photos approved this recently still count as new when the wall (re)starts
+const FRESH_CAP = 12; // at most this many of them (the newest); the rest come back one by one like older photos
 const FRESH_WAIT_MS = 25_000; // on the globe a new photo waits at most this long for its light to come round
 const IN_VIEW = 0.3; // on the globe a photo comes while its light faces the viewer (1 = middle, 0 = horizon) …
 const STILL_IN_VIEW = 0.15; // … and will still when the postcard flies back into it
@@ -63,8 +64,10 @@ function Caption({ photo, venue }: { photo: WallPhoto; venue: Venue }) {
 /** queued: when a new photo joined the queue (it keeps that time if it has to go back) */
 interface Moment { photo: WallPhoto; fresh: boolean; queued: number; ready: boolean; failed: boolean; since: number }
 
-export function PhotoMoments({ scene, slug, feed, stage, obstacles, venue }: {
-  scene: WallScene | null; slug: string; feed: PhotoFeed | null; stage: Stage; obstacles: () => Box[]; venue: Venue;
+/** freshSince (ms): photos approved since then count as new at the first load too (after the ceremonial opening: 0,
+ *  every photo sent on the day of the ball and during the opening) */
+export function PhotoMoments({ scene, slug, feed, stage, obstacles, venue, freshSince }: {
+  scene: WallScene | null; slug: string; feed: PhotoFeed | null; stage: Stage; obstacles: () => Box[]; venue: Venue; freshSince?: number;
 }) {
   const [shown, setShown] = useState<{ photo: WallPhoto; src: string; size: { pw: number; ph: number } } | null>(null);
   const card = useRef<HTMLElement>(null);
@@ -84,6 +87,8 @@ export function PhotoMoments({ scene, slug, feed, stage, obstacles, venue }: {
   const loaded = useRef(false);
   const latestFeed = useRef(feed);
   latestFeed.current = feed;
+  const freshSinceRef = useRef(freshSince);
+  freshSinceRef.current = freshSince;
   const syncing = useRef<{ running: boolean; again: boolean }>({ running: false, again: false });
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -100,12 +105,14 @@ export function PhotoMoments({ scene, slug, feed, stage, obstacles, venue }: {
         queuedAt.current.set(p.id, performance.now());
       }
     };
-    const reload = async (freshSince: number | null) => {
-      const { photos } = await api.photos(slug);
+    /** since: photos approved later count as new (null: every photo the wall does not know yet), the newest `cap` */
+    const reload = async (since: number | null, cap = Infinity) => {
+      const { photos } = await api.photos(slug); // newest approval first
       const ids = new Set(photos.map(p => p.id));
       for (const id of [...gallery.current.keys()]) if (!ids.has(id)) gallery.current.delete(id); // hidden or deleted
+      const fresh = new Set(photos.filter(p => since === null || Date.parse(p.approvedAt) > since).slice(0, cap).map(p => p.id));
       // oldest first, so the queue keeps the order of approval
-      for (const p of [...photos].reverse()) if (!gallery.current.has(p.id)) add(p, freshSince === null || Date.parse(p.approvedAt) > freshSince);
+      for (const p of [...photos].reverse()) if (!gallery.current.has(p.id)) add(p, fresh.has(p.id));
       queue.current = queue.current.filter(id => gallery.current.has(id));
     };
     const sync = async () => {
@@ -114,7 +121,8 @@ export function PhotoMoments({ scene, slug, feed, stage, obstacles, venue }: {
         const f = latestFeed.current;
         if (!f) return;
         if (!loaded.current) {
-          await reload(Date.now() - FRESH_AT_LOAD_MS); // what was on the wall before this page counts as old
+          // what was on the wall before this page counts as old (unless it came before the opening this page played)
+          await reload(Math.min(Date.now() - FRESH_AT_LOAD_MS, freshSinceRef.current ?? Infinity), FRESH_CAP);
           loaded.current = true;
         }
         for (const p of [...f.latest].reverse()) if (!gallery.current.has(p.id)) add(p, true); // newly approved

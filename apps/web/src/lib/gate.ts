@@ -32,7 +32,7 @@ function readPreview(venue: Venue): boolean {
 }
 
 /**
- * The admin's preview: every page as on the ball night (a rehearsal on the LED wall before the ball), in this tab only.
+ * The admin's preview: every page as on the ball night (a look at them before the ball), in this tab only.
  * Without it a logged-in admin sees what the guests see, so the status switch in /admin shows at once what everybody
  * gets (the user, 2026-10-27: after „Pred plesom" the map still showed while logged in). Only for a valid admin session.
  */

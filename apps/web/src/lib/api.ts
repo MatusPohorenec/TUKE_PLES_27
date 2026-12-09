@@ -55,6 +55,7 @@ function fallbackMessage(status: number, path: string, method: string): string {
       return method === 'DELETE' ? 'Svetlá sa už nedajú vrátiť.' : 'Nenašlo sa.';
     case 409: if (archive) return 'Archívnych fotiek je už priveľa.';
       if (path.startsWith('/admin/events')) return 'Stav plesu sa medzitým zmenil. Pozri sa naň a skús to znova.';
+      if (path === '/admin/pins' && method === 'DELETE') return 'Svetlá sa dajú zmazať len pred plesom, keď ich hostia nemôžu posielať.';
       return attendance ? 'Potvrdzovanie účasti je uzavreté.' : photo ? 'Posielanie fotiek je momentálne zatvorené.' : 'Pridávanie svetiel je momentálne zatvorené.';
     case 413: return 'Fotka je príliš veľká.';
     case 429: return login ? 'Priveľa pokusov. Skús to o 15 minút.' : attendance ? 'Veľa potvrdení naraz. Skús to o pár minút.' : photo ? 'Veľa fotiek naraz. Skús to o pár minút.' : 'Veľa požiadaviek naraz. Skús to o pár minút.';
@@ -111,6 +112,7 @@ export const api = {
     patchEvent: (slug: string, patch: EventPatch) => request<EventInfo>(`/admin/events/${slug}`, { method: 'PATCH', json: patch }),
     pins: () => request<{ pins: AdminPin[] }>('/admin/pins?limit=200'),
     patchPin: (id: number, status: 'visible' | 'hidden') => request<{ ok: true }>(`/admin/pins/${id}`, { method: 'PATCH', json: { status } }),
+    deleteAllPins: () => request<{ ok: true; deleted: number }>('/admin/pins', { method: 'DELETE' }),
     attendees: () => request<{ attendees: AdminAttendee[] }>('/admin/attendees'),
     deleteAttendee: (id: number) => request<{ ok: true }>(`/admin/attendees/${id}`, { method: 'DELETE' }),
     photos: () => request<{ photos: AdminPhoto[] }>('/admin/photos'),

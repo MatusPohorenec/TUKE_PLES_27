@@ -1,5 +1,6 @@
 /**
- * The wall: what the LED screen at the ball shows (/), or in the student lobby (/vestibul, its own database).
+ * The wall: what the screen at the ball shows (/stena, with the ceremony's sound; / without), or in the student lobby
+ * (/vestibul, its own database).
  * It runs as a kiosk (no links, no comment button, cursor hidden, screen awake); ?kiosk=0 shows the links for tests.
  * On a phone, where the QR panel makes no sense, a button leads to the form instead. ?k=CODE puts the event access
  * code into the QR link. The QR is the TUKE emblem like on the invitation; ?qr=plain shows a plain code instead
@@ -10,21 +11,23 @@
  * The opening holds at the years that have archive photos of TUKE (uploaded in /admin) and shows them; ?archive=0
  * leaves them out (the opening then runs as before).
  *
- * The ceremonial opening (the event's `show`, useShow): while it is `waiting` the wall shows the dark world map from
- * above, still, with only Košice's star and the title (nothing counted, no QR; ?view=3d: the dark globe turning);
- * when the admin starts it, this page plays the opening there and the cycle goes on from it (the map's hold, then the
- * globe). At the start the map zooms in to Košice over START_ZOOM_MS (MapScene.faceStart, during the music's opening)
- * and widens with the light as in every opening (the globe turns to its home view over Europe, GlobeScene.faceStart,
- * and stays still until the light leaves Europe). The QR panel (a phone's join button) stays away from the waiting
- * picture on, the guests' lights, their counter and their photos from the start, until the ceremony has ended (its
- * timeline through, the sentence speaking then finished, CEREMONY_TAIL). Then the guests' lights fly in as its own
- * finale while the QR panel and the guests' counter fade in. A page opened after the start runs as normal.
+ * The ceremonial opening (the event's `show`, useShow): while it is `waiting` (the day of the ball) the wall shows the
+ * dark world map from above, still, with only Košice's star and the title (nothing counted, no QR; ?view=3d: the dark
+ * globe turning); when the admin starts it, this page plays the opening there and the cycle goes on from it (the map's
+ * hold, then the globe). At the start the map zooms in to Košice over START_ZOOM_MS (MapScene.faceStart, during the
+ * music's opening) and widens with the light as in every opening (the globe turns to its home view over Europe,
+ * GlobeScene.faceStart, and stays still until the light leaves Europe). The QR panel (a phone's join button) stays away
+ * from the waiting picture on, the guests' lights, their counter and their photos from the start, until the ceremony
+ * has ended (its timeline through, the sentence speaking then finished, CEREMONY_TAIL). Then the guests' lights fly in
+ * as its own finale while the QR panel and the guests' counter fade in, and the guests' photos sent before it come one
+ * after another. A page opened after the start runs as normal.
  *
- * Sound only with ?zvuk=1 (the LED playback PC): during the waiting picture the wall loads the music and the spoken
- * sentences (public/audio/otvaranie, ShowAudio) and, while the browser keeps audio locked, shows a small hint (a click
- * or key unlocks it). The ceremony then plays the music, after MUSIC_INTRO_MS a few words about TUKE (the intro, if
- * recorded), then the timeline with a sentence at each milestone and archive photo (each once), holding the timeline
- * for them; the music fades once the guests' finale has landed (with no guests, after the tail). A start while the
+ * Sound on the screen (/stena; ?zvuk=0 leaves it out) or with ?zvuk=1: during the waiting picture the wall loads the
+ * music and the spoken sentences (public/audio/otvaranie, ShowAudio) and, while the browser keeps audio locked, shows a
+ * small hint (a click or key unlocks it; on /stena a click on its teaser before the day of the ball does too). The
+ * ceremony then plays the music, after MUSIC_INTRO_MS a few words about TUKE (the intro, if recorded), then the
+ * timeline with a sentence at each milestone and archive photo (each once), holding the timeline for them; the music
+ * fades once the guests' finale has landed (as late with no guests: finaleSeconds). A start while the
  * files are still decoding waits for them a moment (SOUND_WAIT_MS); meanwhile the waiting picture stays (`holding`),
  * the map already zooming in (the globe turning home). Every other opening is silent with the normal timing, and so
  * is the ceremony when audio is still locked or nothing loaded (it keeps the ceremony's picture: no QR or guests until
@@ -54,6 +57,7 @@ import {
 import { ShowAudio } from '../lib/showAudio.ts';
 import { holdsOf, useArchive, type ReadyArchivePhoto } from '../lib/useArchive.ts';
 import { plural } from '../lib/format.ts';
+import { useKiosk, wantsSound } from '../lib/kiosk.ts';
 import { Link, kioskMode, queryParam, useVenue } from '../lib/router.tsx';
 import { pageOf } from '../lib/venue.ts';
 import './wall.css';
@@ -135,6 +139,8 @@ export default function Wall() {
   // back; then the evening as usual. Running also in the render where the phase has just turned to the ceremony,
   // before the opening has taken it, so no guest light reaches the scene in between.
   const [ceremonyStep, setCeremonyStep] = useState<'none' | 'running' | 'guests'>('none');
+  /** a ceremony has ended on this page: the guests' photos sent before it (on the day of the ball) come as new ones */
+  const afterCeremony = useRef(false);
   const ceremonyRunning = ceremonyStep === 'running' || (ceremonyNext.current && showInfo.phase === 'ceremony');
   /** read by the cycle: its hold (the map) or its turns (the globe) count once the ceremony has ended */
   const ceremonyOn = useRef(false);
@@ -176,9 +182,9 @@ export default function Wall() {
   reloadArchive.current = archive.reload;
   const latestArchive = archive.latest; // stable: the list as last published, also before its render
 
-  // the ceremony's sound (?zvuk=1 only): loaded during the waiting picture; `ceremony` is set while the narrated
-  // opening runs (the clips that decoded, planned into its timing), `played` keeps every clip to once per ceremony
-  const sound = queryParam('zvuk') === '1';
+  // the ceremony's sound (the screen /stena, or ?zvuk=1): loaded during the waiting picture; `ceremony` is set while the
+  // narrated opening runs (the clips that decoded, planned into its timing), `played` keeps every clip to once per ceremony
+  const sound = wantsSound(pageOf(location.pathname));
   const audio = useRef<ShowAudio | null>(null);
   const manifest = useRef<ShowManifest | null>(null);
   const [audioRunning, setAudioRunning] = useState(false);
@@ -244,7 +250,7 @@ export default function Wall() {
     if (!waiting) return;
     switched.current = false;
     setCycleView('2d');
-    // a rehearsal („Pripraviť znova"): silence, and the next start speaks everything again
+    // back to waiting („Vrátiť do dňa plesu"): silence, and the next start speaks everything again
     audio.current?.stop();
     ceremony.current = null;
     played.current.clear();
@@ -380,6 +386,7 @@ export default function Wall() {
       const finale = finaleSeconds(scene.guestFinaleArmed() ? 0 : scene.guestCount(), Boolean(a && m), GUEST_FINALE_SECONDS);
       if (!cancelled && finale > 0) await sleep(finale * 1000);
       if (cancelled) return;
+      afterCeremony.current = true;
       setCeremonyStep('none'); // the evening as usual (guests' photos too)
       if (!a || !m) return;
       a.fadeOut(MUSIC_FADE_S);
@@ -390,7 +397,7 @@ export default function Wall() {
       cancelled = true;
       for (const id of timers) clearTimeout(id);
       setHolding(false);
-      setCeremonyStep('none'); // e.g. „Pripraviť znova": back to the waiting picture (which keeps the QR panel away)
+      setCeremonyStep('none'); // e.g. „Vrátiť do dňa plesu": back to the waiting picture (which keeps the QR panel away)
       // the opening was replaced (or the waiting picture is back): no sound runs on into the next one
       if (a && musicOn) a.fadeOut(1);
       if (a && ceremony.current?.audio === a) ceremony.current = null;
@@ -466,16 +473,7 @@ export default function Wall() {
   }, [scene]);
 
   // kiosk: keep the screen awake and hide the cursor when idle
-  useEffect(() => {
-    if (!kiosk) return;
-    let lock: WakeLockSentinel | undefined;
-    navigator.wakeLock?.request('screen').then(l => { lock = l; }).catch(() => {});
-    let timer = 0;
-    const show = () => { document.body.style.cursor = ''; clearTimeout(timer); timer = window.setTimeout(() => { document.body.style.cursor = 'none'; }, 3000); };
-    show();
-    addEventListener('pointermove', show);
-    return () => { lock?.release().catch(() => {}); removeEventListener('pointermove', show); clearTimeout(timer); document.body.style.cursor = ''; };
-  }, [kiosk]);
+  useKiosk(kiosk);
 
   // the title text while it is visible (the text itself: the header box spans the whole width)
   const titleBoxes = useCallback((): Box[] => {
@@ -550,7 +548,8 @@ export default function Wall() {
       )}
       {/* the guests' photos come after the ceremonial opening and its guests' finale */}
       {photos && !dark && !ceremonyRunning && ceremonyStep === 'none' && (
-        <PhotoMoments scene={scene} slug={slug} feed={guests.photos} stage={stage} obstacles={obstacles} venue={venue} />
+        <PhotoMoments scene={scene} slug={slug} feed={guests.photos} stage={stage} obstacles={obstacles} venue={venue}
+          freshSince={afterCeremony.current ? 0 : undefined} />
       )}
 
       <header className="wall-title title-block" ref={titleRef}>

@@ -181,7 +181,7 @@ export class ShowAudio {
     }
   }
 
-  /** Silence at once; the levels are back to normal for the next ceremony (a rehearsal). */
+  /** Silence at once; the levels are back to normal for the next ceremony („Vrátiť do dňa plesu"). */
   stop(): void {
     this.musicPending = false;
     for (const src of this.sources) {

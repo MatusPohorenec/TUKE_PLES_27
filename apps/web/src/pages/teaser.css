@@ -13,4 +13,10 @@
 }
 .teaser-cta { min-height: 52px; padding: 0 28px; text-decoration: none; }
 .teaser-sign { margin: 0; font: italic 500 20px/1.2 var(--font-display); color: var(--silver-dim); }
+/* the screen at the ball (/stena) before the day of the ball: the star and the words, nothing to click for guests; a
+   quiet note for the technician until the first click (the browser plays the ceremony's sound only after one) */
+.teaser-sound-hint {
+  position: fixed; left: var(--gutter); bottom: 5vh; margin: 0; pointer-events: none;
+  font-size: clamp(10px, 0.8vw, 13px); letter-spacing: 0.24em; text-transform: uppercase; color: var(--silver-dim); opacity: 0.7;
+}
 @media (prefers-reduced-motion: reduce) { .teaser-star { animation: none; } }

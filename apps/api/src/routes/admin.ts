@@ -4,6 +4,7 @@
  *   GET   /api/admin/me
  *   GET   /api/admin/events/:slug            PATCH: status (the ball: a night step), wall scene, access code
  *   GET   /api/admin/pins?limit=100          PATCH /api/admin/pins/:id   hide or show a light
+ *   DELETE /api/admin/pins                   every light of the venue's event (test lights, only before the ball)
  *   GET   /api/admin/feedback                PATCH /api/admin/feedback/:id
  *   GET   /api/admin/attendees               DELETE /api/admin/attendees/:id   confirmed attendance (personal data)
  *   GET   /api/admin/photos                  PATCH /api/admin/photos/:id   approve, hide or put back a guest's photo
@@ -12,7 +13,7 @@
  */
 import { Hono, type Context } from 'hono';
 import {
-  EventPatchSchema, FeedbackPatchSchema, LoginSchema, PhotoPatchSchema, PinPatchSchema, nightState, nightStep,
+  EventPatchSchema, FeedbackPatchSchema, LoginSchema, PhotoPatchSchema, PinPatchSchema, VENUES, nightMatches, nightStep,
   type AdminAttendee, type AdminFeedback, type AdminPin, type EventStatus, type NightStep, type ShowState,
 } from '@ples/shared';
 import { getDb, isDatabaseConfigured, sql, toJson } from '@ples/db';
@@ -24,7 +25,7 @@ import { audit, dbOf } from '../lib/audit.ts';
 import { photoMeta, toAdminPhoto } from '../lib/photos.ts';
 import { archiveAdmin, forgetArchive } from './archive.ts';
 import { venueOf } from '../lib/venue.ts';
-import { UUID, eventInfo, forgetLive } from './events.ts';
+import { UUID, eventInfo, forgetFeeds, forgetLive, nightOf } from './events.ts';
 import { forgetGate } from './gate.ts';
 
 
@@ -76,16 +77,17 @@ export const adminRoutes = new Hono()
     const slug = c.req.param('slug');
     const db = await dbOf(c);
     // the ball's status and show change only by a step of the night machine (night.ts in packages/shared), and only
-    // from the state the admin's page showed: a stale phone or a double tap gets 409, never a wrong state
-    let was: { status: EventStatus; show_state: ShowState } | undefined;
+    // from the state the admin's page showed: a stale phone or a double tap gets 409, never a wrong state; a page that
+    // still shows the opening after its end saw the same stored values (nightMatches)
+    let was: { status: EventStatus; show_state: ShowState; show_started_at: Date | null } | undefined;
     let step: NightStep | undefined;
     if (venueOf(c) === 'ples') {
       if (input.status || input.show) fail(400, 'invalid_input', 'Stav plesu sa mení tlačidlami v administrácii.', input.status ? 'status:use_action' : 'show:use_action');
       if (input.action) {
-        was = (await db.selectFrom('events').select(['status', 'show_state']).where('slug', '=', slug).executeTakeFirst())
+        was = (await db.selectFrom('events').select(['status', 'show_state', 'show_started_at']).where('slug', '=', slug).executeTakeFirst())
           ?? fail(404, 'event_not_found', 'Udalosť neexistuje.');
-        const now = nightState(was.status, was.show_state);
-        if (input.from !== now) fail(409, 'state_changed', STATE_CHANGED, `from:${input.from}->${now}`);
+        const now = nightOf(was);
+        if (!input.from || !nightMatches(input.from, now)) fail(409, 'state_changed', STATE_CHANGED, `from:${input.from}->${now}`);
         step = nightStep(now, input.action) ?? fail(409, 'transition_refused', 'Tento krok sa z aktuálneho stavu plesu nedá urobiť.', `action:${now}->${input.action}`);
       }
     } else if (input.show || input.action) {
@@ -132,6 +134,28 @@ export const adminRoutes = new Hono()
       createdAt: pin.created_at.toISOString(), status: pin.status, role: pin.role, faculty: pin.faculty,
     }));
     return c.json({ pins: list });
+  })
+
+  // every light of the venue's event (the test lights of a night test): the submissions go, their lights with them
+  // (cascade) and the photos of those lights; only while guests cannot send lights (draft, open = before the ball)
+  .delete('/pins', async c => {
+    const venue = venueOf(c);
+    const db = await dbOf(c);
+    const ev = (await db.selectFrom('events').select(['id', 'slug', 'status', 'photo_mode']).where('slug', '=', VENUES[venue].event).executeTakeFirst())
+      ?? fail(404, 'event_not_found', 'Udalosť neexistuje.');
+    if (ev.status !== 'draft' && ev.status !== 'open') fail(409, 'lights_in_use', 'Svetlá sa dajú zmazať len pred plesom, keď ich hostia nemôžu posielať.');
+    const counts = await db.transaction().execute(async trx => {
+      const lights = await trx.selectFrom('pins').select(eb => eb.fn.countAll<number>().as('n')).where('event_id', '=', ev.id).executeTakeFirst();
+      // photos.pin_id has no foreign key: the place photos go first (a database without migration 0004 has none)
+      const photos = ev.photo_mode === undefined ? [] : await trx.deleteFrom('photos')
+        .where('pin_id', 'in', trx.selectFrom('pins').select('id').where('event_id', '=', ev.id))
+        .output('deleted.id').execute();
+      const submissions = await trx.deleteFrom('submissions').where('event_id', '=', ev.id).output('deleted.id').execute();
+      return { lights: Number(lights?.n ?? 0), submissions: submissions.length, photos: photos.length };
+    });
+    forgetFeeds(venue, ev.slug);
+    await audit(c, 'lights_delete_all', ev.slug, counts);
+    return c.json({ ok: true, deleted: counts.lights });
   })
 
   .patch('/pins/:id', async c => {

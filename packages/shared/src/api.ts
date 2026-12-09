@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import {
   ARCHIVE, TUKE_FOUNDED, DISPLAY_SCENES, EVENT_STATUSES, FACULTIES, LIMITS, NIGHT_ACTIONS, NIGHT_STATES, PERSON_ROLES, PHOTO_MODES, PHOTO_STATUSES, SHOW_STATES, VISIT_KINDS,
-  type DisplayScene, type EventStatus, type GateState, type GroupCode, type PhotoKind, type PhotoMode, type PhotoStatus, type ShowState, type VisitKind,
+  type DisplayScene, type EventStatus, type GateState, type GroupCode, type NightState, type PhotoKind, type PhotoMode, type PhotoStatus, type ShowState, type VisitKind,
 } from './constants.ts';
 
 const codes = <T extends readonly { code: string }[]>(list: T) => list.map(x => x.code) as unknown as [T[number]['code'], ...T[number]['code'][]];
@@ -149,6 +149,8 @@ export interface EventInfo {
   show: ShowState;
   /** when the opening was started (ISO), null unless show is started */
   showStartedAt: string | null;
+  /** the ball night's state (night.ts) as the API counted it when it answered: the opening turns into the ball by time */
+  night: NightState;
 }
 
 export interface LivePin {

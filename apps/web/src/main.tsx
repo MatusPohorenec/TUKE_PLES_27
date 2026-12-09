@@ -69,7 +69,7 @@ function App() {
         {/* keyed by venue: a page never carries one venue's data over to the other */}
         {Page ? <Page key={venue.key} />
           : gate === null || redirect ? <Waiting />
-          : <Teaser venue={venue} state={gate.state} lost={!known} />}
+          : <Teaser venue={venue} state={gate.state} lost={!known} screen={page === '/stena'} />}
       </Suspense>
       {REVIEW && Page && gate?.admin && !kiosk && page !== '/admin' && page !== '/onboarding' && <FeedbackButton page={pathname.replace(/\/+$/, '') || '/'} />}
       {previewing && <PreviewBadge venue={venue} state={gate!.state} />}

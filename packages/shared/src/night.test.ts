@@ -1,55 +1,110 @@
 /// <reference types="node" />
-// npm test: the ball night as a state machine (night.ts): the state from the stored values, the steps between states.
+// npm test: the ball night as a state machine (night.ts): the state from the stored values and the start time, the
+// steps between states, the opening that turns into the ball by itself.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { NIGHT, NIGHT_ACTIONS, NIGHT_STATES, nightState, nightStep, type NightState } from './night.ts';
-import { SHOW_STATES } from './constants.ts';
+import {
+  CEREMONY_SECONDS, NIGHT, NIGHT_ACTIONS, NIGHT_AUTO, NIGHT_STATES, nightMatches, nightState, nightStep, type NightState,
+} from './night.ts';
+import { SHOW_STATES, type ShowState } from './constants.ts';
 
-test('nightState: the stored status and show give the night state', () => {
+const NOW = Date.parse('2027-01-23T19:00:00Z');
+const ago = (seconds: number) => new Date(NOW - seconds * 1000).toISOString();
+
+test('nightState: off, before the ball, the day of the ball, after the ball', () => {
   for (const show of SHOW_STATES) {
-    assert.equal(nightState('draft', show), 'off');
-    assert.equal(nightState('live', show), 'ball');
-    assert.equal(nightState('closed', show), 'after');
+    const startedAt = show === 'started' ? ago(10) : null;
+    assert.equal(nightState('draft', show, startedAt, NOW), 'off');
+    assert.equal(nightState('open', show, startedAt, NOW), 'before');
+    assert.equal(nightState('closed', show, startedAt, NOW), 'after');
   }
-  assert.equal(nightState('open', 'waiting'), 'before');
-  assert.equal(nightState('open', 'off'), 'before');
-  assert.equal(nightState('open', 'started'), 'rehearsal');
+  assert.equal(nightState('live', 'waiting', null, NOW), 'day');
 });
 
-test('nightStep: the start opens the ball and starts the show in one step', () => {
-  assert.deepEqual(nightStep('before', 'start'), { to: 'ball', status: 'live', show: 'started' });
+test('nightState: the opening runs CEREMONY_SECONDS from its start, then the ball runs', () => {
+  assert.equal(CEREMONY_SECONDS, 370);
+  assert.equal(nightState('live', 'started', ago(10), NOW), 'ceremony');
+  assert.equal(nightState('live', 'started', new Date(NOW - 10_000), NOW), 'ceremony'); // a Date from the database
+  assert.equal(nightState('live', 'started', ago(369), NOW), 'ceremony');
+  assert.equal(nightState('live', 'started', ago(371), NOW), 'ball');
+  assert.equal(nightState('live', 'started', null, NOW), 'ball'); // no start time: nothing to wait for
+  assert.equal(nightState('live', 'off', null, NOW), 'ball');
 });
 
-test('nightStep: no start from a rehearsal, nothing the table does not list', () => {
-  assert.equal(nightStep('rehearsal', 'start'), null); // „Pripraviť znova" first, else no wall plays the ceremony
-  assert.equal(nightStep('before', 'close'), null);
-  assert.equal(nightStep('off', 'start'), null);
+test('nightState: a shorter opening (local smoke tests)', () => {
+  assert.equal(nightState('live', 'started', ago(2), NOW, 3000), 'ceremony');
+  assert.equal(nightState('live', 'started', ago(4), NOW, 3000), 'ball');
+});
+
+test('nightStep: the day of the ball, then the opening', () => {
+  assert.deepEqual(nightStep('before', 'day'), { to: 'day', status: 'live', show: 'waiting' });
+  assert.deepEqual(nightStep('day', 'start'), { to: 'ceremony', status: 'live', show: 'started' });
+});
+
+test('nightStep: the corrections', () => {
+  assert.deepEqual(nightStep('ceremony', 'rewind'), { to: 'day', status: 'live', show: 'waiting' });
+  assert.deepEqual(nightStep('ball', 'rewind'), { to: 'day', status: 'live', show: 'waiting' });
+  assert.deepEqual(nightStep('day', 'reset'), { to: 'before', status: 'open', show: 'waiting' });
+  assert.deepEqual(nightStep('after', 'reset'), { to: 'before', status: 'open', show: 'waiting' });
+  assert.deepEqual(nightStep('after', 'reopen'), { to: 'ball', status: 'live' }); // the show stays started: no ceremony
+});
+
+test('nightStep: nothing the table does not list', () => {
+  assert.equal(nightStep('before', 'start'), null); // the day of the ball first: the screen waits in the waiting picture
+  assert.equal(nightStep('ceremony', 'close'), null);
+  assert.equal(nightStep('day', 'close'), null);
   assert.equal(nightStep('after', 'start'), null);
-  assert.equal(nightStep('ball', 'rehearse'), null);
   assert.equal(nightStep('ball', 'start'), null);
 });
 
+test('no step leads to off', () => {
+  for (const from of NIGHT_STATES) {
+    for (const action of NIGHT_ACTIONS) assert.notEqual(nightStep(from, action)?.to, 'off', `${from} --${action}-->`);
+  }
+});
+
 test('every step lands in the state it names', () => {
-  // the show each state keeps in the database
-  const stored: Record<NightState, 'waiting' | 'started'> = { off: 'waiting', before: 'waiting', rehearsal: 'started', ball: 'started', after: 'started' };
+  // what each state keeps in the database: its show and how long ago it started
+  const stored: Record<NightState, { show: ShowState; ago: number | null }> = {
+    off: { show: 'off', ago: null },
+    before: { show: 'waiting', ago: null },
+    day: { show: 'waiting', ago: null },
+    ceremony: { show: 'started', ago: 10 },
+    ball: { show: 'started', ago: 3600 },
+    after: { show: 'started', ago: 3600 },
+  };
   for (const from of NIGHT_STATES) {
     for (const action of NIGHT_ACTIONS) {
       const step = nightStep(from, action);
-      if (step) assert.equal(nightState(step.status, step.show ?? stored[from]), step.to, `${from} --${action}-->`);
+      if (!step) continue;
+      // the API: show started → the start time is now, waiting → cleared, no show in the step → both kept
+      const kept = stored[from];
+      const startedAt = step.show === 'started' ? ago(0) : step.show === 'waiting' || kept.ago === null ? null : ago(kept.ago);
+      assert.equal(nightState(step.status, step.show ?? kept.show, startedAt, NOW), step.to, `${from} --${action}-->`);
     }
   }
 });
 
-test('every state can be corrected to every other', () => {
+test('every state of the night reaches every other (the steps and the end of the opening)', () => {
+  const next = (state: NightState): NightState[] => [
+    ...Object.values(NIGHT[state]).map(step => step!.to),
+    ...(NIGHT_AUTO[state] ? [NIGHT_AUTO[state]!] : []),
+  ];
+  const flow = NIGHT_STATES.filter(state => state !== 'off');
   for (const start of NIGHT_STATES) {
     const seen = new Set<NightState>([start]);
     const queue: NightState[] = [start];
     while (queue.length) {
-      const state = queue.shift()!;
-      for (const step of Object.values(NIGHT[state])) {
-        if (step && !seen.has(step.to)) { seen.add(step.to); queue.push(step.to); }
-      }
+      for (const to of next(queue.shift()!)) if (!seen.has(to)) { seen.add(to); queue.push(to); }
     }
-    assert.deepEqual([...seen].sort(), [...NIGHT_STATES].sort(), `from ${start}`);
+    assert.deepEqual([...seen].sort(), [...(start === 'off' ? NIGHT_STATES : flow)].sort(), `from ${start}`);
   }
+});
+
+test('nightMatches: a page that still shows the opening after its end saw the same stored state', () => {
+  for (const state of NIGHT_STATES) assert.equal(nightMatches(state, state), true);
+  assert.equal(nightMatches('ceremony', 'ball'), true);
+  assert.equal(nightMatches('ball', 'ceremony'), false); // a new opening: a step changed the stored values
+  assert.equal(nightMatches('day', 'ball'), false);
+  assert.equal(nightMatches('before', 'day'), false);
 });

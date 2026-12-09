@@ -385,7 +385,7 @@ export class MapScene extends WallScene {
 
   /**
    * The waiting picture before the ceremonial opening: the whole world from above, still. A new map shows it at once;
-   * one that has shown the evening or a ceremony („Pripraviť znova") eases out to it (follow()).
+   * one that has shown the evening or a ceremony („Vrátiť do dňa plesu") eases out to it (follow()).
    */
   override setWaiting(on: boolean): void {
     this.waiting = on;
