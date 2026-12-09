@@ -54,6 +54,7 @@ function fallbackMessage(status: number, path: string, method: string): string {
       if (photo) return method === 'DELETE' ? 'Fotka sa už nedá zmazať.' : 'Toto svetlo nepoznáme. Rozsvieť miesto znova a pridaj k nemu fotku.';
       return method === 'DELETE' ? 'Svetlá sa už nedajú vrátiť.' : 'Nenašlo sa.';
     case 409: if (archive) return 'Archívnych fotiek je už priveľa.';
+      if (path.startsWith('/admin/events')) return 'Stav plesu sa medzitým zmenil. Pozri sa naň a skús to znova.';
       return attendance ? 'Potvrdzovanie účasti je uzavreté.' : photo ? 'Posielanie fotiek je momentálne zatvorené.' : 'Pridávanie svetiel je momentálne zatvorené.';
     case 413: return 'Fotka je príliš veľká.';
     case 429: return login ? 'Priveľa pokusov. Skús to o 15 minút.' : attendance ? 'Veľa potvrdení naraz. Skús to o pár minút.' : photo ? 'Veľa fotiek naraz. Skús to o pár minút.' : 'Veľa požiadaviek naraz. Skús to o pár minút.';

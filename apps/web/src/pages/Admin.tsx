@@ -5,7 +5,10 @@
  * both.
  */
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { DISPLAY_SCENES, FACULTIES, PERSON_ROLES, VENUES, VISIT_KINDS, gateOf, type EventStatus, type Venue, type VenueKey } from '@ples/shared/constants';
+import {
+  DISPLAY_SCENES, FACULTIES, NIGHT, PERSON_ROLES, VENUES, VISIT_KINDS, gateOf, nightState,
+  type EventStatus, type NightAction, type NightState, type Venue,
+} from '@ples/shared/constants';
 import type { AdminAttendee, AdminFeedback, AdminPin, EventInfo } from '@ples/shared';
 import { AdminArchive } from '../components/AdminArchive.tsx';
 import { AdminPhotos } from '../components/AdminPhotos.tsx';
@@ -17,20 +20,12 @@ import { startedAtLabel } from '../lib/show.ts';
 import { venueHref } from '../lib/venue.ts';
 import './admin.css';
 
-/** The event status as the operator's switch (gateOf in packages/shared decides what visitors see). */
-const STATUS: Record<VenueKey, Record<EventStatus, { label: string; hint: string }>> = {
-  ples: {
-    open: { label: 'Pred plesom', hint: 'Hostia vidia len potvrdenie účasti (/onboarding), ostatné stránky ukazujú teaser. Rovnako to vidíš aj ty; stenu a ostatné stránky si pozrieš v náhľade.' },
-    live: { label: 'Ples prebieha', hint: 'Všetky stránky sú otvorené, hostia pridávajú svetlá cez QR na stene.' },
-    closed: { label: 'Po plese', hint: 'Stránky sú otvorené len na pozeranie, svetlá ani potvrdenia sa už nepridávajú.' },
-    draft: { label: 'Vypnuté', hint: 'Hostia vidia len teaser, nič sa nedá poslať.' },
-  },
-  vestibul: {
-    draft: { label: 'Vypnutý', hint: 'Všetky stránky vestibulu ukazujú teaser.' },
-    open: { label: 'Pripravený', hint: 'Stránky sú stále skryté (teaser); v náhľade ich vidíš a môžeš skúšať svetlá.' },
-    live: { label: 'Zapnutý', hint: 'Stena vestibulu a formulár sú otvorené pre všetkých.' },
-    closed: { label: 'Len na pozeranie', hint: 'Stránky sú otvorené, svetlá sa už nepridávajú.' },
-  },
+/** The lobby's status as the operator's switch (gateOf in packages/shared decides what visitors see); the ball has the night machine (NightCard). */
+const LOBBY: Record<EventStatus, { label: string; hint: string }> = {
+  draft: { label: 'Vypnutý', hint: 'Všetky stránky vestibulu ukazujú teaser.' },
+  open: { label: 'Pripravený', hint: 'Stránky sú stále skryté (teaser); v náhľade ich vidíš a môžeš skúšať svetlá.' },
+  live: { label: 'Zapnutý', hint: 'Stena vestibulu a formulár sú otvorené pre všetkých.' },
+  closed: { label: 'Len na pozeranie', hint: 'Stránky sú otvorené, svetlá sa už nepridávajú.' },
 };
 const label = (list: readonly { code: string; label: string }[], code: string | null) => list.find(x => x.code === code)?.label ?? '–';
 const time = (iso: string) => new Date(iso).toLocaleString('sk', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -109,6 +104,106 @@ function Login({ onDone }: { onDone: () => void }) {
 // loading the sound before the start; a start that a wall never saw as `waiting` plays no ceremony there.
 const SHOW_SETTLE_MS = 6000;
 
+/** The night's states in a row; the rehearsal shows in place of „Pred plesom". */
+const NIGHT_ROW: readonly NightState[] = ['off', 'before', 'ball', 'after'];
+const NIGHT_LABEL: Record<NightState, string> = {
+  off: 'Vypnuté', before: 'Pred plesom', rehearsal: 'Pred plesom · skúška', ball: 'Ples prebieha', after: 'Po plese',
+};
+const NIGHT_HINT: Record<NightState, string> = {
+  off: 'Hostia vidia len teaser, nič sa nedá poslať.',
+  before: 'Hostia vidia len potvrdenie účasti (QR kód z pozvánok a programov), ostatné stránky ukazujú teaser. Stena na PC pri LED stene (v náhľade) ukazuje čakací obraz: tmavú mapu sveta, svietia len Košice.',
+  rehearsal: 'Skúška: otvorenie sa prehráva len v náhľade (PC pri LED stene), hostia stále vidia len potvrdenie účasti.',
+  ball: 'Všetky stránky sú otvorené a QR kódy z pozvánok, programov aj zo steny vedú na pridanie svetla a fotky. Stena po otvorení pokračuje sama.',
+  after: 'Stránky sú otvorené len na pozeranie, svetlá, fotky ani potvrdenia sa už nepridávajú.',
+};
+/** The button of each step; `ask`: the step changes what guests see, so it asks first in the page. */
+const NIGHT_STEP: Record<NightAction, { label: string; main?: boolean; ask?: string; yes?: string }> = {
+  on: { label: 'Zapnúť', main: true },
+  start: { label: 'Ples práve začína', main: true, ask: 'Stena začne slávnostné otvorenie a hostia môžu pridávať svetlá a fotky. Spustiť ples?', yes: 'Áno, začíname' },
+  rehearse: { label: 'Skúška otvorenia' },
+  rearm: { label: 'Pripraviť znova', main: true },
+  close: { label: 'Ukončiť ples', main: true, ask: 'Svetlá a fotky sa už nebudú dať pridávať, stránky ostanú na pozeranie. Ukončiť ples?', yes: 'Áno, ukončiť' },
+  back: { label: 'Vrátiť pred ples', ask: 'Hostia znova uvidia len potvrdenie účasti a stena sa vráti do čakania, otvorenie sa potom dá spustiť znova. Vrátiť pred ples?', yes: 'Áno, vrátiť' },
+  reopen: { label: 'Znova otvoriť ples', main: true, ask: 'Hostia budú môcť znova pridávať svetlá a fotky, otvorenie sa už neprehrá. Otvoriť ples?', yes: 'Áno, otvoriť' },
+  off: { label: 'Vypnúť', ask: 'Hostia uvidia len teaser a nebudú môcť potvrdiť účasť. Vypnúť?', yes: 'Áno, vypnúť' },
+};
+
+/**
+ * The ball night as the admin's card: the state, what guests and the LED wall see, and the steps NIGHT allows now. A
+ * step is sent with the state this page shows (`from`); when another phone acted meanwhile the API refuses it (409)
+ * and the card loads the event again.
+ */
+function NightCard({ slug, event, onEvent, reload }: { slug: string; event: EventInfo; onEvent: (e: EventInfo) => void; reload: () => void }) {
+  const state = nightState(event.status, event.show);
+  const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState<NightAction | null>(null);
+  const [error, setError] = useState('');
+  // start and rehearsal stay off for SHOW_SETTLE_MS after a step into „Pred plesom" (set at click time)
+  const [settling, setSettling] = useState(false);
+  const settleTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(settleTimer.current), []);
+  useEffect(() => { setAsking(null); }, [state]);
+  // a refused step's message leaves after a while (the card shows the state as it is by then)
+  useEffect(() => {
+    if (!error) return;
+    const timer = window.setTimeout(() => setError(''), 15_000);
+    return () => clearTimeout(timer);
+  }, [error]);
+
+  const take = async (action: NightAction) => {
+    setAsking(null);
+    if (busy) return;
+    setBusy(true);
+    if (NIGHT[state][action]?.to === 'before') {
+      setSettling(true);
+      window.clearTimeout(settleTimer.current);
+      settleTimer.current = window.setTimeout(() => setSettling(false), SHOW_SETTLE_MS);
+    }
+    try {
+      onEvent(await api.admin.patchEvent(slug, { action, from: state }));
+      setError('');
+    } catch (err) {
+      setError((err as Error).message);
+      reload(); // another phone may have acted: show the state as it is now
+    } finally {
+      setBusy(false);
+    }
+  };
+  const held = (a: NightAction) => busy || (settling && (a === 'start' || a === 'rehearse'));
+  const marked = state === 'rehearsal' ? 'before' : state;
+  const ask = asking && NIGHT_STEP[asking].ask ? asking : null;
+  return (
+    <div className="admin-night">
+      <ol className="admin-night-row">
+        {NIGHT_ROW.map(s => (
+          <li key={s} className={s === marked ? 'on' : undefined} aria-current={s === marked ? 'step' : undefined}>{s === marked ? NIGHT_LABEL[state] : NIGHT_LABEL[s]}</li>
+        ))}
+      </ol>
+      <p className="muted">{NIGHT_HINT[state]}</p>
+      {event.showStartedAt && state !== 'off' && (
+        <p className="muted small">{state === 'rehearsal' ? 'Skúška spustená' : 'Otvorenie spustené'} {startedAtLabel(event.showStartedAt, new Date())}.</p>
+      )}
+      {state === 'rehearsal' && <p className="error">Ples sa dá spustiť až po Pripraviť znova (stena sa vráti do čakania).</p>}
+      {ask ? (
+        <div className="admin-photo-actions admin-night-ask" role="group" aria-label={NIGHT_STEP[ask].label}>
+          <span className="small">{NIGHT_STEP[ask].ask}</span>
+          <button className="button" type="button" disabled={held(ask)} onClick={() => void take(ask)}>{NIGHT_STEP[ask].yes}</button>
+          <button className="button ghost" type="button" onClick={() => setAsking(null)}>Zrušiť</button>
+        </div>
+      ) : (
+        <div className="admin-photo-actions">
+          {(Object.keys(NIGHT[state]) as NightAction[]).map(a => (
+            <button key={a} type="button" className={`button${NIGHT_STEP[a].main ? '' : ' ghost'}`} disabled={held(a)}
+              onClick={() => (NIGHT_STEP[a].ask ? setAsking(a) : void take(a))}>{NIGHT_STEP[a].label}</button>
+          ))}
+        </div>
+      )}
+      {settling && state === 'before' && <p className="muted small">Stena sa pripravuje, tlačidlo sa o chvíľu zapne.</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+    </div>
+  );
+}
+
 function Console({ venue }: { venue: Venue }) {
   const [event, setEvent] = useState<EventInfo | null>(null);
   const [pins, setPins] = useState<AdminPin[]>([]);
@@ -116,13 +211,6 @@ function Console({ venue }: { venue: Venue }) {
   const [attendees, setAttendees] = useState<AdminAttendee[]>([]);
   const [error, setError] = useState('');
   const [code, setCode] = useState('');
-  // „Pripraviť znova" during the ball asks first in the page (the wall goes dark and the opening plays again)
-  const [confirmReset, setConfirmReset] = useState(false);
-  // the show buttons stay off for SHOW_SETTLE_MS after a switch (set at click time, so a double click is caught)
-  const [showSettling, setShowSettling] = useState(false);
-  const settleTimer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(settleTimer.current), []);
-  useEffect(() => { if (event?.show !== 'started' || event.status !== 'live') setConfirmReset(false); }, [event?.show, event?.status]);
 
   const load = useCallback(() => {
     Promise.all([
@@ -137,17 +225,10 @@ function Console({ venue }: { venue: Venue }) {
   const patch = async (p: Parameters<typeof api.admin.patchEvent>[1]) => {
     try { setEvent(await api.admin.patchEvent(venue.event, p)); } catch (err) { setError((err as Error).message); }
   };
-  const switchShow = (show: 'off' | 'waiting' | 'started') => {
-    setShowSettling(true);
-    window.clearTimeout(settleTimer.current);
-    settleTimer.current = window.setTimeout(() => setShowSettling(false), SHOW_SETTLE_MS);
-    void patch({ show });
-  };
   const removeAttendee = async (a: AdminAttendee) => {
     if (!confirm(`Zmazať potvrdenie účasti: ${a.name}${a.companion ? ` (aj s doprovodom ${a.companion})` : ''}?`)) return;
     try { await api.admin.deleteAttendee(a.id); load(); } catch (err) { setError((err as Error).message); }
   };
-  const statuses = STATUS[venue.key];
 
   return (
     <div className="admin-grid">
@@ -155,55 +236,26 @@ function Console({ venue }: { venue: Venue }) {
 
       <section className="admin-card admin-wide">
         <h2>{venue.key === 'ples' ? 'Stav plesu' : 'Stav vestibulu'}</h2>
-        <div className="join-options">
-          {(Object.keys(statuses) as EventStatus[]).map(s => (
-            <button key={s} type="button" className={`join-option${event?.status === s ? ' on' : ''}`} onClick={() => patch({ status: s })}>{statuses[s].label}</button>
-          ))}
-        </div>
-        {event && <p className="muted">{statuses[event.status].hint}</p>}
-        {event && venue.key === 'ples' && (event.status === 'open' || event.status === 'live') && (
-          <div className="admin-show">
-            <h3>Slávnostné otvorenie</h3>
-            {event.show === 'started' ? (
-              <>
-                <p className="muted">
-                  Otvorenie spustené {event.showStartedAt ? startedAtLabel(event.showStartedAt, new Date()) : 'o –'}.
-                </p>
-                {event.status === 'open' && (
-                  <p className="error">Po skúške stlač Pripraviť znova, inak sa otvorenie na plese neprehrá.</p>
-                )}
-                {confirmReset ? (
-                  <div className="admin-photo-actions">
-                    <span className="small">Stena sa vráti do čakania a otvorenie so zvukom sa po ďalšom spustení prehrá znova. Pokračovať?</span>
-                    <button className="button" type="button" disabled={showSettling} onClick={() => { setConfirmReset(false); switchShow('waiting'); }}>Áno, pripraviť znova</button>
-                    <button className="button ghost" type="button" onClick={() => setConfirmReset(false)}>Zrušiť</button>
-                  </div>
-                ) : (
-                  <button className="button" type="button" disabled={showSettling} onClick={() => (event.status === 'live' ? setConfirmReset(true) : switchShow('waiting'))}>Pripraviť znova</button>
-                )}
-              </>
-            ) : (
-              <>
-                {event.show === 'waiting' && (
-                  <p className="muted">Stena ukazuje tmavú mapu sveta, svietia len Košice. QR kód sa ukáže až po skončení otvorenia, spolu so svetlami hostí.</p>
-                )}
-                <button className="button" type="button" disabled={showSettling} onClick={() => switchShow(event.show === 'waiting' ? 'started' : 'waiting')}>
-                  {event.show === 'waiting' ? 'Ples práve začína' : 'Čaká na začiatok'}
-                </button>
-                {showSettling && event.show === 'waiting' && (
-                  <p className="muted small">Stena sa pripravuje, tlačidlo sa o chvíľu zapne.</p>
-                )}
-              </>
-            )}
-          </div>
+        {venue.key === 'ples' ? (
+          event && <NightCard slug={venue.event} event={event} onEvent={setEvent} reload={load} />
+        ) : (
+          <>
+            <div className="join-options">
+              {(Object.keys(LOBBY) as EventStatus[]).map(s => (
+                <button key={s} type="button" className={`join-option${event?.status === s ? ' on' : ''}`} onClick={() => patch({ status: s })}>{LOBBY[s].label}</button>
+              ))}
+            </div>
+            {event && <p className="muted">{LOBBY[event.status].hint}</p>}
+          </>
         )}
         {event && gateOf(event.status) !== 'open' && (
           <p className="admin-preview muted small">
             <a className="chip" href={previewHref(venueHref('/'))} target="_blank" rel="noopener">Náhľad stránky</a>
             <span>
               Otvorí v novej karte stenu a všetky stránky ako {venue.key === 'ples' ? 'počas plesu' : 'po zapnutí'}. Vidíš to len ty
-              a len v tej karte, hostia stále vidia stav nastavený vyššie. Skúška na LED stene: prihlás sa na jej PC
-              a otvor {venue.prefix || ''}/?nahlad=1.
+              a len v tej karte, hostia stále vidia stav nastavený vyššie. {venue.key === 'ples'
+                ? 'PC pri LED stene: prihlás sa na ňom v deň plesu (prihlásenie platí 12 hodín) a otvor /?nahlad=1&zvuk=1, stena ukáže čakací obraz a po „Ples práve začína“ otvorenie so zvukom.'
+                : `Skúška na LED stene: prihlás sa na jej PC a otvor ${venue.prefix}/?nahlad=1.`}
             </span>
           </p>
         )}

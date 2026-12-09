@@ -70,3 +70,10 @@
 .admin-show { display: grid; gap: 8px; justify-items: start; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 .admin-show h3 { margin: 0; font-size: 1rem; }
 .admin-show p { margin: 0; }
+/* the ball night (NightCard): the states in a row, the current one gold like a chosen option */
+.admin-night { display: grid; gap: 10px; justify-items: start; }
+.admin-night p { margin: 0; }
+.admin-night-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.admin-night-row li { padding: 0.3em 0.8em; border: 1px solid var(--line); border-radius: 999px; color: var(--silver-faint); font-size: 0.92rem; }
+.admin-night-row li.on { border-color: var(--warm); color: var(--warm); background: rgba(255, 181, 46, 0.1); }
+.admin-night-ask span { flex: 1 1 100%; }
