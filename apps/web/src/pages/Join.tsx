@@ -11,6 +11,7 @@ import { PhotoPanel, type LitPlace } from '../components/PhotoPanel.tsx';
 import { PlaceSearch, hitKey } from '../components/PlaceSearch.tsx';
 import { ApiError, api } from '../lib/api.ts';
 import { store } from '../lib/device.ts';
+import { lightSentCopy, waitsForOpening } from '../lib/sent.ts';
 import { useEventVersion } from '../lib/gate.ts';
 import { Link, queryParam, useVenue } from '../lib/router.tsx';
 import './join.css';
@@ -108,6 +109,8 @@ export default function Join() {
   const closed = event && (event.status === 'closed' || event.status === 'draft');
   const needsCode = event?.requiresCode && !code;
   const photos = event && !closed && event.photos !== 'off';
+  // on the day of the ball and during the opening the wall holds the lights back until the opening's finale
+  const sent = done ? lightSentCopy(done.pins.length, waitsForOpening(event?.show, event?.showStartedAt, Date.now())) : null;
 
   return (
     <main className="join">
@@ -123,10 +126,10 @@ export default function Join() {
 
       {done ? (
         <section className="join-card join-done" aria-live="polite">
-          <h2>{done.pins.length === 1 ? 'Tvoje svetlo letí na stenu' : 'Tvoje svetlá letia na stenu'}</h2>
+          <h2>{sent?.title}</h2>
           <ul className="join-chips">{done.pins.map(p => <li key={p.id} className="join-chip lit">{p.name}</li>)}</ul>
           <p className="muted">
-            Pozri sa na zemeguľu, o pár sekúnd sa {done.pins.length === 1 ? 'rozsvieti' : 'rozsvietia'}.
+            {sent?.text}
             {photos && ' Máš odtiaľ fotku? Pridaj ju nižšie, ukáže sa na stene pri svojom svetle.'}
           </p>
           <div className="join-actions">
@@ -204,7 +207,7 @@ export default function Join() {
         </form>
       )}
 
-      {photos && <PhotoPanel slug={slug} code={code} mode={event.photos} venue={venue} places={lit} />}
+      {photos && <PhotoPanel slug={slug} code={code} mode={event.photos} venue={venue} places={lit} show={event.show} startedAt={event.showStartedAt} />}
 
       <footer className="join-foot">
         <Link href="/mapa">Kde všade spolupracuje TUKE →</Link>

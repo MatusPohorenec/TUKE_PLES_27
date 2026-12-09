@@ -16,8 +16,8 @@
  * globe turning); when the admin starts it, this page plays the opening there and the cycle goes on from it (the map's
  * hold, then the globe). At the start the map zooms in to Košice over START_ZOOM_MS (MapScene.faceStart, during the
  * music's opening) and widens with the light as in every opening (the globe turns to its home view over Europe,
- * GlobeScene.faceStart, and stays still until the light leaves Europe). The QR panel (a phone's join button) stays away
- * from the waiting picture on, the guests' lights, their counter and their photos from the start, until the ceremony
+ * GlobeScene.faceStart, and stays still until the light leaves Europe). The QR panel stays away (a phone's join button
+ * stays: guests send lights all through the day of the ball) from the waiting picture on, the guests' lights, their counter and their photos from the start, until the ceremony
  * has ended (its timeline through, the sentence speaking then finished, CEREMONY_TAIL). Then the guests' lights fly in
  * as its own finale while the QR panel and the guests' counter fade in, and the guests' photos sent before it come one
  * after another. A page opened after the start runs as normal.
@@ -145,8 +145,8 @@ export default function Wall() {
   /** read by the cycle: its hold (the map) or its turns (the globe) count once the ceremony has ended */
   const ceremonyOn = useRef(false);
   ceremonyOn.current = ceremonyRunning;
-  // the QR panel and a phone's join button wait for the end of the ceremonial opening: hidden in the waiting picture
-  // and during the ceremony, back with the guests' finale (no obstacle for cards meanwhile)
+  // the QR panel waits for the end of the ceremonial opening: hidden in the waiting picture and during the ceremony,
+  // back with the guests' finale (no obstacle for cards meanwhile); a phone's join button stays (lights are collected)
   const joinHidden = dark || ceremonyRunning;
   const joinAway = useRef(false);
   joinAway.current = joinHidden;
@@ -597,10 +597,7 @@ export default function Wall() {
       )}
 
       {phoneJoin && (
-        <Link
-          className="button wall-join-phone" href={`/zapoj-sa${code ? `?k=${encodeURIComponent(code)}` : ''}`}
-          aria-hidden={joinHidden || undefined} tabIndex={joinHidden ? -1 : undefined}
-        >Pridaj svoje svetlo</Link>
+        <Link className="button wall-join-phone" href={`/zapoj-sa${code ? `?k=${encodeURIComponent(code)}` : ''}`}>Pridaj svoje svetlo</Link>
       )}
 
       {!kiosk && (

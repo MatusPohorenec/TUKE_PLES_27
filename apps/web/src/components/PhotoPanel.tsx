@@ -7,8 +7,10 @@
  */
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import type { PhotoMode, PhotoUploadResponse, Venue, VenueKey } from '@ples/shared';
+import type { ShowState } from '@ples/shared/constants';
 import { api } from '../lib/api.ts';
 import { PhotoError, preparePhoto, type PreparedPhoto } from '../lib/photo.ts';
+import { photoSentCopy, waitsForOpening } from '../lib/sent.ts';
 import './photo-panel.css';
 
 /** One of the guest's lights (from this browser), a photo can go with it. */
@@ -37,7 +39,11 @@ function Camera() {
   );
 }
 
-export function PhotoPanel({ slug, code, mode, venue, places }: { slug: string; code: string; mode: PhotoMode; venue: Venue; places: LitPlace[] }) {
+export function PhotoPanel({ slug, code, mode, venue, places, show, startedAt }: {
+  slug: string; code: string; mode: PhotoMode; venue: Venue; places: LitPlace[];
+  /** the event's opening: on the day of the ball and during the opening the wall shows photos only after it */
+  show: ShowState; startedAt: string | null;
+}) {
   const [state, setState] = useState<State>({ step: 'choose' });
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState('');
@@ -95,6 +101,9 @@ export function PhotoPanel({ slug, code, mode, venue, places }: { slug: string; 
 
   const review = mode === 'review';
   const here = HERE[venue.key];
+  const sent = state.step === 'sent'
+    ? photoSentCopy({ approved: state.result.status === 'approved', place: state.target.kind === 'place', waits: waitsForOpening(show, startedAt, Date.now()) })
+    : null;
   return (
     <section className="join-card join-photo" aria-labelledby="join-photo-title">
       <input ref={input} type="file" accept="image/*" hidden onChange={onFile} />
@@ -152,11 +161,8 @@ export function PhotoPanel({ slug, code, mode, venue, places }: { slug: string; 
 
       {state.step === 'sent' && (
         <div className="photo-sent" aria-live="polite">
-          <h3>{state.result.status === 'approved' ? 'Fotka letí na stenu' : 'Fotka čaká na schválenie'}</h3>
-          <p className="muted">
-            {state.result.status === 'approved' ? 'O chvíľu sa objaví' : 'Keď ju organizátori schvália, objaví sa'}
-            {' '}na stene{state.target.kind === 'place' ? ' pri svojom svetle' : ''}.
-          </p>
+          <h3>{sent?.title}</h3>
+          <p className="muted">{sent?.text}</p>
           <div className="join-actions">
             <button type="button" className="button ghost" onClick={() => setState({ step: 'choose' })}>Pridať ďalšiu fotku</button>
           </div>
