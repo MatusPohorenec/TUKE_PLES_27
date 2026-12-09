@@ -48,8 +48,8 @@ import { useGlobeData } from '../lib/useGlobeData.ts';
 import { useGuests } from '../lib/useGuests.ts';
 import { useShow } from '../lib/useShow.ts';
 import {
-  keepClips, milestoneSentence, parseManifest, photoSlotSeconds, sentenceFor, sentenceMinimum, soundHint, voiceWait, wallView, SENTENCE_PAD,
-  type ShowClip, type ShowManifest, type SoundFiles,
+  finaleSeconds, keepClips, milestoneSentence, parseManifest, photoSlotSeconds, sentenceFor, sentenceMinimum, soundHint, voiceWait, wallView,
+  SENTENCE_PAD, type ShowClip, type ShowManifest, type SoundFiles,
 } from '../lib/show.ts';
 import { ShowAudio } from '../lib/showAudio.ts';
 import { holdsOf, useArchive, type ReadyArchivePhoto } from '../lib/useArchive.ts';
@@ -372,11 +372,13 @@ export default function Wall() {
       await sleep(CEREMONY_TAIL * 1000);
       if (cancelled) return;
       // the guests' lights fly in as its finale (they reach the scene with the summary, a moment later) while the QR
-      // panel and the guests' counter come back; the music plays on under them and fades once they have landed
+      // panel and the guests' counter come back; the music plays on under them and fades once they have landed, and as
+      // late when nobody flies in (finaleSeconds: the music was fitted to fade there, after its final chord)
       scene.armGuestFinale();
       setCeremonyStep('guests');
       for (let waited = 0; !cancelled && scene.guestFinaleArmed() && waited < GUESTS_WAIT_MS; waited += 100) await sleep(100);
-      if (!cancelled && !scene.guestFinaleArmed() && scene.guestCount() > 0) await sleep(GUEST_FINALE_SECONDS * 1000);
+      const finale = finaleSeconds(scene.guestFinaleArmed() ? 0 : scene.guestCount(), Boolean(a && m), GUEST_FINALE_SECONDS);
+      if (!cancelled && finale > 0) await sleep(finale * 1000);
       if (cancelled) return;
       setCeremonyStep('none'); // the evening as usual (guests' photos too)
       if (!a || !m) return;

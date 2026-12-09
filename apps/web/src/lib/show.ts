@@ -66,6 +66,17 @@ export function voiceWait(speaking: number, m: ShowManifest | null): number {
   return Math.min(speaking, Math.max(0, ...sentences.map(c => c.seconds)));
 }
 
+/**
+ * Seconds the ceremony stays in its guests' finale (from their summary, or the end of the wait for it) before the
+ * evening goes on and the music fades. guests: the guests flying in now, 0 without the summary; music: the ceremony
+ * has sound; flight: GUEST_FINALE_SECONDS. With the music the finale lasts as long when nobody flies in, so the music
+ * still fades where it was fitted, after its final chord (`length` counts the finale always); without guests and
+ * music the ceremony ends at once.
+ */
+export function finaleSeconds(guests: number, music: boolean, flight: number): number {
+  return guests > 0 || music ? flight : 0;
+}
+
 /** At most this many music tracks are played (the second crossfades in before the first ends). */
 export const MAX_TRACKS = 2;
 

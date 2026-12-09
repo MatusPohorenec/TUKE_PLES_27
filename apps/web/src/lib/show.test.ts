@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { ARCHIVE } from '@ples/shared/constants';
 import {
   showPhase, sentenceFor, milestoneSentence, photoSlotSeconds, parseManifest, keepClips, sentenceMinimum, yearHolds, soundHint, voiceWait,
-  wallView, startedAtLabel, SENTENCE_PAD, type ShowManifest,
+  wallView, startedAtLabel, finaleSeconds, SENTENCE_PAD, type ShowManifest,
 } from './show.ts';
 
 test('wallView: the waiting picture (and so the ceremony) on the flat map unless ?view keeps one view', () => {
@@ -135,6 +135,16 @@ test('keepClips: the intro stays only when it has decoded, with its decoded leng
   assert.deepEqual(keepClips(m, f => (f === 'intro.mp3' ? 12.4 : null)).intro, { file: 'intro.mp3', seconds: 12.4, text: 'Úvod.' });
   assert.equal('intro' in keepClips(m, () => null), false);
   assert.equal('intro' in keepClips({ music: [], milestones: {}, photos: {} }, () => 3), false);
+});
+
+test('finaleSeconds: the flight of the guests when any fly in, and with the music also when none do', () => {
+  const flight = 7.82; // GUEST_FINALE_SECONDS
+  assert.equal(finaleSeconds(3, false, flight), flight); // a silent ceremony waits while its guests fly in …
+  assert.equal(finaleSeconds(0, false, flight), 0); // … and with nobody to fly in it ends at once
+  // with the music the empty finale lasts as long: the music fades where it was fitted, after its final chord
+  // (production 2026-12-09, no guest lights: the fade began 7.8 s early)
+  assert.equal(finaleSeconds(0, true, flight), flight);
+  assert.equal(finaleSeconds(5, true, flight), flight);
 });
 
 test('voiceWait: the time left of the sentence speaking at the end, at most the longest sentence', () => {

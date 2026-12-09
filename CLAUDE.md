@@ -640,8 +640,9 @@ ended: the waiting picture and the ceremony run on the flat map (`?view=3d` keep
   silent until the audio is rebuilt). Each sentence and the music play once; later rounds (2D, 3D, the cycle) run silent
   with the normal timing. Music is lowered to 35 % (`DUCK`; down 0.3 s, up 0.8 s) while a sentence is spoken; it plays on
   under the guests' finale and fades out over `MUSIC_FADE_S` 3 s once that has landed (`GUEST_FINALE_SECONDS` =
-  FINALE_SPAN + GUEST_LANDING = 7.82 s from the finale's start; with no guests right after the tail and the summary's
-  round trip; a fade never cuts a sentence: sentences bypass the fade node). Until feedback round 1 the guests were the
+  FINALE_SPAN + GUEST_LANDING = 7.82 s from the finale's start, and as long with no guests: `finaleSeconds` in show.ts,
+  since 2026-12-09; before, a ceremony without guest lights faded right after the tail and cut the music's final chord;
+  a fade never cuts a sentence: sentences bypass the fade node). Until feedback round 1 the guests were the
   reveal's finale and the music faded `FINALE_SECONDS` after the last landing (≈ 8.6 s, measured).
   If the audio is not unlocked at the start (Chrome without the flag, nobody clicked), the ceremony runs with today's
   silent timing instead of the show timing (no long silent holds). A start while the files still decode waits for them
@@ -1119,7 +1120,8 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   soon after „Zapnúť"; fixed together with two Minors re-graded by effect (72676b0). Merged into main (fast-forward,
   tag `pred-automatom` = 9fee15f = before) and the user uploaded 79a851d: verified on production (section „Open
   questions"); the cheat sheet „Stavy plesu TUKE" republished for it. Then the first „Skúška otvorenia" on
-  production: silent for the user, with sound in the user's Chrome (section „Open questions").
+  production: silent for the user, with sound in the user's Chrome (section „Open questions"). It showed the music
+  fading early without guest lights: fixed with `finaleSeconds` (the music keeps the finale's 7.82 s).
 
 ## Open questions / next
 
@@ -1148,10 +1150,12 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   hidden; a wall that missed the waiting picture plays the normal opening, silent). Test on one PC with the wall in a
   window of its own. README „PC pri LED stene" step 1 now starts the kiosk on the preview (it said `/?zvuk=1`, which
   shows the attendance form before the ball, and a kiosk cannot type an address): log in first in a normal window of
-  the same profile (the admin cookie has Max-Age 12 h and survives a restart). Found: with no guest lights the music
-  fades right at the ceremony's end (here 353.96 s after the music started; v4 with guests 361.76 s), cutting its
-  final chord (≈ 361.0 s): Wall.tsx waits GUEST_FINALE_SECONDS before the fade only when `guestCount() > 0`, and at
-  the ball's start there will usually be no lights yet.
+  the same profile (the admin cookie has Max-Age 12 h and survives a restart). The rehearsal also showed that with no
+  guest lights the music faded right at the ceremony's end (353.96 s after the music started; v4 with guests
+  361.76 s), cutting its final chord (≈ 361.0 s), and at the ball's start there will usually be no lights yet. Fixed
+  the same day: with the music the finale lasts its 7.82 s also when nobody flies in (`finaleSeconds` in show.ts,
+  tested). Checked locally in headless Chrome (`/?nahlad=1&zvuk=1&archive=0`, no lights, the 12 sentences): the fade
+  began 7.90 s after the ceremony's end (QR back at 168.3 s, fade at 176.2 s after the music started).
   Feedback round 1 + 1b verified 2026-12-08 in a recording of the whole ceremony (video v2: local, a scratch build of
   fb2c43f, the 26 production archive photos copied into ples_dev, page clock slowed to 0.4): the waiting picture with
   the QR; from the start no QR and, during the intro, no counters; the 38 clips each once (the intro 3.00 s after the
