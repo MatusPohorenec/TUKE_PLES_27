@@ -14,7 +14,8 @@ ball on in /admin. The wall alternates the 2D map and the 3D globe (see „Befor
   https://api.srdcom.tuke.sk/app.js/api/health), database Microsoft SQL Server 2022 on portal.msweb.tuke.sk (same machine).
 - Git: `main` is the TUKE version (branch `mssql-tuke` merged 2026-10-20). Tags: `pred-mssql` = last Vercel/Postgres version,
   `pred-node18` = the Node 22 dependency set, `pred-casovou-osou` = the wall before the timeline opening,
-  `pred-vestibulom` = the last single-database version (ff62be7), `pred-fotkami` = before the guests' photos (0ba788c).
+  `pred-vestibulom` = the last single-database version (ff62be7), `pred-fotkami` = before the guests' photos (0ba788c),
+  `pred-archivom` = before the archive photos (2b0220e), `pred-otvorenim` = before the ceremonial opening (2c9c3d9).
 - Vercel (https://tuke-ples-27.vercel.app, Neon Postgres) is being retired: the user deletes the project himself. Until it is
   gone `vercel.json` keeps Git deployments off (`git.deploymentEnabled: false`); after that `vercel.json` can be deleted.
 - Repo: https://github.com/MatusPohorenec/TUKE_PLES_27 (**public**: never commit secrets, personal data or the TUKE database
@@ -462,7 +463,8 @@ The user (2026-12-08, after the organisers asked for music and spoken info): one
 ball, with epic music and one spoken sentence per milestone and per archive photo, each played exactly once; the rest of
 the evening stays silent (a band plays in the hall). Before it the hall sees a calm waiting picture. Everything audible
 is generated in advance and served as static files from the TUKE web server (the user: no dependence on ElevenLabs at
-the ball). Branch not merged or deployed yet (see „Open questions / next").
+the ball). Merged into main on 2026-12-09 after a second whole-branch review (tag `pred-otvorenim` = before; the
+deployment in „Open questions / next").
 Feedback round 1 (2026-12-08, the user watched a recording of the ceremony): the 3D globe faced „somewhere over the
 Pacific the whole time", no QR code or guests' lights during the ceremony, open with a few general sentences about TUKE
 before the years. Built as below; then the texts were rewritten with an intro and approved by the user and recorded
@@ -480,8 +482,15 @@ ended: the waiting picture and the ceremony run on the flat map (`?view=3d` keep
 - Admin (Admin.tsx, ball only, while the status is „Pred plesom" or „Ples prebieha"): card „Slávnostné otvorenie":
   waiting → the hint „Stena ukazuje tmavú mapu sveta, svietia len Košice. QR kód sa ukáže až po skončení otvorenia,
   spolu so svetlami hostí." (since feedback 2 (2026-12-08); round 1 said „tmavú točiacu sa zemeguľu a QR kód") and the
-  button „Ples práve začína"; started → „Otvorenie spustené o HH:MM." + „Pripraviť znova" (back to waiting, for
-  rehearsals); off → „Čaká na začiatok" (switch to waiting). The wall follows within ~2 s.
+  button „Ples práve začína"; started → „Otvorenie spustené o HH:MM." (with the date when not today, „8. 12. o
+  14:32": `startedAtLabel` in show.ts, tested) + „Pripraviť znova" (back to waiting, for rehearsals; while „Ples
+  prebieha" it asks first: „Áno, pripraviť znova" / „Zrušiť"), and in „Pred plesom" the red line „Po skúške stlač
+  Pripraviť znova, inak sa otvorenie na plese neprehrá."; off → „Čaká na začiatok" (switch to waiting). Since final
+  review 2 (2026-12-09) every switch disables the card's show buttons for `SHOW_SETTLE_MS` 6 s from the click (a
+  double-click, or „Pripraviť znova" and „Ples práve začína" in a hurry, could start the show before a wall had seen
+  `waiting`, and such a wall plays no ceremony while /admin says it started); while it settles in waiting: „Stena sa
+  pripravuje, tlačidlo sa o chvíľu zapne." The PATCH drops the shared /live entry (`forgetLive` in events.ts), so the
+  wall follows within one poll (≤ 2 s; up to 4 s before).
 - Phases (useShow.ts + `showPhase` in show.ts): `normal` | `waiting` | `ceremony`. closed → always normal; show
   waiting → waiting; show started → ceremony only in a page that has seen the waiting picture (`sawWaiting`, kept for
   the page's life), else normal: a reload after the start (or a page opened later) runs the normal wall. `known` is false
@@ -527,7 +536,10 @@ ended: the waiting picture and the ceremony run on the flat map (`?view=3d` keep
   saw the waiting picture) shows them as before; the technician's sound hint stays (round 1 hid them only during the
   ceremony). Since feedback round 1, from its start (`holding` included) until its end: no guest lights in the scene
   (useGuests gets no scene: the feed polls, nothing is drawn), the guests' counters (`.stat.guest`, both
-  `LABELS.guests` Stats) at opacity 0 in their place, no guests' photos (PhotoMoments unmounted). It has ended when
+  `LABELS.guests` Stats) at opacity 0 in their place, no guests' photos (PhotoMoments unmounted) and, since final
+  review 2, no place cards (PlaceSpotlight unmounted while `dark` or `ceremonyRunning`; its 9 s first delay then keeps
+  them off the guests' finale too: headless, the first card came 9.0 s after the end; before, one could come in the
+  ceremony's tail, e.g. Quebec in video v3). It has ended when
   the timeline is through (`WallScene.timelineDone()`: the last year's slot with its archive photos, not only the last landing), the sentence
   speaking then has finished (`ShowAudio.speakingFor()` read once and capped at the longest sentence, `voiceWait`: the
   audio clock stops with a suspended context or a lost output, and a wait that read it until 0 never ended, which kept
@@ -557,14 +569,18 @@ ended: the waiting picture and the ceremony run on the flat map (`?view=3d` keep
   reveal's finale and the music faded `FINALE_SECONDS` after the last landing (≈ 8.6 s, measured).
   If the audio is not unlocked at the start (Chrome without the flag, nobody clicked), the ceremony runs with today's
   silent timing instead of the show timing (no long silent holds). A start while the files still decode waits for them
-  at most `SOUND_WAIT_MS` 4 s (the waiting picture stays, `holding`); what decodes later still plays when its moment
-  comes (late music fades in over 1 s, only before the reveal ends). No manifest or no decoded clip: silent timing.
+  at most `SOUND_WAIT_MS` 4 s (the waiting picture stays, `holding`); the clips decoded by then set the timing and only
+  they speak: a milestone or photo clip that decodes later stays silent (its slot was planned without it, so it could
+  overlap the next sentence; until final review 2 it played), while the intro (it waits for its own length) and late
+  music still play (late music fades in over 1 s, only before the reveal ends). No manifest or no decoded clip: silent
+  timing.
 - Sound only with `?zvuk=1` (the LED playback PC; other browsers never fetch audio). During the waiting picture the wall
   fetches `manifest.json` (`cache: 'no-cache'`) and decodes every clip (ShowAudio: one AudioContext, graph music →
   duck → fade → master, sentences → master; at most `MAX_TRACKS` 2 music tracks crossfaded 3 s). A click or key on
   the wall unlocks a suspended context. The technician's hint in the waiting picture (`.wall-sound-hint`, `soundHint`):
-  „Zvuk: klikni na stenu" until the context runs and the files have loaded, „Zvuk: súbory sa nenačítali" when the
-  manifest or every clip failed; no hint when all is well.
+  „Zvuk: klikni na stenu" while the context is locked, „Zvuk: načítava sa…" while it runs and the files still load
+  (since final review 2), „Zvuk: súbory sa nenačítali" when the manifest or every clip failed; no hint when all is
+  well.
 - Audio files: apps/web/public/audio/otvaranie/ (committed, ships in the web zip): `manifest.json` (`music: [{file,
   seconds}]`, optional `intro: {file, seconds, text}`, `milestones: { "<year>": {file, seconds, text} }`, `photos: {
   "<archive photo id>": {file, seconds, caption, text} }`; `parseManifest` drops entries without file/length,
@@ -634,8 +650,8 @@ ended: the waiting picture and the ceremony run on the flat map (`?view=3d` keep
   start (one 59 ms mid-opening). The „klikni na stenu" hint could not be tested (the pane's AudioContext runs without a
   gesture).
   Real gaps were shorter than planned only where the pane dropped frames (22 fps).
-- Deferred minors: smoke restore reads `show` from an earlier ev; the admin time uses the browser's time zone; /live
-  shows `show` up to 2 s late; useShow reuses `ARCHIVE.firstWaitMs`; `R` during waiting replays an empty reveal (on
+- Deferred minors: smoke restore reads `show` from an earlier ev; the admin time uses the browser's time zone;
+  useShow reuses `ARCHIVE.firstWaitMs`; `R` during waiting replays an empty reveal (on
   the map it keeps the world); hidden counters follow /live totals; a late postcard (> 0.6 s) can cut a sentence;
   no Web Audio → the hint never hides; Wall.tsx holds ~110 lines of sound state (could be a `useShowSound` hook);
   a duplicated sleep helper; ShowAudio untested; a manifest fetch slower than 4 s → silent ceremony without late music;
@@ -657,7 +673,9 @@ ended: the waiting picture and the ceremony run on the flat map (`?view=3d` keep
   „Pripraviť znova" mid-zoom steps the stars' size; `clamp()`'s local `fit` in map2d.ts shadows zoom.ts `fit`;
   show.ts type-imports `View` from the hook module useGlobeScene.ts; MapScene's waiting/moved/flight state,
   `follow()`'s flight branch and `MapScene.originPoints` have no automated test (headless probes only); on a phone the
-  Košice exclusion can push a postcard down to scale 0.6 for the whole opening.
+  Košice exclusion can push a postcard down to scale 0.6 for the whole opening. From final review 2 (2026-12-09): a
+  silent ceremony takes the archive as decoded when the waiting began (only the sound path reloads it at the start);
+  in „Pred plesom" the red rehearsal line shows beside the disabled „Pripraviť znova" during the 6 s settle.
 
 ## The wall (/) – behaviour as built
 
@@ -1006,10 +1024,18 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   ceremony, no guests' QR code before its end (1cf8dcb, 7a5a435; the admin hint's verb ca4e2a1). Headless probes
   of the build found archive postcards over Košice's star on the zoomed map (the only light there until 1966):
   they keep clear of it now, also of its way during the zoom (0d02e6f). Then video v4 (see „Open questions").
+- 2026-12-09 (native PC): the user asked to prepare the deployment („Áno, priprav"). A second whole-branch review
+  (opus, 2c9c3d9..ad752d7: 0 Critical, 0 Important, 8 Minor) found one realistic chain for the night: a rehearsal
+  left in `started`, a hurried „Pripraviť znova" + „Ples práve začína" (or a double-click), then late audio → no
+  ceremony, or two voices at once. Its Minors 1–3 were fixed as Important, with 5–8, in 8d620f8 (the admin card's 6 s
+  settle and its rehearsal line, /live dropped on the PATCH, only planned clips speak, no place cards during the
+  ceremony, „Zvuk: načítava sa…"); a scoped re-review found nothing new. Checked on the dev server with headless
+  Chrome (the card, real double-clicks, a silent ceremony) and api-smoke (142 / 138). Merged into main (fast-forward,
+  tag `pred-otvorenim`).
 
 ## Open questions / next
 
-- Ceremonial opening (branch `slavnostne-otvorenie`, not merged or deployed): before the upload migration 0006 on both
+- Ceremonial opening (merged into main 2026-12-09, not deployed yet): before the upload migration 0006 on both
   TUKE databases with the user's OK (`npm run db:migrate -- --env .env.tuke`, and `--venue vestibul`; read-only counts
   before/after unchanged; the ball's event becomes `waiting`, the lobby's `off`), then `npm run build:tuke`, the user
   uploads both zips; check health + /build.txt, `/audio/otvaranie/manifest.json` 200 and an MP3 200 as `audio/mpeg`
@@ -1030,7 +1056,7 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   the QR, the guests' counter and their finale came ≈ 352 s, the fade ramp at 359.89 s (`length` planned 359.7 s).
   Music alone plays where the light flies through years without a milestone or photo (1992–2003 7.5 s, 2005–2011
   5.9 s, 2013–2017 6.0 s, 2023–2026 5.5 s); a cooperation card (Quebec) shows during the guests' finale (the old
-  rule: 4.5 s after the last landing). Not covered: „Pripraviť znova" during the ceremony, a reload after the start.
+  rule: 4.5 s after the last landing; no more since final review 2). Not covered: „Pripraviť znova" during the ceremony, a reload after the start.
   Video v3 (a build of 1240ac4: the full-name sentences, the re-fitted music) sent the same day: the 38 clips each
   once, the last sentence ended at 350.26 s, the fade ramp at 361.74 s after the music started (`length` planned
   361.5 s; the final chord ends ≈ 0.7 s before it). Videos and the recording scripts stay off the repo (`.data/`,
