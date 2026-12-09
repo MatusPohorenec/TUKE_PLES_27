@@ -4,7 +4,7 @@
  * lights, reviewer comments. /admin manages the ball's database, /vestibul/admin the student lobby's; one login opens
  * both.
  */
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { DISPLAY_SCENES, FACULTIES, PERSON_ROLES, VENUES, VISIT_KINDS, gateOf, type EventStatus, type Venue, type VenueKey } from '@ples/shared/constants';
 import type { AdminAttendee, AdminFeedback, AdminPin, EventInfo } from '@ples/shared';
 import { AdminArchive } from '../components/AdminArchive.tsx';
@@ -13,6 +13,7 @@ import { ApiError, api } from '../lib/api.ts';
 import { plural } from '../lib/format.ts';
 import { previewHref, refreshGate } from '../lib/gate.ts';
 import { Link, useVenue } from '../lib/router.tsx';
+import { startedAtLabel } from '../lib/show.ts';
 import { venueHref } from '../lib/venue.ts';
 import './admin.css';
 
@@ -104,6 +105,10 @@ function Login({ onDone }: { onDone: () => void }) {
   );
 }
 
+// The walls poll /live every 2 s and the API drops its cache on the PATCH, so 6 s lets every wall see `waiting` and start
+// loading the sound before the start; a start that a wall never saw as `waiting` plays no ceremony there.
+const SHOW_SETTLE_MS = 6000;
+
 function Console({ venue }: { venue: Venue }) {
   const [event, setEvent] = useState<EventInfo | null>(null);
   const [pins, setPins] = useState<AdminPin[]>([]);
@@ -113,6 +118,10 @@ function Console({ venue }: { venue: Venue }) {
   const [code, setCode] = useState('');
   // „Pripraviť znova" during the ball asks first in the page (the wall goes dark and the opening plays again)
   const [confirmReset, setConfirmReset] = useState(false);
+  // the show buttons stay off for SHOW_SETTLE_MS after a switch (set at click time, so a double click is caught)
+  const [showSettling, setShowSettling] = useState(false);
+  const settleTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(settleTimer.current), []);
   useEffect(() => { if (event?.show !== 'started' || event.status !== 'live') setConfirmReset(false); }, [event?.show, event?.status]);
 
   const load = useCallback(() => {
@@ -127,6 +136,12 @@ function Console({ venue }: { venue: Venue }) {
 
   const patch = async (p: Parameters<typeof api.admin.patchEvent>[1]) => {
     try { setEvent(await api.admin.patchEvent(venue.event, p)); } catch (err) { setError((err as Error).message); }
+  };
+  const switchShow = (show: 'off' | 'waiting' | 'started') => {
+    setShowSettling(true);
+    window.clearTimeout(settleTimer.current);
+    settleTimer.current = window.setTimeout(() => setShowSettling(false), SHOW_SETTLE_MS);
+    void patch({ show });
   };
   const removeAttendee = async (a: AdminAttendee) => {
     if (!confirm(`Zmazať potvrdenie účasti: ${a.name}${a.companion ? ` (aj s doprovodom ${a.companion})` : ''}?`)) return;
@@ -152,16 +167,19 @@ function Console({ venue }: { venue: Venue }) {
             {event.show === 'started' ? (
               <>
                 <p className="muted">
-                  Otvorenie spustené o {event.showStartedAt ? new Date(event.showStartedAt).toLocaleTimeString('sk-SK', { hour: '2-digit', minute: '2-digit' }) : '–'}.
+                  Otvorenie spustené {event.showStartedAt ? startedAtLabel(event.showStartedAt, new Date()) : 'o –'}.
                 </p>
+                {event.status === 'open' && (
+                  <p className="error">Po skúške stlač Pripraviť znova, inak sa otvorenie na plese neprehrá.</p>
+                )}
                 {confirmReset ? (
                   <div className="admin-photo-actions">
                     <span className="small">Stena sa vráti do čakania a otvorenie so zvukom sa po ďalšom spustení prehrá znova. Pokračovať?</span>
-                    <button className="button" type="button" onClick={() => { setConfirmReset(false); void patch({ show: 'waiting' }); }}>Áno, pripraviť znova</button>
+                    <button className="button" type="button" disabled={showSettling} onClick={() => { setConfirmReset(false); switchShow('waiting'); }}>Áno, pripraviť znova</button>
                     <button className="button ghost" type="button" onClick={() => setConfirmReset(false)}>Zrušiť</button>
                   </div>
                 ) : (
-                  <button className="button" type="button" onClick={() => (event.status === 'live' ? setConfirmReset(true) : void patch({ show: 'waiting' }))}>Pripraviť znova</button>
+                  <button className="button" type="button" disabled={showSettling} onClick={() => (event.status === 'live' ? setConfirmReset(true) : switchShow('waiting'))}>Pripraviť znova</button>
                 )}
               </>
             ) : (
@@ -169,9 +187,12 @@ function Console({ venue }: { venue: Venue }) {
                 {event.show === 'waiting' && (
                   <p className="muted">Stena ukazuje tmavú mapu sveta, svietia len Košice. QR kód sa ukáže až po skončení otvorenia, spolu so svetlami hostí.</p>
                 )}
-                <button className="button" type="button" onClick={() => patch({ show: event.show === 'waiting' ? 'started' : 'waiting' })}>
+                <button className="button" type="button" disabled={showSettling} onClick={() => switchShow(event.show === 'waiting' ? 'started' : 'waiting')}>
                   {event.show === 'waiting' ? 'Ples práve začína' : 'Čaká na začiatok'}
                 </button>
+                {showSettling && event.show === 'waiting' && (
+                  <p className="muted small">Stena sa pripravuje, tlačidlo sa o chvíľu zapne.</p>
+                )}
               </>
             )}
           </div>

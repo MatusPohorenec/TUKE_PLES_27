@@ -185,8 +185,9 @@ export default function Wall() {
   const [audioFiles, setAudioFiles] = useState<SoundFiles>('loading');
   /** resolves when the manifest has been fetched and every clip has decoded or failed */
   const audioLoaded = useRef<Promise<void> | null>(null);
-  /** m: the clips that had decoded when the ceremony was planned (its timing); all: every clip of the manifest (a
-   *  sentence that decoded later still plays when its moment comes) */
+  /** m: the clips that had decoded when the ceremony was planned (its timing; milestone and photo sentences speak only
+   *  these, a clip that decoded later stays silent so it cannot overlap the next sentence); all: every clip of the
+   *  manifest (the intro waits for its own length, voiceWait caps by the longest sentence) */
   const ceremony = useRef<{ audio: ShowAudio; m: ShowManifest; all: ShowManifest } | null>(null);
   /** the running opening has called setCooperation (the cycle counts from then) */
   const begun = useRef(false);
@@ -208,7 +209,7 @@ export default function Wall() {
   /** a photo's postcard starts to fly in: its sentence starts with it (photoSlotSeconds plans the slot so) */
   const archiveEnter = useCallback((p: ReadyArchivePhoto) => {
     const c = ceremony.current;
-    if (c) sayOnce(`photo:${p.id}`, sentenceFor(c.all, p));
+    if (c) sayOnce(`photo:${p.id}`, sentenceFor(c.m, p));
   }, [sayOnce]);
 
   // the opening runs through the years; a milestone stays readable for a few seconds after its year
@@ -219,7 +220,7 @@ export default function Wall() {
     if (y === null) { setYear(null); return; }
     if (milestone) {
       const c = ceremony.current;
-      if (c) sayOnce(`milestone:${y}`, milestoneSentence(c.all, y));
+      if (c) sayOnce(`milestone:${y}`, milestoneSentence(c.m, y));
       clearTimeout(milestoneTimer.current);
       milestoneTimer.current = window.setTimeout(() => setYear(v => v && { ...v, milestone: null }), 3200);
     }
@@ -339,7 +340,7 @@ export default function Wall() {
         // the waiting may have lasted a while: the ceremony takes the archive as it is at the start (photos whose
         // image has not decoded within the wait below are left out, as at any opening)
         const fresh = reloadArchive.current();
-        // still decoding: wait a moment (whatever is ready then sets the timing; late music still starts)
+        // still decoding: wait a moment (whatever is ready then sets the timing and the sentences; late music still starts)
         await Promise.race([Promise.all([loaded, fresh]), sleep(SOUND_WAIT_MS)]);
         if (cancelled) return;
         m = manifest.current ? keepClips(manifest.current, f => a.decoded(f)) : null;
@@ -541,7 +542,7 @@ export default function Wall() {
       <Starfield />
       <div className="globe-host" ref={ref} />
       {!kiosk && <GlobeTooltip scene={scene} host={ref.current} />}
-      {!dark && <PlaceSpotlight scene={scene} obstacles={obstacles} stage={stage} />}
+      {!dark && !ceremonyRunning && <PlaceSpotlight scene={scene} obstacles={obstacles} stage={stage} />}
       {archiveOn && !dark && (
         <ArchiveMoments scene={scene} photos={openingArchive} stage={stage} obstacles={obstacles} slotOf={archiveSlot} onEnter={archiveEnter} />
       )}

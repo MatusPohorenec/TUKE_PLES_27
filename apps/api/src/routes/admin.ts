@@ -23,7 +23,7 @@ import { audit, dbOf } from '../lib/audit.ts';
 import { photoMeta, toAdminPhoto } from '../lib/photos.ts';
 import { archiveAdmin, forgetArchive } from './archive.ts';
 import { venueOf } from '../lib/venue.ts';
-import { UUID, eventInfo } from './events.ts';
+import { UUID, eventInfo, forgetLive } from './events.ts';
 import { forgetGate } from './gate.ts';
 
 
@@ -92,6 +92,8 @@ export const adminRoutes = new Hono()
     if (!ev) fail(404, 'event_not_found', 'Udalosť neexistuje.');
     forgetGate(venueOf(c)); // open pages ask the gate every few seconds: they get the change at once
     forgetArchive(venueOf(c));
+    // the walls read the show from /live, so a switch reaches them with their next poll (<= 2 s) instead of up to 4 s
+    forgetLive(venueOf(c), ev!.slug);
     await audit(c, 'event_update', ev!.slug, { ...input, code: input.code === undefined ? undefined : input.code ? 'set' : 'removed' });
     return c.json(eventInfo(ev!));
   })

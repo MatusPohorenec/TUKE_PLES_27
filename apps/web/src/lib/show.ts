@@ -155,5 +155,14 @@ export type SoundFiles = 'loading' | 'ready' | 'failed';
 /** The technician's note in the waiting picture (?zvuk=1), until the sound is both unlocked and loaded. */
 export function soundHint({ running, files }: { running: boolean; files: SoundFiles }): string | null {
   if (files === 'failed') return 'Zvuk: súbory sa nenačítali';
-  return running && files === 'ready' ? null : 'Zvuk: klikni na stenu';
+  if (!running) return 'Zvuk: klikni na stenu';
+  return files === 'ready' ? null : 'Zvuk: načítava sa…';
+}
+
+/** When the opening was started, for /admin: „o 14:32" today, „8. 12. o 14:32" on another day (local time). */
+export function startedAtLabel(iso: string, now: Date): string {
+  const d = new Date(iso);
+  const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const today = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+  return today ? `o ${time}` : `${d.getDate()}. ${d.getMonth() + 1}. o ${time}`;
 }

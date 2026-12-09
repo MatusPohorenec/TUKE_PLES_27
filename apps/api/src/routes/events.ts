@@ -76,6 +76,7 @@ const toLivePin = (p: PinRow): LivePin => ({
 // identical for every viewer: computed once per interval, whatever the number of screens and phones polling;
 // keyed by venue and event, the venues never see each other's lights
 const liveFeed = shared<LiveResponse>(2_000);
+export const forgetLive = (venue: VenueKey, slug: string) => liveFeed.forget(`${venue}/${slug}`);
 const summaryFeed = shared<SummaryResponse>(2_000); // as fresh as the live feed: a resync must not fall behind it
 
 export const eventRoutes = new Hono()

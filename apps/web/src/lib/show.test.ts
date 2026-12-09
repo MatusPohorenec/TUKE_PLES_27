@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { ARCHIVE } from '@ples/shared/constants';
 import {
   showPhase, sentenceFor, milestoneSentence, photoSlotSeconds, parseManifest, keepClips, sentenceMinimum, yearHolds, soundHint, voiceWait,
-  wallView, SENTENCE_PAD, type ShowManifest,
+  wallView, startedAtLabel, SENTENCE_PAD, type ShowManifest,
 } from './show.ts';
 
 test('wallView: the waiting picture (and so the ceremony) on the flat map unless ?view keeps one view', () => {
@@ -112,7 +112,7 @@ test('yearHolds: the slots of the first three photos of each year', () => {
 
 test('soundHint: until unlocked and loaded; failed files say so', () => {
   assert.equal(soundHint({ running: false, files: 'loading' }), 'Zvuk: klikni na stenu');
-  assert.equal(soundHint({ running: true, files: 'loading' }), 'Zvuk: klikni na stenu');
+  assert.equal(soundHint({ running: true, files: 'loading' }), 'Zvuk: načítava sa…');
   assert.equal(soundHint({ running: false, files: 'ready' }), 'Zvuk: klikni na stenu');
   assert.equal(soundHint({ running: true, files: 'ready' }), null);
   assert.equal(soundHint({ running: true, files: 'failed' }), 'Zvuk: súbory sa nenačítali');
@@ -151,4 +151,11 @@ test('voiceWait: the time left of the sentence speaking at the end, at most the 
   for (const none of [0, -1, Number.NaN]) assert.equal(voiceWait(none, m), 0);
   assert.equal(voiceWait(3, null), 0); // no ceremony with sound: nothing was spoken
   assert.equal(voiceWait(3, { music: m.music, milestones: {}, photos: {} }), 0);
+});
+
+test('startedAtLabel: the time today, the date as well on another day', () => {
+  const now = new Date(2026, 11, 9, 20, 0);
+  assert.equal(startedAtLabel(new Date(2026, 11, 9, 14, 32).toISOString(), now), 'o 14:32');
+  assert.equal(startedAtLabel(new Date(2026, 11, 8, 14, 32).toISOString(), now), '8. 12. o 14:32');
+  assert.equal(startedAtLabel(new Date(2025, 11, 9, 14, 32).toISOString(), now), '9. 12. o 14:32'); // same day and month, another year
 });

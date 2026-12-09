@@ -131,7 +131,7 @@ export interface EventsTable {
   /** archive photos in the wall's opening on/off (migration 0005; undefined on an older database) */
   archive_on: ColumnType<boolean, boolean | undefined, boolean>;
   /** ceremonial opening: off · waiting · started (migration 0006; undefined on an older database) */
-  show_state: ColumnType<ShowState, ShowState | undefined, ShowState | null>;
+  show_state: ColumnType<ShowState, ShowState | undefined, ShowState>;
   /** when /admin started the opening (UTC); null unless show_state = started */
   show_started_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
 }
