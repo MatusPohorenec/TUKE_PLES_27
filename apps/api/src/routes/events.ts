@@ -6,7 +6,7 @@
  *   GET    /api/events/:slug/live               newest lights, shared for 2 s (the wall polls every 2 s)
  *   GET    /api/events/:slug/live?after=<id>    lights since a cursor, uncached (debugging, tools)
  *   GET    /api/events/:slug/summary            all lights aggregated per place (initial load, shared for 2 s)
- *   POST   /api/events/:slug/attendees          confirmation of attendance from /onboarding (before and during the ball)
+ *   POST   /api/events/:slug/attendees          confirmation of attendance from /onboarding (only before the ball)
  * Lights are accepted while the ball is live; before it (status open) only from a logged-in admin (rehearsal).
  * The guests' photos have routes of their own under the same path (photos.ts); the live feed carries the newest.
  */
@@ -144,7 +144,8 @@ export const eventRoutes = new Hono()
   .post('/:slug/attendees', async c => {
     const venue = venueOf(c);
     const ev = await loadEvent(venue, c.req.param('slug'));
-    if (ev.status !== 'open' && ev.status !== 'live') fail(409, 'onboarding_closed', 'Potvrdzovanie účasti je uzavreté.');
+    // only before the ball: from the start /onboarding leads to /zapoj-sa (the printed QR codes)
+    if (ev.status !== 'open') fail(409, 'onboarding_closed', 'Potvrdzovanie účasti je uzavreté.');
     const input = await readJson(c, AttendeeSchema);
     const device = deviceHash(c);
     const ip = ipHash(c);

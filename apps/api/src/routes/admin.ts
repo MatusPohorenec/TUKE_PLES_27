@@ -2,7 +2,7 @@
  * Operator console of a venue (session cookie after POST /api/admin/login). /api/admin/… manages the ball's
  * database, /api/vestibul/admin/… the student lobby's. One login (ADMIN_PASSWORD) opens both consoles.
  *   GET   /api/admin/me
- *   GET   /api/admin/events/:slug            PATCH: status, wall scene, access code
+ *   GET   /api/admin/events/:slug            PATCH: status (the ball: a night step), wall scene, access code
  *   GET   /api/admin/pins?limit=100          PATCH /api/admin/pins/:id   hide or show a light
  *   GET   /api/admin/feedback                PATCH /api/admin/feedback/:id
  *   GET   /api/admin/attendees               DELETE /api/admin/attendees/:id   confirmed attendance (personal data)
@@ -12,7 +12,8 @@
  */
 import { Hono, type Context } from 'hono';
 import {
-  EventPatchSchema, FeedbackPatchSchema, LoginSchema, PhotoPatchSchema, PinPatchSchema, type AdminAttendee, type AdminFeedback, type AdminPin,
+  EventPatchSchema, FeedbackPatchSchema, LoginSchema, PhotoPatchSchema, PinPatchSchema, nightState, nightStep,
+  type AdminAttendee, type AdminFeedback, type AdminPin, type EventStatus, type NightStep, type ShowState,
 } from '@ples/shared';
 import { getDb, isDatabaseConfigured, sql, toJson } from '@ples/db';
 import { CACHE, fail, positiveInt, readJson } from '../lib/http.ts';
@@ -27,6 +28,7 @@ import { UUID, eventInfo, forgetLive } from './events.ts';
 import { forgetGate } from './gate.ts';
 
 
+const STATE_CHANGED = 'Stav plesu sa medzitým zmenil. Pozri sa naň a skús to znova.';
 const idParam = (value: string) => positiveInt(value) ?? fail(400, 'invalid_id', 'Neplatné ID.');
 const uuidParam = (value: string) => (UUID.test(value) ? value : fail(400, 'invalid_id', 'Neplatné ID.'));
 
@@ -71,24 +73,44 @@ export const adminRoutes = new Hono()
 
   .patch('/events/:slug', async c => {
     const input = await readJson(c, EventPatchSchema);
-    // the ceremonial opening is the ball's: the lobby's wall never waits for a start
-    if (input.show && venueOf(c) !== 'ples') fail(400, 'invalid_input', 'Slávnostné otvorenie má len ples.', 'show:venue');
-    const ev = await (await dbOf(c)).updateTable('events')
+    const slug = c.req.param('slug');
+    const db = await dbOf(c);
+    // the ball's status and show change only by a step of the night machine (night.ts in packages/shared), and only
+    // from the state the admin's page showed: a stale phone or a double tap gets 409, never a wrong state
+    let was: { status: EventStatus; show_state: ShowState } | undefined;
+    let step: NightStep | undefined;
+    if (venueOf(c) === 'ples') {
+      if (input.status || input.show) fail(400, 'invalid_input', 'Stav plesu sa mení tlačidlami v administrácii.', input.status ? 'status:use_action' : 'show:use_action');
+      if (input.action) {
+        was = (await db.selectFrom('events').select(['status', 'show_state']).where('slug', '=', slug).executeTakeFirst())
+          ?? fail(404, 'event_not_found', 'Udalosť neexistuje.');
+        const now = nightState(was.status, was.show_state);
+        if (input.from !== now) fail(409, 'state_changed', STATE_CHANGED, `from:${input.from}->${now}`);
+        step = nightStep(now, input.action) ?? fail(409, 'transition_refused', 'Tento krok sa z aktuálneho stavu plesu nedá urobiť.', `action:${now}->${input.action}`);
+      }
+    } else if (input.show || input.action) {
+      // the ceremonial opening and the night machine are the ball's: the lobby switches its status directly
+      fail(400, 'invalid_input', 'Slávnostné otvorenie má len ples.', input.show ? 'show:venue' : 'action:venue');
+    }
+    let update = db.updateTable('events')
       .set({
         updated_at: sql<Date>`sysutcdatetime()`,
         ...(input.status ? { status: input.status } : {}),
+        ...(step ? { status: step.status } : {}),
+        ...(step?.show ? {
+          show_state: step.show,
+          show_started_at: step.show === 'started' ? sql<Date>`sysutcdatetime()` : null,
+        } : {}),
         ...(input.displayScene ? { display_scene: input.displayScene } : {}),
         ...(input.code !== undefined ? { code_hash: input.code ? sha256(input.code.toUpperCase()) : null } : {}),
         ...(input.photos ? { photo_mode: input.photos } : {}),
         ...(input.archive !== undefined ? { archive_on: input.archive } : {}),
-        ...(input.show ? {
-          show_state: input.show,
-          show_started_at: input.show === 'started' ? sql<Date>`sysutcdatetime()` : null,
-        } : {}),
       })
-      .where('slug', '=', c.req.param('slug'))
-      .outputAll('inserted')
-      .executeTakeFirst();
+      .where('slug', '=', slug);
+    // compare and set: the step applies only to the state it was chosen from (another phone may have acted meanwhile)
+    if (was) update = update.where('status', '=', was.status).where('show_state', '=', was.show_state);
+    const ev = await update.outputAll('inserted').executeTakeFirst();
+    if (!ev && was) fail(409, 'state_changed', STATE_CHANGED, 'from:changed');
     if (!ev) fail(404, 'event_not_found', 'Udalosť neexistuje.');
     forgetGate(venueOf(c)); // open pages ask the gate every few seconds: they get the change at once
     forgetArchive(venueOf(c));

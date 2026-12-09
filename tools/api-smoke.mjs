@@ -169,7 +169,40 @@ const gateOf = s => (s === 'live' || s === 'closed' ? 'open' : s === 'open' ? 'o
 check('gate for visitors follows the status', gateVisitor.status === 200 && gateVisitor.json.admin === false && gateVisitor.json.state === gateOf(startStatus), `${startStatus} -> ${JSON.stringify(gateVisitor.json)}`);
 const gateAdmin = await call('GET', '/gate');
 check('gate knows the admin', gateAdmin.status === 200 && gateAdmin.json.admin === true, JSON.stringify(gateAdmin.json));
-const setStatus = async status => (await call('PATCH', `/admin${EV}`, { status })).json?.status;
+// the ball's night machine (NIGHT in packages/shared/src/night.ts), copied here as the spec the API has to follow;
+// the ball's status and show change only by a step from the state the page saw, the lobby sets its status directly
+const NIGHT = {
+  off: { on: 'before' },
+  before: { start: 'ball', rehearse: 'rehearsal', off: 'off' },
+  rehearsal: { rearm: 'before', off: 'off' },
+  ball: { close: 'after', back: 'before' },
+  after: { reopen: 'ball', off: 'off' },
+};
+const nightOf = e => (e.status === 'draft' ? 'off' : e.status === 'open' ? (e.show === 'started' ? 'rehearsal' : 'before') : e.status === 'live' ? 'ball' : 'after');
+/** The actions on the shortest way through NIGHT (breadth first). */
+function nightPath(from, to) {
+  const prev = { [from]: null };
+  const queue = [from];
+  while (queue.length) {
+    const state = queue.shift();
+    for (const [action, next] of Object.entries(NIGHT[state])) if (!(next in prev)) { prev[next] = [state, action]; queue.push(next); }
+  }
+  const actions = [];
+  for (let state = to; prev[state]; state = prev[state][0]) actions.unshift(prev[state][1]);
+  return actions;
+}
+/** The ball: step through the table to `target`; the event as the last answer gave it. */
+async function nightTo(target) {
+  let res = await call('GET', `/admin${EV}`);
+  for (const action of nightPath(nightOf(res.json), target)) {
+    res = await call('PATCH', `/admin${EV}`, { action, from: nightOf(res.json) });
+    if (res.status !== 200) break;
+  }
+  return res.json;
+}
+const startNight = venueKey === 'ples' ? nightOf(ev.json) : null;
+const NIGHT_OF_STATUS = { draft: 'off', open: 'before', live: 'ball', closed: 'after' };
+const setStatus = async status => (venueKey === 'ples' ? await nightTo(NIGHT_OF_STATUS[status]) : (await call('PATCH', `/admin${EV}`, { status })).json)?.status;
 
 // ---------------------------------------------------------------- before the ball: only the onboarding
 check('status open (before the ball)', (await setStatus('open')) === 'open');
@@ -204,6 +237,8 @@ check('gate follows the switch at once', gateLive.json.status === 'live' && gate
 
 const event = await call('GET', EV);
 check('event', event.status === 200 && event.json.slug === venue.event && event.json.status === 'live', JSON.stringify(event.json));
+const during = await anonymous(() => call('POST', `${EV}/attendees`, { name: 'Skúšobný Hosť', affiliation: 'Hosť' }, { 'x-device-id': device }));
+check('attendance during the ball 409', during.status === 409, `HTTP ${during.status}`);
 const before = await call('GET', `${EV}/summary`);
 check('summary', before.status === 200 && before.json.totals, JSON.stringify(before.json.totals));
 
@@ -281,24 +316,53 @@ check('archive switch back on', (await call('PATCH', `/admin${EV}`, { archive: t
 check('bad archive id 400', (await call('PATCH', '/admin/archive/abc', { hidden: true })).status === 400);
 check('missing archive photo 404', (await call('DELETE', '/admin/archive/00000000-0000-0000-0000-000000000000')).status === 404);
 
-// ---------------------------------------------------------------- ceremonial opening (show state)
-// only the ball has it: the lobby's event refuses show and keeps its state
+// ---------------------------------------------------------------- the ball night (state machine) and the ceremonial opening
+// only the ball has them: the lobby's event refuses show and action and keeps its state
 if (venueKey === 'ples') {
-  const startShow = ev.json.show;
-  const showWait = await call('PATCH', `/admin${EV}`, { show: 'waiting' });
-  check('show waiting', showWait.json?.show === 'waiting' && showWait.json.showStartedAt === null && (await call('GET', EV)).json.show === 'waiting', JSON.stringify(showWait.json));
-  await new Promise(r => setTimeout(r, 2100)); // /live is shared for 2 s
+  const now = async () => (await call('GET', `/admin${EV}`)).json;
+  const stepTo = (action, from) => call('PATCH', `/admin${EV}`, { action, from });
+  // here the ball runs (status live): the night state `ball`
+  const raw = await call('PATCH', `/admin${EV}`, { status: 'open' });
+  check('raw status on the ball 400', raw.status === 400 && (await now()).status === 'live', `HTTP ${raw.status}`);
+  const rawShow = await call('PATCH', `/admin${EV}`, { show: 'waiting' });
+  check('raw show on the ball 400', rawShow.status === 400 && (await now()).show !== 'waiting', `HTTP ${rawShow.status}`);
+  const noFrom = await call('PATCH', `/admin${EV}`, { action: 'close' });
+  check('a step without from 400', noFrom.status === 400 && (await now()).status === 'live', `HTTP ${noFrom.status}`);
+  const stale = await stepTo('close', 'before');
+  check('a step from a state the page saw earlier 409', stale.status === 409 && (await now()).status === 'live', `HTTP ${stale.status}`);
+  const unlisted = await stepTo('rehearse', 'ball');
+  check('a step the table does not list 409', unlisted.status === 409 && (await now()).status === 'live', `HTTP ${unlisted.status}`);
+
+  const back = await stepTo('back', 'ball');
+  check('back before the ball: open, waiting, no start time', back.json?.status === 'open' && back.json.show === 'waiting' && back.json.showStartedAt === null, JSON.stringify(back.json));
+  check('visitors get the onboarding again', (await anonymous(() => call('GET', '/gate'))).json.state === 'onboarding');
+  await new Promise(r => setTimeout(r, 2100)); // /live is shared for 2 s (the PATCH drops it too)
   check('live carries show waiting', (await call('GET', `${EV}/live`)).json.event?.show === 'waiting');
-  const showGo = await call('PATCH', `/admin${EV}`, { show: 'started' });
-  check('show started has a time', showGo.json?.show === 'started' && typeof showGo.json.showStartedAt === 'string'
-    && Math.abs(Date.now() - Date.parse(showGo.json.showStartedAt)) < 60_000, JSON.stringify(showGo.json));
-  check('show rearm clears the time', (await call('PATCH', `/admin${EV}`, { show: 'waiting' })).json?.showStartedAt === null);
-  check('bad show 400', (await call('PATCH', `/admin${EV}`, { show: 'bad' })).status === 400);
-  check('show restored', (await call('PATCH', `/admin${EV}`, { show: startShow })).json?.show === startShow);
+
+  const rehearse = await stepTo('rehearse', 'before');
+  check('rehearsal: open, started, a start time', rehearse.json?.status === 'open' && rehearse.json.show === 'started' && typeof rehearse.json.showStartedAt === 'string', JSON.stringify(rehearse.json));
+  check('visitors still get only the onboarding during a rehearsal', (await anonymous(() => call('GET', '/gate'))).json.state === 'onboarding');
+  const noStart = await stepTo('start', 'rehearsal');
+  check('no start from a rehearsal 409', noStart.status === 409 && (await now()).status === 'open', `HTTP ${noStart.status}`);
+  const rearm = await stepTo('rearm', 'rehearsal');
+  check('rearm: waiting, no start time', rearm.json?.status === 'open' && rearm.json.show === 'waiting' && rearm.json.showStartedAt === null, JSON.stringify(rearm.json));
+
+  const start = await stepTo('start', 'before');
+  check('the start opens the ball and starts the show in one step', start.json?.status === 'live' && start.json.show === 'started'
+    && Math.abs(Date.now() - Date.parse(start.json.showStartedAt)) < 60_000, JSON.stringify(start.json));
+  check('visitors get every page from the start', (await anonymous(() => call('GET', '/gate'))).json.state === 'open');
+  const twice = await stepTo('start', 'before');
+  check('a second start (double tap) 409', twice.status === 409 && (await now()).showStartedAt === start.json.showStartedAt, `HTTP ${twice.status}`);
+  const close = await stepTo('close', 'ball');
+  check('close: after the ball, the start time kept', close.json?.status === 'closed' && close.json.showStartedAt === start.json.showStartedAt, JSON.stringify(close.json));
+  const reopen = await stepTo('reopen', 'after');
+  check('reopen: the ball again, the show not restarted', reopen.json?.status === 'live' && reopen.json.show === 'started' && reopen.json.showStartedAt === start.json.showStartedAt, JSON.stringify(reopen.json));
 } else {
-  const showBefore = (await call('GET', `/admin${EV}`)).json?.show;
+  const before = await call('GET', `/admin${EV}`);
   check('show refused outside the ball 400', (await call('PATCH', `/admin${EV}`, { show: 'waiting' })).status === 400);
-  check('show unchanged outside the ball', (await call('GET', `/admin${EV}`)).json?.show === showBefore, String(showBefore));
+  check('night step refused outside the ball 400', (await call('PATCH', `/admin${EV}`, { action: 'close', from: 'ball' })).status === 400);
+  const after = await call('GET', `/admin${EV}`);
+  check('show and status unchanged outside the ball', after.json?.show === before.json?.show && after.json?.status === before.json?.status, `${before.json?.status}/${before.json?.show}`);
 }
 
 // ---------------------------------------------------------------- guests' photos (the ball night)
@@ -443,7 +507,8 @@ const delAlone = await call('DELETE', `/admin/attendees/${alone.json.id}`);
 check('admin delete the second attendance', delAlone.status === 200);
 const delAgain = await call('DELETE', `/admin/attendees/${attendee.json.id}`);
 check('admin delete attendance twice 404', delAgain.status === 404);
-check(`status back to ${startStatus}`, (await setStatus(startStatus)) === startStatus);
+if (venueKey === 'ples') check(`night back to ${startNight}`, nightOf(await nightTo(startNight)) === startNight);
+else check(`status back to ${startStatus}`, (await setStatus(startStatus)) === startStatus);
 const logout = await call('POST', '/admin/logout');
 check('admin logout', logout.status === 200);
 
