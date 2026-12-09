@@ -1116,13 +1116,16 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   začína". Built as the night state machine (section „The ball night as a state machine") on branch `stavovy-automat`
   (spec and plan in docs/superpowers), with the cheat sheet „Stavy plesu TUKE" rewritten for it. A whole-branch
   review (opus) found that a preview wall in „Vypnuté" backed off to 30 s and so could miss `waiting` before a start
-  soon after „Zapnúť"; fixed together with two Minors re-graded by effect (72676b0).
+  soon after „Zapnúť"; fixed together with two Minors re-graded by effect (72676b0). Merged into main (fast-forward,
+  tag `pred-automatom` = 9fee15f = before) and the user uploaded 79a851d: verified on production (section „Open
+  questions"); the cheat sheet „Stavy plesu TUKE" republished for it.
 
 ## Open questions / next
 
-- Night state machine (section above): web + API, no migration; after the upload republish the cheat sheet
-  „Stavy plesu TUKE" from .data/stavy-plesu.html (already rewritten; set its footer to the deployed commit).
-  Organisers: no step closes the confirmations while staying „Pred plesom" (only „Vypnúť" does, and then guests see
+- Night state machine (section above): deployed 2026-12-09 (web + API 79a851d, the „Production" bullet below); the
+  cheat sheet „Stavy plesu TUKE" republished (its footer names 79a851d; source .data/stavy-plesu.html). Not tried on
+  production: the steps themselves (each one shows on the wall or to guests; the first real one is „Skúška otvorenia"
+  at the LED rehearsal, then „Pripraviť znova"). Organisers: no step closes the confirmations while staying „Pred plesom" (only „Vypnúť" does, and then guests see
   the teaser); add one if they want the confirmations closed some days before the ball.
 - Ceremonial opening: deployed 2026-12-09 (web + API 2dc62ca, the „Production" bullet below). Since the night state
   machine the waiting picture belongs to „Pred plesom" (visitors get only /onboarding; the waiting picture shows only in
@@ -1164,7 +1167,18 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   clips each once, the last sentence ended at 350.27 s; the QR and the guests' counter fade in at 353.9–354.7 s with
   the guests' finale; the fade ramp at 361.76 s (as in v3). (The first take stopped at +305 s: the recorder sent its
   whole growing camera log in one message once a minute and the connection closed; the wall ran smoothly.)
-- Production: web + API 2dc62ca since 2026-12-09 (the ceremonial opening; tag `pred-otvorenim` = 2c9c3d9 = before;
+- Production: web + API 79a851d since 2026-12-09 (the night state machine; tag `pred-automatom` = 9fee15f = before;
+  no migration). Verified after the upload: health and /build.txt 79a851d with both databases up; the ball's gate
+  `onboarding` (status open), its event and /live `show: 'waiting'`, `showStartedAt: null` (night state „Pred
+  plesom"), 0 lights; the lobby `off` (draft); CORS on /gate, preflights 204 for PATCH /admin/events and POST
+  attendees, /admin/me 401 in both venues; /onboarding 301 → /onboarding/ 200; every index.html and asset of the web
+  (42 files) byte-identical to the build. In the user's Chrome (the session had expired, the user logged in himself):
+  / → the onboarding form without the live link, /zapoj-sa/ the teaser, and /admin the card „Stav plesu" with
+  „Pred plesom" marked, its hint, the buttons „Ples práve začína", „Skúška otvorenia" (ghost) and „Vypnúť" (ghost),
+  no start time, the LED PC hint „až popoludní v deň plesu"; no console errors; no step was pressed. State: „Pred
+  plesom", photos „Hneď na stenu", show `waiting`, 7 attendance confirmations (14 persons), 33 archive photos, the
+  lobby „Vypnutý".
+- Before: web + API 2dc62ca since 2026-12-09 (the ceremonial opening; tag `pred-otvorenim` = 2c9c3d9 = before;
   it carries 8a8da52 too). Before the upload, with the user's OK, migration 0006 ran on both TUKE databases:
   read-only counts before/after identical (ball: 7 attendances, 33 archive photos, 0 lights/photos/feedback; lobby
   empty), the ball's event `waiting`, the lobby's `off`; the old API b96d03d answered normally on the migrated
