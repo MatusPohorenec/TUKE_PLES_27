@@ -461,13 +461,23 @@ when nobody registers. Rebuilt on branch `den-plesu` (tag `pred-dnom-plesu` = cd
   page despite `--disable-features=Translate`; a Slovak UI never offers it), `--no-first-run`,
   `--no-default-browser-check`, `--noerrdialogs`, `--disable-session-crashed-bubble`, `--hide-crash-restore-bubble`,
   `--disable-backgrounding-occluded-windows`, `--disable-renderer-backgrounding`, `--disable-background-timer-throttling`.
-  Alt+F4 ends it; the first argument overrides the address (an access code goes into the variable at its top). Test
+  Alt+F4 ends it; the first argument overrides the address (an access code goes into the variable at its top: ASCII
+  letters and digits only, cmd reads the file in the console's code page and a changed code would refuse every
+  light). It refuses to start while its own browser runs (`:bezi`: Chromium holds `<profile>\lockfile` open for
+  writing; checked before the helper and again right before `start`; a lockfile left by a power cut is writable and
+  does not block): a second start would only add a tab to the running screen, with two ceremonies and an echo. The
+  manifest check requires JSON (the TUKE server answers a missing file with 302 to /index.html = 200 HTML). Test
   hooks: `PLATNO_PREHLIADAC=chrome|edge`, `PLATNO_PARAMETRE` (e.g. `--remote-debugging-port`), `PLATNO_OBRAZOVKA=<n>`.
   Verified on the Docker PC (Chrome 158, three screens; harness in that session's scratchpad, CDP + a screen grab):
-  17/17 checks: AudioContext `running` with no gesture, the waiting picture without a sound hint, kiosk 1920×1080 on
-  the chosen screen, an address with `?k=TEST&x=1` opened unchanged from a path with spaces and parentheses, no
-  PowerShell, no Edge (message, exit 1), offline (message, Enter), no translate bubble (pixel check); no restore
-  bubble after Chrome was killed uncleanly. Not tested: Edge itself (none here), mixed DPI screens. Researched
+  AudioContext `running` with no gesture (also after F5) while the user's own Chrome ran, the waiting picture without
+  a sound hint, kiosk 1920×1080 on the chosen screen, an address with `?k=TEST&x=1` opened unchanged from a path with
+  spaces and parentheses, no PowerShell, no Edge (message, exit 1), offline (message, Enter), no translate bubble
+  (pixel check), a second run refused (the screen keeps one page), an HTML answer for the manifest reported, a stale
+  lockfile, Chrome found through App Paths; no restore bubble after Chrome was killed uncleanly. A whole-branch review
+  (opus) found the second run and the manifest's false OK (fixed, RED → GREEN). Not tested: Edge itself (none here),
+  mixed DPI screens. Deferred minors: a missing helper is reported as missing PowerShell; `if not errorlevel 1` is
+  also true for negative codes; a 32-bit cmd would miss 64-bit Chrome (`ProgramW6432`); the screen list does not say
+  „left to right"; Chrome's EEA search-engine choice screen (`--disable-search-engine-choice-screen`) not passed. Researched
   alternatives: the enterprise policy `AutoplayAllowlist` (needs admin on a foreign PC; in the README as an option),
   OBS/vMix browser inputs (reported silent audio and sync problems). Left for later (the user's call): the wall never
   starting silent (hold the waiting picture until the sound is unlocked) and the screen's sound state in /admin.

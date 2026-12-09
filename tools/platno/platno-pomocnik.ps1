@@ -19,11 +19,15 @@ function Get-Dovod([System.Management.Automation.ErrorRecord]$e) {
   return $m
 }
 
-function Test-Adresa([string]$u) {
+# -Json: the answer must be JSON too (the TUKE server answers a missing file with 302 to /index.html, which is 200 HTML)
+function Test-Adresa([string]$u, [switch]$Json) {
   try {
     $r = Invoke-WebRequest -Uri $u -UseBasicParsing -TimeoutSec 10 -MaximumRedirection 5
-    if ($r.StatusCode -eq 200) { return 'OK' }
-    return "CHYBA (HTTP $($r.StatusCode))"
+    if ($r.StatusCode -ne 200) { return "CHYBA (HTTP $($r.StatusCode))" }
+    if ($Json) {
+      try { $null = $r.Content | ConvertFrom-Json } catch { return 'CHYBA (subor nie je manifest)' }
+    }
+    return 'OK'
   } catch {
     return "CHYBA ($(Get-Dovod $_))"
   }
@@ -34,14 +38,18 @@ try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::S
 try {
   $povod = ([Uri]$Url).GetLeftPart([UriPartial]::Authority)
   $stena = Test-Adresa $Url
-  $zvuk = Test-Adresa ($povod + '/audio/otvaranie/manifest.json')
+  $zvuk = Test-Adresa ($povod + '/audio/otvaranie/manifest.json') -Json
 } catch {
   $stena = 'CHYBA (zla adresa)'
   $zvuk = 'CHYBA (zla adresa)'
 }
 Write-Host ('Siet:       stena {0}, zvuk {1}' -f $stena, $zvuk)
-if ($stena -ne 'OK' -or $zvuk -ne 'OK') {
+if ($stena -ne 'OK') {
   Write-Host 'Skontroluj internet. Hotelova Wi-Fi moze chciet prihlasenie v beznom prehliadaci.'
+} elseif ($zvuk -ne 'OK') {
+  Write-Host 'Zvukove subory chybaju: otvorenie by bezalo bez zvuku. Skontroluj nasadenie webu.'
+}
+if ($stena -ne 'OK' -or $zvuk -ne 'OK') {
   Write-Host 'Stlac Enter pre spustenie aj tak, alebo zatvor toto okno.'
   [void][Console]::In.ReadLine()
 }

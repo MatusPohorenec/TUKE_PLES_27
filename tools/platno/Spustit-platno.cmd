@@ -7,7 +7,9 @@ rem   Spustit-platno.cmd [address]      the address overrides the one below (loc
 rem Test hooks: PLATNO_PREHLIADAC=chrome or edge, PLATNO_PARAMETRE=more switches, PLATNO_OBRAZOVKA=screen number.
 setlocal EnableExtensions DisableDelayedExpansion
 
-rem The screen's address (an access code for the guests' lights goes here as ?k=CODE).
+rem The screen's address. An access code for the guests' lights goes here as ?k=CODE, made of ASCII letters and digits
+rem only: cmd reads this file in the console's code page, so letters with diacritics (or a %) would arrive changed and
+rem the wall's QR would carry a code that refuses every guest's light.
 set "ADRESA=https://srdcom.tuke.sk/stena/"
 if not "%~1"=="" set "ADRESA=%~1"
 set "TU=%~dp0"
@@ -49,6 +51,10 @@ exit /b 1
 :mame
 echo Prehliadac: !MENO!
 set "PROFIL=!LOCALAPPDATA!\PlesTUKE-platno\!DRUH!"
+rem The screen never runs twice: a second start would only add a tab to the running screen (its switches ignored, two
+rem ceremonies and an echo in the hall). Checked now and again right before the start (a second console may wait at
+rem the screen question meanwhile). The running one is never closed from here: a stray run must not end the screen.
+call :bezi && goto :uz_bezi
 
 rem ---- the network and the screen: the PowerShell helper next to this file (optional; without it the screen opens anyway)
 set "POZICIA="
@@ -69,10 +75,22 @@ set PARAMETRE=--kiosk --autoplay-policy=no-user-gesture-required --lang=sk --no-
 if "!DRUH!"=="edge" set PARAMETRE=!PARAMETRE! --edge-kiosk-type=fullscreen
 if defined POZICIA set PARAMETRE=!PARAMETRE! --window-position=!POZICIA!
 if defined PLATNO_PARAMETRE set PARAMETRE=!PARAMETRE! !PLATNO_PARAMETRE!
+call :bezi && goto :uz_bezi
 echo Spustam... Ukoncenie platna: Alt+F4
 start "" "!PREHLIADAC!" --user-data-dir="!PROFIL!" !PARAMETRE! "!ADRESA!"
 rem a moment to read the lines above (ping also works where timeout refuses redirected input)
 ping -n 6 127.0.0.1 >nul
+exit /b 0
+
+:uz_bezi
+echo CHYBA: Platno uz bezi. Zatvor ho klavesmi Alt+F4 na obrazovke s platnom a spusti skript znova.
+goto :chyba
+
+rem ---- :bezi: errorlevel 0 while the profile's browser runs. Chromium keeps <profile>\lockfile open for writing
+rem (shared for reading only) and deletes it when it ends; a lockfile left by a power cut can be written to again.
+:bezi
+if not exist "!PROFIL!\lockfile" exit /b 1
+2>nul (>>"!PROFIL!\lockfile" type nul) && exit /b 1
 exit /b 0
 
 rem ---- :hladaj <path under Program Files or LocalAppData> <App Paths name>: sets PREHLIADAC when the browser is found
