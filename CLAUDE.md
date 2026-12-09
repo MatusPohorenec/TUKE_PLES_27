@@ -80,7 +80,9 @@ apps/web         Vite + React 19 + TypeScript; globe = globe.gl 2.46 + three r18
                    (redirectOf: / → /onboarding before the ball, /onboarding → /zapoj-sa from its start; tested), feed.ts
                    (eventFromSummary, switchedOff: a 404 of the feed is a switched-off event, no backoff; tested),
                    writes.ts (writeGuard: the admin's 10 s reload never undoes a step on screen; tested), kiosk.ts
-                   (useKiosk: wake lock + hidden cursor; wantsSound: /stena unless ?zvuk=0, or ?zvuk=1)
+                   (useKiosk: wake lock + hidden cursor; wantsSound: /stena unless ?zvuk=0, or ?zvuk=1), awake.ts
+                   (keepAwake: the wake lock asked again whenever the page is visible; tested), sent.ts (the guest
+                   form's sent cards: on the day of the ball and during the opening „po slávnostnom otvorení"; tested)
 apps/api         Hono 4 REST API under /api (routes: gate, globe, events, photos, gazetteer, admin, feedback), the same routes again
                  under /api/vestibul on the lobby's database; server.ts = the one entry (local port 8787, or the iisnode
                  named pipe in PORT; loads App_Data/.env under iisnode; strips a leading /app.js); app.ts (CORS by
@@ -401,13 +403,18 @@ when nobody registers. Rebuilt on branch `den-plesu` (tag `pred-dnom-plesu` = cd
 - Web: the gate is unchanged (`gateOf`: live/closed → open), so from the day of the ball every page is open and
   `redirectOf` (lib/redirect.ts, tested) sends /onboarding to /zapoj-sa with the query (`?k=`), `<Waiting/>` meanwhile,
   within one gate poll (≤ 10 s); closed → the „zatvorené" notice of /zapoj-sa. The wall: live + waiting = the waiting
-  picture for everyone (on `/` too: a phone that types srdcom.tuke.sk on the day sees it, without the join button until
-  the ceremony's end; the QR codes lead to /zapoj-sa directly); the start plays the ceremony on a page that saw
-  `waiting`; lights sent on the day are collected but drawn only at the ceremony's finale, and after the ceremony the
+  picture for everyone (on `/` too: a phone that types srdcom.tuke.sk on the day sees it with its „Pridaj svoje
+  svetlo" button, since the final review; only the QR panel waits for the ceremony's end; the QR codes lead to
+  /zapoj-sa directly); the start plays the ceremony on a page that saw `waiting`; lights sent on the day are collected
+  but drawn only at the ceremony's finale (the form says so: „Tvoje svetlo je pripravené" / „Na stene sa rozsvieti po
+  slávnostnom otvorení plesu.", the photo card „… po slávnostnom otvorení plesu"; lib/sent.ts `waitsForOpening`: show
+  waiting, or started less than CEREMONY_SECONDS ago by the browser's clock), and after the ceremony the
   newest 12 guests' photos approved before it count as new (`freshSince` 0 → PhotoMoments, `FRESH_CAP`), so they come
   one after another instead of one every 40 s.
 - The screen /stena (route → Wall, kiosk; lib/kiosk.ts): `wantsSound(page)` = `?zvuk=1`, or /stena unless `?zvuk=0`;
-  `useKiosk` (wake lock, cursor hidden from mount, shown 3 s after a move). Before the day (gate onboarding or off) the
+  `useKiosk` (wake lock, asked again whenever the page is visible after being hidden: lib/awake.ts, since the final
+  review; the browser drops it while hidden, e.g. a window over Chrome; cursor hidden from mount, shown 3 s after a
+  move). Before the day (gate onboarding or off) the
   Teaser in its `screen` variant: star, brand, „Pst… ešte je zhasnuté.", the sign, no paragraph, no button, and „Zvuk:
   klikni na stenu" bottom left until the first click or key (`navigator.userActivation.hasBeenActive`). The click gives
   the document sticky activation and the SPA never navigates, so the AudioContext the wall creates in the waiting
@@ -448,6 +455,19 @@ when nobody registers. Rebuilt on branch `den-plesu` (tag `pred-dnom-plesu` = cd
   later); „Zmazať všetky svetlá" with the count, the ball photo kept. Locally only 12 sentences spoke (the local
   archive ids differ from production's, so the photos stay silent by design). Run 1 found the delete-all reason
   showing while /admin still loaded the event (b2ede9f).
+- Final review of the branch (opus, cdb84d4..22a3a3f): 0 Critical, 1 Important, 10 Minor. Fixed in ef9c96c with two
+  findings re-graded by effect: the guest form promised „o pár sekúnd" on the day of the ball and during the opening
+  (Important); a phone at `/` on the day had no join button (Minor → Important: a dead end through the whole Deň plesu
+  window); the wake lock was never asked for again after the page was hidden (pre-existing, declined → Important: a
+  brief switch on the hall PC let the display sleep). npm test 71/71; the pane in Deň plesu at 375 px (the light's
+  card „Tvoje svetlo je pripravené", the photo card „… po slávnostnom otvorení plesu", the phone button tappable) and
+  /stena at 1280 px (QR panel still hidden, no phone button). Deferred minors: the „Deň plesu" hint names the wall's
+  QR (the hall screen shows none until the opening's end); the start's 20 s / 6 s hold lives in one card instance (a
+  reload or a second phone enables it at once); the compare-and-set ignores show_started_at (two operators within
+  one reload); show_started_at by SQL Server's clock, compared with Node's (same host on production); a cursor flash
+  at the teaser → wall switch; the teaser's sound hint hides on any key, Escape too; DELETE /admin/pins' dead
+  photo_mode guard and its status check outside the transaction; ClearLights' „100 a viac" with a 200 cap; no pure
+  test for the fresh-photo pick or wantsSound.
 - The first machine (stavovy-automat) was verified 2026-12-09 (npm test 56/56, api-smoke 154/140, the pane at 375 and
   1280 px) and reviewed (opus: 0 Critical, 1 Important (the feed's backoff in „Vypnuté", fixed), 6 Minor); its deferred
   minors: the new web on the old API gets 200 with nothing changed (only if one zip is uploaded without the other); a
@@ -462,8 +482,9 @@ photos show live on the wall in popups.
   buttons „Práve na plese" (lobby: „Práve tu na TUKE") and one per light sent from this browser (localStorage
   `ples-lit-<venue>`, newest first, max 12; an undone light leaves). lib/photo.ts prepares the photo: `<img>.decode()`
   applies the EXIF orientation, a canvas scales it in two steps to 1280 px (+ a 360 px thumb), JPEG 0.82/0.72; the
-  re-encode drops EXIF/GPS. The guest sees it as a postcard, ticks „Ľudia na fotke súhlasia…", sends; „Zlá fotka?
-  Zmazať ju" within 15 min. The file input is hidden; an option button calls `input.click()` inside the tap.
+  re-encode drops EXIF/GPS. The guest sees it as a postcard, ticks „Ľudia na fotke súhlasia…", sends (the card:
+  „Fotka letí na stenu" or „Fotka čaká na schválenie"; on the day of the ball and during the opening „Fotka je
+  pripravená" / „… po slávnostnom otvorení plesu", lib/sent.ts); „Zlá fotka? Zmazať ju" within 15 min. The file input is hidden; an option button calls `input.click()` inside the tap.
 - API (routes/photos.ts, mounted under /events beside events.ts): POST `/events/:slug/photos`, multipart: `meta` =
   JSON of PhotoUploadSchema (kind place + pinId | ball, code), `photo` + `thumb` JPEG files. Accepted like lights (live,
   or open + admin), photo_mode not off, access code, 6 per device / 300 per IP per 10 min, 1 000 per event; hono/body-limit
@@ -638,11 +659,12 @@ ended: the waiting picture and the ceremony run on the flat map (`?view=3d` keep
   the ceremony (the `ceremonyPage` override, which sent a `?view=2d` page into the cycle after a ceremony on the globe,
   is gone).
 - Ceremony (Wall.tsx; the one opening after the waiting picture, no cross-fade delay). The QR rule (since feedback 2,
-  every view): the QR panel and a phone's „Pridaj svoje svetlo" button stay away from the waiting picture on until the
-  guests' finale (`joinHidden` = `dark` || `ceremonyRunning`; `.wall.waiting` / `.wall.ceremony`: 1 s fade, no pointer
-  events, `aria-hidden`, the phone link also out of the tab order, no obstacle for cards or postcards: `joinAway`);
-  „Vrátiť do dňa plesu" hides them again; a page in phase normal (reload after the start, status closed, a page that never
-  saw the waiting picture) shows them as before; the technician's sound hint stays (round 1 hid them only during the
+  every view): the QR panel stays away from the waiting picture on until the guests' finale (`joinHidden` = `dark` ||
+  `ceremonyRunning`; `.wall.waiting` / `.wall.ceremony`: 1 s fade, no pointer events, `aria-hidden`, no obstacle for
+  cards or postcards: `joinAway`); a phone's „Pridaj svoje svetlo" button stays since the final review of 2026-12-09
+  (guests send lights all through the day of the ball; it shows only at ≤ 760 px, never on the hall screen; until then
+  it hid with the panel); „Vrátiť do dňa plesu" hides the panel again; a page in phase normal (reload after the start,
+  status closed, a page that never saw the waiting picture) shows it as before; the technician's sound hint stays (round 1 hid them only during the
   ceremony). Since feedback round 1, from its start (`holding` included) until its end: no guest lights in the scene
   (useGuests gets no scene: the feed polls, nothing is drawn), the guests' counters (`.stat.guest`, both
   `LABELS.guests` Stats) at opacity 0 in their place, no guests' photos (PhotoMoments unmounted) and, since final
@@ -857,7 +879,9 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   with one key (Island + Reykjavík): `setGuests` adds their counts into one star.
 - Guest form (/zapoj-sa): after sending, the main action is „Pridať ďalšie miesta"; undo is a text link „Zrušiť toto svetlo"
   (it deletes the lights, 15 min, same browser) followed by a notice in the form. It used to be a button „Vrátiť späť",
-  which read as "back" (the user lost lights that way, 2026-10-20).
+  which read as "back" (the user lost lights that way, 2026-10-20). The sent card says „Tvoje svetlo letí na stenu" /
+  „… o pár sekúnd sa rozsvieti.", and on the day of the ball and during the opening „Tvoje svetlo je pripravené" /
+  „Na stene sa rozsvieti po slávnostnom otvorení plesu." (lib/sent.ts, since the final review of 2026-12-09).
 - Counters: the label's Slovak form follows the number on screen (CountUp `onShow`), e.g. 1 krajina, 3 krajiny, 86 krajín,
   1 svetlo hosťa.
 - Layout: title fitted above the globe and faded when the globe is zoomed into it. The wall is a kiosk by default
@@ -1162,7 +1186,10 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   the PC that plays the screen at the Hilton (the big screen opens srdcom.tuke.sk and waits for the signal from the
   phone) and no rehearsal states (tests run as the real night at an hour when nobody registers). Rebuilt as the day
   of the ball and the screen /stena (section „The ball night as a state machine"; spec and plan
-  `2026-12-09-den-plesu`, branch `den-plesu`, tag `pred-dnom-plesu` = cdb84d4 = before): eed71f3, b2ede9f.
+  `2026-12-09-den-plesu`, branch `den-plesu`, tag `pred-dnom-plesu` = cdb84d4 = before): eed71f3, b2ede9f. A
+  whole-branch review (opus) found the guest form promising „o pár sekúnd" on the day of the ball; fixed together
+  with two findings re-graded by effect, the phone's join button on `/` and the wake lock after a hidden page
+  (ef9c96c).
 
 ## Open questions / next
 
