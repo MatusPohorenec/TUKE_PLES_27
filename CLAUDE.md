@@ -104,7 +104,8 @@ data/            tuke_cooperation.json (+ .csv) = the versioned dataset (source 
 scripts/         Python pipeline that builds the dataset (order in data/README.md)
 tools/           dev.mjs (web + api), build-tuke.mjs (deploy/ + zips), iis/iisnode.yml + iis/env.example (template of
                  App_Data/.env), mssql-dev-setup.mjs (local SQL Server login/database + .env), api-smoke.mjs,
-                 otvaranie-audio.mjs (ElevenLabs: narration + music of the ceremonial opening)
+                 otvaranie-audio.mjs (ElevenLabs: narration + music of the ceremonial opening), platno/ (the hall
+                 screen's USB launcher: Spustit-platno.cmd + platno-pomocnik.ps1, section „The ball night")
 qr/              invitation QR codes for https://srdcom.tuke.sk/onboarding/ (SVG + PNG: plain, TUKE emblem in the
                  centre, shaped as the emblem), A6 mockups navrhy/1–13, foil plates navrhy/tlac/*.svg (black = foil);
                  qr/zdroj = generators, own QR encoder, readers, stress test (Slovak CITAJ-MA.md: fix its paths first);
@@ -168,7 +169,12 @@ name=ples-mssql` (Docker PC) or `Get-Service MSSQLSERVER` (native PC); `git refl
 - Browser pane launch configs (`.claude/launch.json`, git-ignored): `app` = `npm run dev` (5173) on both PCs; on the native
   PC also `web-cross-origin` = `npm run preview -w @ples/web -- --port 4173 --strictPort` for the two-host setup like TUKE
   (build the web first with `VITE_API_URL=http://localhost:8787/api npm run build -w @ples/web`; the API allows 4173
-  through WEB_ORIGIN in .env).
+  through WEB_ORIGIN in .env). On the Docker PC also `api` (`npm run dev -w @ples/api`) + `web-lan` (`npm run dev -w
+  @ples/web -- --host 0.0.0.0 --strictPort`) for phones and a TV on the home network: http://192.168.1.123:5173 (the
+  PC's Ethernet address; Node is allowed through the firewall on Private networks). Over plain http a page is no secure
+  context: no wake lock, and `crypto.randomUUID` is missing (`newDeviceId` in lib/device.ts falls back to
+  getRandomValues since 5d77292; before, a phone over the LAN could send nothing). Open the hall screen there by the
+  LAN address, never localhost: the wall's QR is built from the page's own address.
 - Local test lights: POST `/api/events/ples-2027/pins` with header `x-device-id: <16–64 hex chars>` and body
   `{"places":[{"countryCode":"NP"}],"visitKind":"erasmus_study"}`; undo with DELETE
   `/api/events/ples-2027/submissions/<submissionId>` and the same header. The lobby: `/api/vestibul/events/vestibul/…`.
@@ -439,6 +445,32 @@ when nobody registers. Rebuilt on branch `den-plesu` (tag `pred-dnom-plesu` = cd
 - The wall after the steps: rewind → the waiting picture (≤ 2 s), a later start plays the ceremony again; reopen keeps
   `started` (no ceremony); reset → the screen's dark teaser within one gate poll. While the ball is „Vypnuté" /live and
   /summary answer 404 and the feed keeps polling every 2 s (`switchedOff` in feed.ts).
+- The hall screen's launcher (2026-12-09 evening, Docker PC; spec and plan `2026-12-09-platno-spustac`): the user,
+  after a local night test where both screens (Chrome and a Samsung TV's browser) stayed silent: „nesmieme dopustiť,
+  že to pôjde bez zvuku v sále plnej ľudí". Cause: no user gesture on those pages before the start (the same flow in a
+  clicked tab played the music and every sentence); the README's one click is easy to miss or lose with an F5.
+  `tools/platno/Spustit-platno.cmd` (copied to a USB stick with the whole folder, double-clicked on the hall PC; ASCII,
+  CRLF via .gitattributes, messages in Slovak without diacritics): finds Chrome (Program Files, x86, LocalAppData, App
+  Paths HKLM/HKCU), else Edge (often uninstalled in the EU: this PC has none), checks the page and
+  `/audio/otvaranie/manifest.json` through `platno-pomocnik.ps1` (PowerShell 5.1, TLS 1.2, 10 s; on an error the reason
+  and Enter to go on; without PowerShell „Siet: neoverena" and the screen opens anyway), asks which screen with 2+
+  (numbered left to right, the window placed a quarter inside it by `--window-position`), and starts the browser in a
+  profile of its own (`%LOCALAPPDATA%\PlesTUKE-platno\chrome|edge`: the switches apply although the user's Chrome
+  runs, and rehearsal and night share the shader cache) with `--kiosk` (Edge also `--edge-kiosk-type=fullscreen`),
+  `--autoplay-policy=no-user-gesture-required`, `--lang=sk` (Chrome 158 shows its translate bubble over the Slovak
+  page despite `--disable-features=Translate`; a Slovak UI never offers it), `--no-first-run`,
+  `--no-default-browser-check`, `--noerrdialogs`, `--disable-session-crashed-bubble`, `--hide-crash-restore-bubble`,
+  `--disable-backgrounding-occluded-windows`, `--disable-renderer-backgrounding`, `--disable-background-timer-throttling`.
+  Alt+F4 ends it; the first argument overrides the address (an access code goes into the variable at its top). Test
+  hooks: `PLATNO_PREHLIADAC=chrome|edge`, `PLATNO_PARAMETRE` (e.g. `--remote-debugging-port`), `PLATNO_OBRAZOVKA=<n>`.
+  Verified on the Docker PC (Chrome 158, three screens; harness in that session's scratchpad, CDP + a screen grab):
+  17/17 checks: AudioContext `running` with no gesture, the waiting picture without a sound hint, kiosk 1920×1080 on
+  the chosen screen, an address with `?k=TEST&x=1` opened unchanged from a path with spaces and parentheses, no
+  PowerShell, no Edge (message, exit 1), offline (message, Enter), no translate bubble (pixel check); no restore
+  bubble after Chrome was killed uncleanly. Not tested: Edge itself (none here), mixed DPI screens. Researched
+  alternatives: the enterprise policy `AutoplayAllowlist` (needs admin on a foreign PC; in the README as an option),
+  OBS/vMix browser inputs (reported silent audio and sync problems). Left for later (the user's call): the wall never
+  starting silent (hold the waiting picture until the sound is unlocked) and the screen's sound state in /admin.
 - Cheat sheet for the organisers: the private artifact „Stavy plesu TUKE" (https://claude.ai/artifact/DtB7WLcGpDyitGYETYg7xx,
   file .data/stavy-plesu.html, git-ignored): the states, the buttons, the screen, the night test, the night's script
   and troubleshooting.
@@ -1190,6 +1222,13 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   whole-branch review (opus) found the guest form promising „o pár sekúnd" on the day of the ball; fixed together
   with two findings re-graded by effect, the phone's join button on `/` and the wake lock after a hidden page
   (ef9c96c).
+  Later that evening (Docker PC, main fast-forwarded from 3b7d187 to c939e0a, 77 commits): migrations 0005 + 0006 on
+  the Docker PC's ples_dev (the seed was up to date), and the 26 archive photos of production's public `/archive`
+  copied into ples_dev with their production ids (scratchpad script; the manifest keys the photo sentences by id, so
+  the local ceremony speaks all 38 sentences). The user tested the whole night locally over the home network (phones,
+  the PC's Chrome, a Samsung TV's browser): the device-id fix for plain http (5d77292); both screens silent at the
+  start (no gesture on the page), the same flow with a click played everything; hence the USB launcher (section „The
+  ball night", branch `platno-spustac`).
 
 ## Open questions / next
 
@@ -1425,8 +1464,11 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
 - Organisers: 3D globe or 2D map for the wall (compare on /porovnanie), what „kde si bol/a" means for guests, guest light
   colour (gold since 2026-10-20, one constant + `--warm`), milestones wording, confirmation of the Erasmus list by the
   international office (OZVaM).
-- On site: LED wall resolution and playback PC test (dedicated GPU, Chrome F11 on `/stena` (`/stena?k=CODE` with an
-  access code), one click for the sound, no login), the night test with the hall's PA. Scan the wall's emblem QR from the hall with several phones (iPhone and Android; it is light on
+- On site: LED wall resolution and playback PC test (dedicated GPU, `tools/platno/Spustit-platno.cmd` from a USB stick
+  (an access code goes into its address as `?k=CODE`), no login; the manual fallback: Chrome F11 on `/stena` and one
+  click for the sound), the night test with the hall's PA. Test the launcher there and on the native PC with Edge
+  (untested: the Docker PC has no Edge) and on screens with different scaling (`--window-position` with mixed DPI is
+  untested); update the cheat sheet „Stavy plesu TUKE" (it still says F11 + one click). Scan the wall's emblem QR from the hall with several phones (iPhone and Android; it is light on
   dark like the old plain one); if it reads badly, open the wall with `?qr=plain`. A `?k=CODE` wall shows the plain
   code unless an emblem was generated for that address (qr/zdroj/wall_emblem.py).
 - Invitations (printer): final plates qr-erb + qr-erb-negativ (the user, 2026-11-03; qr/final). Scan a test print
