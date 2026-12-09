@@ -7,10 +7,11 @@ live, with a photo if they like (in a place they lit, or at the ball), which fli
 After the ball the wall moves permanently to the student lobby (vestibul): `/vestibul` is the same app on a database of its
 own, running beside the ball (built 2026-10-27, see „Venues"; switched off for now). Before the ball the site shows only
 /onboarding (guests confirm their attendance; the QR on the invitations and the table programmes) and a teaser
-elsewhere; as the ball begins the admin presses „Ples práve začína" in /admin, one step of the night state machine that
-opens the ball and starts the ceremonial opening with music and narration (see „The ball night as a state machine"
-and „Ceremonial opening"); from then on /onboarding leads to /zapoj-sa. The wall alternates the 2D map and the 3D
-globe (see „Before the ball" and „The wall").
+elsewhere; on the day of the ball the admin presses „Začať deň plesu" in /admin (every page opens, /onboarding leads
+to /zapoj-sa, the screen in the hall, /stena without a login, shows the waiting picture) and later „Spustiť slávnostné
+otvorenie": the ceremonial opening with music and narration, which turns into the ball by itself (see „The ball night
+as a state machine" and „Ceremonial opening"). The wall alternates the 2D map and the 3D globe (see „Before the ball"
+and „The wall").
 
 - **Production = TUKE hosting** (Plesk for Windows on msweb.tuke.sk, live since 2026-10-20):
   web https://srdcom.tuke.sk, API https://api.srdcom.tuke.sk/app.js/api (health with the deployed commit:
@@ -19,7 +20,8 @@ globe (see „Before the ball" and „The wall").
   `pred-node18` = the Node 22 dependency set, `pred-casovou-osou` = the wall before the timeline opening,
   `pred-vestibulom` = the last single-database version (ff62be7), `pred-fotkami` = before the guests' photos (0ba788c),
   `pred-archivom` = before the archive photos (2b0220e), `pred-otvorenim` = before the ceremonial opening (2c9c3d9),
-  `pred-automatom` = before the night state machine (9fee15f).
+  `pred-automatom` = before the night state machine (9fee15f), `pred-dnom-plesu` = before the day of the ball and
+  /stena (cdb84d4).
 - Vercel (https://tuke-ples-27.vercel.app, Neon Postgres) is being retired: the user deletes the project himself. Until it is
   gone `vercel.json` keeps Git deployments off (`git.deploymentEnabled: false`); after that `vercel.json` can be deleted.
 - Repo: https://github.com/MatusPohorenec/TUKE_PLES_27 (**public**: never commit secrets, personal data or the TUKE database
@@ -51,8 +53,8 @@ globe (see „Before the ball" and „The wall").
 
 ```
 apps/web         Vite + React 19 + TypeScript; globe = globe.gl 2.46 + three r186 with own shaders
-  src/pages        Wall.tsx (/ – the LED wall: the 2D/3D cycle, `?view=2d`/`?view=3d` keeps one), MapPage.tsx (/mapa),
-                   Join.tsx (/zapoj-sa, + PhotoPanel), Onboarding.tsx (/onboarding), Teaser.tsx (closed pages), Admin.tsx (/admin),
+  src/pages        Wall.tsx (/ and /stena – the wall: the 2D/3D cycle, `?view=2d`/`?view=3d` keeps one), MapPage.tsx (/mapa),
+                   Join.tsx (/zapoj-sa, + PhotoPanel), Onboarding.tsx (/onboarding), Teaser.tsx (closed pages, /stena's dark screen), Admin.tsx (/admin),
                    About.tsx (/o-projekte), Compare.tsx (/porovnanie – 3D and 2D side by side);
                    the routes are listed in src/main.tsx (ROUTES; build:tuke makes a folder per route, also under
                    /vestibul); every page also runs under /vestibul for the student lobby (lib/venue.ts)
@@ -77,7 +79,8 @@ apps/web         Vite + React 19 + TypeScript; globe = globe.gl 2.46 + three r18
                    (Web Audio: music, sentences, ducking, fade), useShow.ts (the wall's phase from the event), redirect.ts
                    (redirectOf: / → /onboarding before the ball, /onboarding → /zapoj-sa from its start; tested), feed.ts
                    (eventFromSummary, switchedOff: a 404 of the feed is a switched-off event, no backoff; tested),
-                   writes.ts (writeGuard: the admin's 10 s reload never undoes a step on screen; tested)
+                   writes.ts (writeGuard: the admin's 10 s reload never undoes a step on screen; tested), kiosk.ts
+                   (useKiosk: wake lock + hidden cursor; wantsSound: /stena unless ?zvuk=0, or ?zvuk=1)
 apps/api         Hono 4 REST API under /api (routes: gate, globe, events, photos, gazetteer, admin, feedback), the same routes again
                  under /api/vestibul on the lobby's database; server.ts = the one entry (local port 8787, or the iisnode
                  named pipe in PORT; loads App_Data/.env under iisnode; strips a leading /app.js); app.ts (CORS by
@@ -91,7 +94,8 @@ packages/db      MS SQL Server via Kysely 0.27 + tedious 19: migrations/*.sql (T
                  (per venue: MSSQL_* / MSSQL_VESTIBUL_* env, one pool each, withSchema('dbo'); loadEnv with --env,
                  venueArg for --venue, applyEnvFile), cli/migrate.ts, cli/seed.ts
 packages/shared  constants.ts (ORIGIN, TUKE_FOUNDED, MILESTONES, VENUES, CATEGORY_GROUPS, CATEGORIES, LIMITS …), night.ts (the
-                 ball night as a state machine: NIGHT, nightState, nightStep; re-exported by constants.ts; tested), api.ts
+                 ball night as a state machine: NIGHT, NIGHT_AUTO, nightState (by the clock), nightStep, nightMatches,
+                 CEREMONY_SECONDS; re-exported by constants.ts; tested), api.ts
                  (zod schemas, response types); `@ples/shared/constants` has no zod, for the browser bundle
 data/            tuke_cooperation.json (+ .csv) = the versioned dataset (source of truth for hard facts), raw/, evidence/
                  otvaranie-texty.json (texts of the ceremony's sentences) + otvaranie-audio.lock.json (what was recorded)
@@ -120,7 +124,8 @@ npm run db:seed      # imports data/tuke_cooperation.json when it changed (--for
 npm run db:dev-setup # once per machine: .data/mssql-dev-setup.sql (SSMS, or sqlcmd in the Docker container) + MSSQL_* in .env
 npm run build:tuke   # deploy/web, deploy/api, deploy/srdcom-web.zip, deploy/srdcom-api.zip (-- --api-url <url>)
 node tools/api-smoke.mjs [api] [origin] [--venue vestibul]   # every API route against a LOCAL API (+ the lights stay in
-                                          # their venue); with an origin also CORS everywhere
+                                          # their venue); with an origin also CORS everywhere; the ball's part
+                                          # needs CEREMONY_SECONDS=3 in the env of the API and of the smoke
 docker start ples-mssql                   # Docker PC only: the local SQL Server (Docker Desktop must be running)
 ```
 
@@ -166,8 +171,10 @@ name=ples-mssql` (Docker PC) or `Get-Service MSSQLSERVER` (native PC); `git refl
   `{"places":[{"countryCode":"NP"}],"visitKind":"erasmus_study"}`; undo with DELETE
   `/api/events/ples-2027/submissions/<submissionId>` and the same header. The lobby: `/api/vestibul/events/vestibul/…`.
   Lights need the status live (or the admin cookie while open); the wall is visible to visitors only while live/closed:
-  for a local wall test start the local ball (PATCH /api/admin/events/ples-2027 after login with `{"action":"start",
-  "from":"before"}`) and put it back with `{"action":"back","from":"ball"}` (the lobby still takes `{"status":…}`).
+  for a local wall test begin the day (PATCH /api/admin/events/ples-2027 after login with `{"action":"day",
+  "from":"before"}`: the wall waits; `{"action":"start","from":"day"}` plays the opening) and put it back with
+  `{"action":"rewind","from":"ball"}` (or `"from":"ceremony"`) and `{"action":"reset","from":"day"}` (the lobby still
+  takes `{"status":…}`). The API's `CEREMONY_SECONDS` env shortens the opening's state (the wall's ceremony is not).
 
 ## Production: TUKE hosting (Plesk for Windows)
 
@@ -297,9 +304,8 @@ the lobby. `VENUES` in packages/shared/constants.ts: `ples` (prefix '', event `p
 ## Before the ball: gate and onboarding (built 2026-10-27, tag `pred-onboardingom` = before)
 
 The user: before the ball everybody who types srdcom.tuke.sk gets only the onboarding (the invitations carry a QR code to
-it); every other page is blocked with a playful, poetic hint of the ball; just before the ball the user logs in to /admin
-and switches „Ples prebieha" (since 2026-12-09 the one step „Ples práve začína", section „The ball night as a state
-machine").
+it); every other page is blocked with a playful, poetic hint of the ball; on the day of the ball the user opens it from
+the phone (since 2026-12-09 evening „Začať deň plesu", section „The ball night as a state machine").
 - The switch is the event status (`EVENT_STATUSES`), `gateOf()` in constants.ts maps it for visitors: draft → `off`
   (teaser only), open → `onboarding` (only /onboarding), live/closed → `open` (every page). GET `/api/gate` (per venue,
   no-store) returns `{ state, admin, status, changed }` (admin = valid session cookie; changed = events.updated_at, which
@@ -315,12 +321,11 @@ machine").
   plesom", took the map for a bug); every page only in the admin's **preview** (`usePreview` in gate.ts): „Náhľad
   stránky" in /admin opens `/?kiosk=0&nahlad=1` in a new tab, the flag lives in sessionStorage per venue (this tab only;
   „Ukončiť náhľad" or `?nahlad=0` ends it), and outside kiosk mode a golden pill (`PreviewBadge`) says „Náhľad pre
-  admina. Hostia teraz vidia …". LED rehearsal before the ball: log in on the playback PC, open `/?nahlad=1&zvuk=1`
-  (kiosk, no pill; the session lasts 12 h from login and is not renewed, so log in only in the afternoon of the ball
-  day). The gate is a client-side curtain: the API's read endpoints stay public; lights are refused server-side unless
+  admina. Hostia teraz vidia …". The screen in the hall needs no login (/stena, section „The ball night as a state
+  machine"). The gate is a client-side curtain: the API's read endpoints stay public; lights are refused server-side unless
   live (or open + admin), attendance unless open (until 2026-12-09: open or live).
-- Admin labels: the ball's night states (Admin.tsx `NIGHT_LABEL`): off „Vypnuté", before „Pred plesom", rehearsal „Pred
-  plesom · skúška", ball „Ples prebieha", after „Po plese"; the lobby's four status buttons (`LOBBY`): draft „Vypnutý",
+- Admin labels: the ball's night states (Admin.tsx `NIGHT_LABEL`): off „Vypnuté", before „Pred plesom", day „Deň plesu",
+  ceremony „Slávnostné otvorenie", ball „Ples prebieha", after „Po plese"; the lobby's four status buttons (`LOBBY`): draft „Vypnutý",
   open „Pripravený", live „Zapnutý", closed „Len na pozeranie". The seed creates a new ball as open
   and a new lobby as draft. The lobby has no onboarding (`VENUES[…].onboarding`), so it shows the teaser unless live.
 - Onboarding (/onboarding, Onboarding.tsx): name + affiliation (free text with a datalist: roles, faculties „FEI TUKE",
@@ -358,66 +363,96 @@ machine").
 - api-smoke walks the states (open: visitor light 409, admin light 201, attendance; live; closed: 409s) and puts the
   starting status back; a random device per run keeps the rate limits clear.
 
-## The ball night as a state machine (built 2026-12-09, branch `stavovy-automat`; spec + plan in docs/superpowers)
+## The ball night as a state machine (2026-12-09; specs + plans in docs/superpowers: `…-stavovy-automat`, `…-den-plesu`)
 
-The user (2026-12-09): the invitation QR (/onboarding/) is also printed on the programmes on the tables, so during the
-ball it must lead to /zapoj-sa like the wall's QR; before the ball guests must not even see the wall; the LED wall in
-the hall shows the waiting picture while everybody waits (the admin preview on the LED PC); on the phone the user only
-presses „Ples práve začína"; the admin can correct states, and once started the wall's phases run by themselves until
-the admin closes the ball. Before, status and show were two values with separate buttons (any of 12 combinations).
-- States (packages/shared/src/night.ts, derived from the stored `status` + `show_state`, no migration): off = draft,
-  before = open + waiting (or off), rehearsal = open + started, ball = live, after = closed. Steps (`NIGHT`; the key
-  order is the order of the admin's buttons): on off→before (open, waiting); start before→ball (live and started in one
-  write); rehearse before→rehearsal (started); rearm rehearsal→before (waiting); close ball→after (closed); back
-  ball→before (open, waiting); reopen after→ball (live; the show stays started, so the ceremony does not play again);
-  off before/rehearsal/after→off (draft). No start from a rehearsal (rearm first). Every state reaches every other
-  (tested).
+The user (2026-12-09): the invitation QR (/onboarding/) is also printed on the programmes on the tables, so from the
+day of the ball it must lead to /zapoj-sa like the wall's QR; before the ball guests must not see the wall; the admin
+runs the whole night from the phone and corrects states there. Before, status and show were two values with separate
+buttons (any of 12 combinations). That morning's first machine (branch `stavovy-automat`, deployed as 79a851d, tag
+`pred-automatom` = before it) had „Ples práve začína" from „Pred plesom", a rehearsal state („Skúška otvorenia" /
+„Pripraviť znova") and the LED PC in the admin preview, logged in. The same evening, before the first full night
+test, the user rejected both: no admin login on the PC that plays the screen at the Hilton (windows of a browser on the
+projection would look unprofessional), the big screen opens srdcom.tuke.sk/stena and waits for the signal, and no
+rehearsal states („nechcem tam skúška stavy… to ma len zbytočne bude mýliť"): tests run as the real night at an hour
+when nobody registers. Rebuilt on branch `den-plesu` (tag `pred-dnom-plesu` = cdb84d4 = before).
+- States (packages/shared/src/night.ts, derived from the stored `status` + `show_state` + `show_started_at` and the
+  clock, no migration): off = draft; before = open; day = live + waiting; ceremony = live + started less than
+  `CEREMONY_SECONDS` (370 s, the ceremony with the archive is ~365 s) ago; ball = live + started earlier (or show off,
+  or no start time); after = closed. `nightState(status, show, startedAt, now, ceremonyMs)`. The opening turns into the
+  ball by time (`NIGHT_AUTO` ceremony → ball), nothing is written. Steps (`NIGHT`; key order = the order of the admin's
+  buttons): on off→before (open, waiting); day before→day (live, waiting); start day→ceremony (started,
+  show_started_at = now); rewind ceremony/ball→day (waiting, start time null); close ball→after (closed); reset
+  day/after→before (open, waiting); reopen after→ball (live; the show stays started, the ceremony does not play again).
+  No step leads to off (the old „Vypnúť" is gone; off stays reachable only as stored data). Every flow state reaches
+  every other (tested, NIGHT_AUTO included). `nightMatches(seen, now)`: a page that still shows the ceremony after it
+  turned into the ball may send its step.
 - API (routes/admin.ts): PATCH `/admin/events/:slug` of the ball takes `{ action, from }`: raw `status`/`show` → 400
-  (`status:use_action` / `show:use_action`; also an /admin tab of the old bundle after an upload), an action without
-  `from` → 400, a stale `from` → 409 `state_changed`, a step the table does not list → 409 `transition_refused`; the
-  UPDATE is a compare-and-set (`WHERE status AND show_state` as read; no row → 409 `state_changed`), so two phones never
-  apply a step twice. Writing show started sets `show_started_at` = sysutcdatetime(), other show values null; close,
-  reopen and off keep both. The lobby's PATCH with `action` or `show` → 400 (`action:venue` / `show:venue`); its status
-  stays a plain field. Attendance only while open (409 `onboarding_closed`).
-- Web: `redirectOf` (lib/redirect.ts, tested) in main.tsx: gate onboarding + `/` → /onboarding (as before), gate open
-  (live or closed) + /onboarding → /zapoj-sa with the query (`?k=`), `<Waiting/>` meanwhile, so an open /onboarding
-  moves within one gate poll (≤ 10 s) without a flash of the form; closed → the „zatvorené" notice of /zapoj-sa.
-- Admin (NightCard in Admin.tsx): the four states in a row (the rehearsal as „Pred plesom · skúška"), a hint per state
-  (what guests and the LED wall see), the start time („Skúška spustená" / „Otvorenie spustené o HH:MM"), in rehearsal
-  the red line „Ples sa dá spustiť až po Pripraviť znova (stena sa vráti do čakania).", one button per step of
-  `NIGHT[state]` (solid: Zapnúť, Ples práve začína, Pripraviť znova, Ukončiť ples, Znova otvoriť ples; ghost: Skúška
-  otvorenia, Vrátiť pred ples, Vypnúť), an in-page confirmation for start („Áno, začíname"), close, back, reopen and off,
-  every button off while a step is on its way (a double tap sends one PATCH), start and rehearse off for 6 s after a
-  step into before; a refused step shows the API's message (Plesk replaces error bodies: 409 on /admin/events →
-  „Stav plesu sa medzitým zmenil. Pozri sa naň a skús to znova.") for 15 s and loads the event again. A periodic
-  reload that started before a step's answer is dropped (writeGuard), so the card never flips back to the old state.
-- The wall: the one-step start reaches a preview wall that saw `waiting` (ceremony, as before), reopen keeps `started`
-  (no ceremony), back → the waiting picture, and a later start plays the ceremony again. While the ball is „Vypnuté"
-  /live and /summary answer 404; the feed keeps polling every 2 s (`switchedOff` in feed.ts; until the final review it
-  backed off to 30 s like an outage, so a start soon after „Zapnúť" reached a wall that had not seen `waiting` yet and it
-  ran the normal wall with the QR code). A wall in „Vypnuté" keeps the event it last had.
-- Known limit: the LED PC's preview needs a valid admin session until the start (12 h from login, not renewed); an
-  expired session sends the preview wall to /onboarding before the start (and to /zapoj-sa after it). README, the
-  cheat sheet and the admin's hint say: log in only in the afternoon of the ball day („až popoludní v deň plesu",
-  not earlier than 12 h before the start) and keep `/?nahlad=1&zvuk=1` open all night.
+  (`status:use_action` / `show:use_action`), an action without `from` → 400, an action of the old card (`rehearse`,
+  `rearm`, `back`, `off`) → 400 (not in the enum), a stale `from` → 409 `state_changed`, a step the table does not list
+  → 409 `transition_refused`; the state is counted at the request (`nightOf` in events.ts); the UPDATE is a
+  compare-and-set (`WHERE status AND show_state` as read; no row → 409 `state_changed`), so two phones never apply a
+  step twice. Writing show started sets `show_started_at` = sysutcdatetime(), other show values null; close and reopen
+  keep both. Every event answer (EventInfo, also in /live) carries `night`, counted by the API; `CEREMONY_SECONDS` in
+  the API's environment overrides 370 (local tests only). The lobby's PATCH with `action` or `show` → 400
+  (`action:venue` / `show:venue`); its status stays a plain field. Attendance only while open (409
+  `onboarding_closed`). DELETE `/admin/pins` = „Zmazať všetky svetlá": the venue event's submissions (pins cascade) and
+  the photos of those pins in one transaction, only while the status is draft or open (else 409 `lights_in_use`),
+  drops /live and /summary (`forgetFeeds`), audit `lights_delete_all` with the counts; ball photos stay.
+- Web: the gate is unchanged (`gateOf`: live/closed → open), so from the day of the ball every page is open and
+  `redirectOf` (lib/redirect.ts, tested) sends /onboarding to /zapoj-sa with the query (`?k=`), `<Waiting/>` meanwhile,
+  within one gate poll (≤ 10 s); closed → the „zatvorené" notice of /zapoj-sa. The wall: live + waiting = the waiting
+  picture for everyone (on `/` too: a phone that types srdcom.tuke.sk on the day sees it, without the join button until
+  the ceremony's end; the QR codes lead to /zapoj-sa directly); the start plays the ceremony on a page that saw
+  `waiting`; lights sent on the day are collected but drawn only at the ceremony's finale, and after the ceremony the
+  newest 12 guests' photos approved before it count as new (`freshSince` 0 → PhotoMoments, `FRESH_CAP`), so they come
+  one after another instead of one every 40 s.
+- The screen /stena (route → Wall, kiosk; lib/kiosk.ts): `wantsSound(page)` = `?zvuk=1`, or /stena unless `?zvuk=0`;
+  `useKiosk` (wake lock, cursor hidden from mount, shown 3 s after a move). Before the day (gate onboarding or off) the
+  Teaser in its `screen` variant: star, brand, „Pst… ešte je zhasnuté.", the sign, no paragraph, no button, and „Zvuk:
+  klikni na stenu" bottom left until the first click or key (`navigator.userActivation.hasBeenActive`). The click gives
+  the document sticky activation and the SPA never navigates, so the AudioContext the wall creates in the waiting
+  picture starts `running` (desktop Chrome's autoplay policy, document-user-activation-required: no flag, no login).
+  A reload loses it: the wall's own hint then asks for a click again.
+- Admin (NightCard in Admin.tsx): the row before · day · ceremony · ball · after (off first only when the event is
+  off), labels Pred plesom, Deň plesu, Slávnostné otvorenie, Ples prebieha, Po plese; the state from `event.night`
+  (fallback: nightState with the browser clock, for an API without it); a hint per state (what guests and the screen
+  see); one button per step of `NIGHT[state]`: solid „Začať deň plesu", „Spustiť slávnostné otvorenie", „Ukončiť ples",
+  „Znova otvoriť ples", „Zapnúť"; ghost „Vrátiť do dňa plesu", „Vrátiť pred ples"; every step but on asks in the page
+  (Áno, začať / otvárame / ukončiť / vrátiť / otvoriť); every button off while a step is on its way (a double tap sends
+  one PATCH). The start stays off 20 s after „Začať deň plesu" (`DAY_SETTLE_MS`: the screen sees the day within one
+  gate poll ≤ 10 s and then loads 10 MB of sound) and 6 s after „Vrátiť do dňa plesu" (`SHOW_SETTLE_MS`: the wall polls
+  /live every 2 s), with „Plátno sa pripravuje, tlačidlo sa o chvíľu zapne.". During the opening „Otvorenie spustené o
+  HH:MM, potrvá asi do HH:MM, potom sa stav sám prepne na Ples prebieha." and a reload 1.5 s after its end (the card's
+  `CEREMONY_SECONDS` is the shared 370, not the API's env). In before and day the screen's instructions
+  (srdcom.tuke.sk/stena, F11, one click). A refused step shows the API's message (Plesk replaces error bodies: 409 on
+  /admin/events → „Stav plesu sa medzitým zmenil. Pozri sa naň a skús to znova.") for 15 s and loads the event again;
+  a periodic reload that started before a step's answer is dropped (writeGuard). The lights card has „Zmazať všetky
+  svetlá" (`ClearLights`: in-page ask with the count, on only for draft/open, the reason otherwise once the event is
+  known, „Zmazané: N svetiel."; Plesk's 409 fallback „Svetlá sa dajú zmazať len pred plesom…").
+- The wall after the steps: rewind → the waiting picture (≤ 2 s), a later start plays the ceremony again; reopen keeps
+  `started` (no ceremony); reset → the screen's dark teaser within one gate poll. While the ball is „Vypnuté" /live and
+  /summary answer 404 and the feed keeps polling every 2 s (`switchedOff` in feed.ts).
 - Cheat sheet for the organisers: the private artifact „Stavy plesu TUKE" (https://claude.ai/artifact/DtB7WLcGpDyitGYETYg7xx,
-  file .data/stavy-plesu.html, git-ignored): the states, the buttons, the demo script (Skúška otvorenia, never the
-  start), the night's script and troubleshooting.
-- Verified 2026-12-09 (native PC): npm test 56/56; api-smoke 154 (ball) / 140 (lobby) checks on the dev API and on the
-  Node 18 bundle (/api and /app.js/api), incl. raw status/show 400, stale `from` 409, double start 409, rehearse/rearm,
-  back, close/reopen keeping the start time, attendance during the ball 409; in the pane (375 and 1280 px, local DB)
-  every step, the settle, the confirmations, a double click (one PATCH), a stale page (409 + reload), the lobby card
-  unchanged, an open /onboarding → /zapoj-sa 4 s after the start, `?k` kept, after closing the „zatvorené" notice, and a
-  preview wall from the waiting picture to the ceremony 4 s after the start. After the final review's fixes (72676b0):
-  a preview wall in „Vypnuté" polls every 2 s, shows the waiting picture 4 s after „Zapnúť" and plays the ceremony at a
-  start 7 s later (before: polls at 4/8/16/30 s, the normal wall with the QR code); a reload held 4 s during „Skúška
-  otvorenia" leaves the card on the rehearsal (before: back to „Pred plesom"), and a change from outside still shows
-  within one reload.
-- Final review (opus, 2026-12-09: 0 Critical, 1 Important, 6 Minor): the Important (the backoff) and two Minors re-graded
-  by effect (the reload flip at the start; the LED hint „v deň plesu", which a 07:00 login would follow into an expired
-  session at the start) were fixed. Deferred minors: the new web on the old API gets 200 with nothing changed (only if
-  one zip is uploaded without the other); a guest submitting the onboarding at the switch gets the 409 message and waits
-  up to 10 s for the redirect (refreshGate on 409 would move at once); unused `.admin-show` rules in admin.css.
+  file .data/stavy-plesu.html, git-ignored): the states, the buttons, the screen, the night test, the night's script
+  and troubleshooting.
+- Verified 2026-12-09 evening (native PC): npm test 62/62; api-smoke ball 166 / lobby 141 on the dev API
+  (`CEREMONY_SECONDS=3`) and on the Node 18 bundle (/api and /app.js/api); a headless night walk (scratchpad
+  stena/walk.mjs, CDP: the screen and a phone-sized admin in separate browser contexts, real clicks through Input
+  events, Chrome's default autoplay policy pinned) on the web build + the Node 18 bundle with the 26 local archive
+  photos and the real 370 s: 37/37, no console errors. Measured: /stena before = the dark teaser with the sound hint
+  and the cursor hidden; one click, then „Začať deň plesu" → the waiting picture 7.0 s later, the AudioContext
+  `running` without a click on the wall, 40 sound files in 8.6 s; a visitor's light and two photos (approved) hidden;
+  the start unlocked at 20.3 s; the ceremony 0.8 s after the click, no guest light or photo during it; the card →
+  „Ples prebieha" by itself 372.6 s after the start (API `night: ball`, nothing written); the light 0.8 s after the
+  ceremony's end; both photos as new 8 s and 21 s after it; „Ukončiť ples" / „Vrátiť pred ples" (dark again 7.0 s
+  later); „Zmazať všetky svetlá" with the count, the ball photo kept. Locally only 12 sentences spoke (the local
+  archive ids differ from production's, so the photos stay silent by design). Run 1 found the delete-all reason
+  showing while /admin still loaded the event (b2ede9f).
+- The first machine (stavovy-automat) was verified 2026-12-09 (npm test 56/56, api-smoke 154/140, the pane at 375 and
+  1280 px) and reviewed (opus: 0 Critical, 1 Important (the feed's backoff in „Vypnuté", fixed), 6 Minor); its deferred
+  minors: the new web on the old API gets 200 with nothing changed (only if one zip is uploaded without the other); a
+  guest submitting the onboarding at the switch gets the 409 message and waits up to 10 s for the redirect; unused
+  `.admin-show` rules in admin.css.
 
 ## Guests' photos (built 2026-10-27, tag `pred-fotkami` = before)
 
@@ -556,23 +591,21 @@ ended: the waiting picture and the ceremony run on the flat map (`?view=3d` keep
   Without 0006 the API runs on and the wall
   behaves as before (`show` missing = off), but `db:seed` fails (its MERGE names `show_state`) and a PATCH of `show`
   fails: run 0006 before seeding or using the new web/API.
-- Admin: since 2026-12-09 the ball's card „Stav plesu" (NightCard, section „The ball night as a state machine")
-  replaces the status buttons and the card „Slávnostné otvorenie": „Ples práve začína" opens the ball and starts the
-  show in one step (asks „Áno, začíname"), „Skúška otvorenia" / „Pripraviť znova" rehearse before the ball, „Vrátiť pred
-  ples" puts the ball and the wall back to waiting. The start time stays („Otvorenie spustené o HH:MM.", with the date
-  when not today, „8. 12. o 14:32": `startedAtLabel` in show.ts, tested), and so does the settle of final review 2:
-  `SHOW_SETTLE_MS` keeps start and rehearse off for 6 s from a click that leads into „Pred plesom" (Zapnúť, Pripraviť
-  znova, Vrátiť pred ples), with „Stena sa pripravuje, tlačidlo sa o chvíľu zapne." (a start that a wall never saw as
-  `waiting` plays no ceremony there). Until 2026-12-09 the card had „Ples práve začína", „Pripraviť znova" (asking
-  first during the ball) and „Čaká na začiatok" beside the four status buttons. The PATCH drops the shared /live entry
+- Admin: the ball's card „Stav plesu" (NightCard, section „The ball night as a state machine"): „Spustiť slávnostné
+  otvorenie" starts the show from „Deň plesu" (asks „Áno, otvárame"), „Vrátiť do dňa plesu" puts the wall back to
+  waiting (from the opening or the ball). The start time stays („Otvorenie spustené o HH:MM", with the date when not
+  today, „8. 12. o 14:32": `startedAtLabel` in show.ts, tested). The settle: the start is off 20 s after „Začať deň
+  plesu" (`DAY_SETTLE_MS`) and 6 s after „Vrátiť do dňa plesu" (`SHOW_SETTLE_MS`), with „Plátno sa pripravuje,
+  tlačidlo sa o chvíľu zapne." (a start that a wall never saw as `waiting` plays no ceremony there). Until 2026-12-09
+  the card „Slávnostné otvorenie" stood beside the four status buttons; that day's first machine had „Ples práve
+  začína" from „Pred plesom" and „Skúška otvorenia" / „Pripraviť znova". The PATCH drops the shared /live entry
   (`forgetLive` in events.ts), so the wall follows within one poll (≤ 2 s; up to 4 s before).
 - Phases (useShow.ts + `showPhase` in show.ts): `normal` | `waiting` | `ceremony`. closed → always normal; show
   waiting → waiting; show started → ceremony only in a page that has seen the waiting picture (`sawWaiting`, kept for
   the page's life), else normal: a reload after the start (or a page opened later) runs the normal wall. `known` is false
   until the first event arrives (or `ARCHIVE.firstWaitMs` 5 s passed: API down → normal), so a page opening in the
-  waiting picture never starts the normal opening first. Rehearsal: in „Pred plesom" an admin preview
-  (`/?nahlad=1&zvuk=1`) sees the same phases: „Skúška otvorenia" plays the ceremony, „Pripraviť znova" brings the
-  waiting picture back.
+  waiting picture never starts the normal opening first. The waiting picture is the day of the ball (live + waiting)
+  on every wall; in „Pred plesom" (open + waiting) only an admin preview shows it.
 - Waiting picture (Wall.tsx `waiting`/`dark`; `WallScene.setWaiting`, overridden by both scenes): since feedback 2
   (2026-12-08) the flat map for the default wall and `?view=2d` (`wallView` in show.ts: `?view`, else '2d' while
   waiting, also in the first render, so no 3D scene is made for a frame; the waiting effect sets the cycle's view to
@@ -582,7 +615,7 @@ ended: the waiting picture and the ceremony run on the flat map (`?view=3d` keep
   (the form works) but not drawn (`setGuests([])`, so a light sent meanwhile stays hidden); the archive list is
   reloaded for the ceremony. A new map scene in the waiting picture starts on the whole world (`useGlobeScene({ wide
   })` → `new MapScene(…, { wide })`: not one frame of Europe close up, no zoom-out after load, also after the
-  cross-fade from the globe); a map that has shown the evening or a ceremony („Pripraviť znova"; `moved`) eases out to
+  cross-fade from the globe); a map that has shown the evening or a ceremony („Vrátiť do dňa plesu"; `moved`) eases out to
   the world (`follow()`); an empty replay with R keeps it there. Waiting again after a start clears the scene from 3D or
   2D.
 - The ceremony's start (`WallScene.faceStart`, since feedback 2): the map zooms from the whole world to `startBox()`
@@ -592,7 +625,7 @@ ended: the waiting picture and the ceremony run on the flat map (`?view=3d` keep
   It rides the music's opening (3 s) into the first seconds of the intro sentence; the view then stays on the start box
   until the reveal widens it following the cooperation, as in every 2D opening. A reveal that begins during the zoom
   (the silent ceremony starts its timeline at once) does not reset the view: the zoom flies on and `follow()` widens
-  from its end; „Pripraviť znova" mid-zoom stops it where it is (`endFlight`) and eases out. No cross-fade delay and no
+  from its end; „Vrátiť do dňa plesu" mid-zoom stops it where it is (`endFlight`) and eases out. No cross-fade delay and no
   `zoomIn` (`switched` is false). `?view=3d` keeps round 1's globe: it turns from wherever the waiting picture left it
   to `START_VIEW` (lat 38, lng 21 = the constructor's view: Košice in the middle, a little above the centre) in
   `START_TURN_MS` 2.5 s (`GlobeScene.faceStart`, during `holding` / the music's opening; a silent ceremony during its
@@ -608,7 +641,7 @@ ended: the waiting picture and the ceremony run on the flat map (`?view=3d` keep
   every view): the QR panel and a phone's „Pridaj svoje svetlo" button stay away from the waiting picture on until the
   guests' finale (`joinHidden` = `dark` || `ceremonyRunning`; `.wall.waiting` / `.wall.ceremony`: 1 s fade, no pointer
   events, `aria-hidden`, the phone link also out of the tab order, no obstacle for cards or postcards: `joinAway`);
-  „Pripraviť znova" hides them again; a page in phase normal (reload after the start, status closed, a page that never
+  „Vrátiť do dňa plesu" hides them again; a page in phase normal (reload after the start, status closed, a page that never
   saw the waiting picture) shows them as before; the technician's sound hint stays (round 1 hid them only during the
   ceremony). Since feedback round 1, from its start (`holding` included) until its end: no guest lights in the scene
   (useGuests gets no scene: the feed polls, nothing is drawn), the guests' counters (`.stat.guest`, both
@@ -651,7 +684,8 @@ ended: the waiting picture and the ceremony run on the flat map (`?view=3d` keep
   overlap the next sentence; until final review 2 it played), while the intro (it waits for its own length) and late
   music still play (late music fades in over 1 s, only before the reveal ends). No manifest or no decoded clip: silent
   timing.
-- Sound only with `?zvuk=1` (the LED playback PC; other browsers never fetch audio). During the waiting picture the wall
+- Sound on the screen /stena (unless `?zvuk=0`) and with `?zvuk=1` (`wantsSound` in lib/kiosk.ts; other pages never
+  fetch audio). During the waiting picture the wall
   fetches `manifest.json` (`cache: 'no-cache'`) and decodes every clip (ShowAudio: one AudioContext, graph music →
   duck → fade → master, sentences → master; at most `MAX_TRACKS` 2 music tracks crossfaded 3 s). A click or key on
   the wall unlocks a suspended context. The technician's hint in the waiting picture (`.wall-sound-hint`, `soundHint`):
@@ -752,7 +786,8 @@ ended: the waiting picture and the ceremony run on the flat map (`?view=3d` keep
   `follow()`'s flight branch and `MapScene.originPoints` have no automated test (headless probes only); on a phone the
   Košice exclusion can push a postcard down to scale 0.6 for the whole opening. From final review 2 (2026-12-09): a
   silent ceremony takes the archive as decoded when the waiting began (only the sound path reloads it at the start);
-  in „Pred plesom" the red rehearsal line shows beside the disabled „Pripraviť znova" during the 6 s settle.
+  in „Pred plesom" the red rehearsal line shows beside the disabled „Pripraviť znova" during the 6 s settle (gone
+  with the rehearsal states, 2026-12-09 evening).
 
 ## The wall (/) – behaviour as built
 
@@ -1123,24 +1158,30 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   production: silent for the user, with sound in the user's Chrome (section „Open questions"). It showed the music
   fading early without guest lights: fixed with `finaleSeconds` (the music keeps the finale's 7.82 s). 43d1db9
   (web only) uploaded by the user and verified the same day (the „Production" bullet in „Open questions").
+  That evening the user planned the first full night test and rejected two parts of the machine: no admin login on
+  the PC that plays the screen at the Hilton (the big screen opens srdcom.tuke.sk and waits for the signal from the
+  phone) and no rehearsal states (tests run as the real night at an hour when nobody registers). Rebuilt as the day
+  of the ball and the screen /stena (section „The ball night as a state machine"; spec and plan
+  `2026-12-09-den-plesu`, branch `den-plesu`, tag `pred-dnom-plesu` = cdb84d4 = before): eed71f3, b2ede9f.
 
 ## Open questions / next
 
-- Night state machine (section above): deployed 2026-12-09 (web + API 79a851d; the web is 43d1db9 since that
-  afternoon, the „Production" bullet below); the cheat sheet „Stavy plesu TUKE" republished (its footer names
-  79a851d; source .data/stavy-plesu.html). First steps on production 2026-12-09: „Skúška otvorenia" and
-  „Pripraviť znova" (the user's own tries, then Claude's in the user's Chrome at the user's request; the next
-  bullet); the start, close, back, reopen and off not yet (each shows to guests). Organisers: no step closes the
-  confirmations while staying „Pred plesom" (only „Vypnúť" does, and then guests see the teaser); add one if they
-  want the confirmations closed some days before the ball.
-- Ceremonial opening: deployed 2026-12-09 (web + API 2dc62ca, the „Production" bullet below). Since the night state
-  machine the waiting picture belongs to „Pred plesom" (visitors get only /onboarding; the waiting picture shows only in
-  the admin preview) and „Ples práve začína" opens the ball and the show in one step. The LED PC setup (README
-  „Slávnostné otvorenie s hudbou a komentárom", „PC pri LED stene") and a full rehearsal in the admin preview
-  (`/?nahlad=1&zvuk=1`, with the hall's PA: levels of music vs. sentences) are still to do, on the LED PC in the Chrome
-  profile of the night: in a fresh profile the first archive postcard stalls the picture once for ~0.5 s (the GPU
-  compiles its shaders; measured headless 144 + 350 ms, ~0.09 s with a warm profile); after the rehearsal „Pripraviť
-  znova". If archive photos change before the ball, rebuild the audio (a changed caption silences its photo).
+- Night state machine (section above): the first machine deployed 2026-12-09 (web + API 79a851d; the web 43d1db9
+  since that afternoon, the „Production" bullet below); its „Skúška otvorenia" / „Pripraviť znova" ran there that
+  day. The rebuilt night (Deň plesu, /stena, no rehearsal states; branch `den-plesu`) needs both zips (no migration),
+  uploaded while nobody has /admin open (an old admin tab's steps get 400 and change nothing). Then the user's night
+  test (README „Test celej noci", the cheat sheet): /stena on the TV, one click, Začať deň plesu → Spustiť slávnostné
+  otvorenie → Ples prebieha by itself → Ukončiť ples → Vrátiť pred ples; a light and a photo from a phone; afterwards
+  „Zmazať všetky svetlá" and the test photos in /admin, the attendance kept. Organisers: no step closes the
+  confirmations while staying „Pred plesom" (the old „Vypnúť" is gone); add one if they want the confirmations
+  closed some days before the ball.
+- Ceremonial opening: deployed 2026-12-09 (web + API 2dc62ca, the „Production" bullet below). Since the rebuilt night
+  the waiting picture belongs to „Deň plesu" and „Spustiť slávnostné otvorenie" starts the show. The screen's PC
+  (README „Plátno na plese (PC pri plátne, bez prihlásenia)") and a night test with the hall's PA (levels of music vs.
+  sentences; „Vrátiť do dňa plesu" brings the waiting picture back and the next start speaks everything again) are
+  still to do, on the PC of the night in its Chrome profile: in a fresh profile the first archive postcard stalls the
+  picture once for ~0.5 s (the GPU compiles its shaders; measured headless 144 + 350 ms, ~0.09 s with a warm
+  profile). If archive photos change before the ball, rebuild the audio (a changed caption silences its photo).
   First whole ceremony with sound on production 2026-12-09 (the user's Chrome, a wall tab `/?nahlad=1&zvuk=1` kept in
   front, „Skúška otvorenia" pressed in the admin tab): the music 1.5 s after the click, the intro 3 s later, the 38
   clips each once, the last sentence ended 350.3 s after the music started (as in v3/v4), the QR back at 353.9 s;
@@ -1150,9 +1191,9 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   wall's sound was still locked at the start (no click on the wall page; a click after the start adds nothing, Wall.tsx
   reads `unlocked()` once at the start) or because the wall was a background tab beside the admin (no poll while
   hidden; a wall that missed the waiting picture plays the normal opening, silent). Test on one PC with the wall in a
-  window of its own. README „PC pri LED stene" step 1 now starts the kiosk on the preview (it said `/?zvuk=1`, which
-  shows the attendance form before the ball, and a kiosk cannot type an address): log in first in a normal window of
-  the same profile (the admin cookie has Max-Age 12 h and survives a restart). The rehearsal also showed that with no
+  window of its own. README „PC pri LED stene" step 1 then started the kiosk on the preview (it had said `/?zvuk=1`,
+  which shows the attendance form before the ball, and a kiosk cannot type an address), logged in; that evening the
+  rebuilt night replaced it with /stena and no login (README „Plátno na plese"). The rehearsal also showed that with no
   guest lights the music faded right at the ceremony's end (353.96 s after the music started; v4 with guests
   361.76 s), cutting its final chord (≈ 361.0 s), and at the ball's start there will usually be no lights yet. Fixed
   the same day: with the music the finale lasts its 7.82 s also when nobody flies in (`finaleSeconds` in show.ts,
@@ -1357,9 +1398,8 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
 - Organisers: 3D globe or 2D map for the wall (compare on /porovnanie), what „kde si bol/a" means for guests, guest light
   colour (gold since 2026-10-20, one constant + `--warm`), milestones wording, confirmation of the Erasmus list by the
   international office (OZVaM).
-- On site: LED wall resolution and playback PC test (dedicated GPU, Chrome fullscreen `/?k=CODE`, before „Ples
-  prebieha" `/?nahlad=1&k=CODE` after logging in, the wall is a kiosk
-  anyway), rehearsal. Scan the wall's emblem QR from the hall with several phones (iPhone and Android; it is light on
+- On site: LED wall resolution and playback PC test (dedicated GPU, Chrome F11 on `/stena` (`/stena?k=CODE` with an
+  access code), one click for the sound, no login), the night test with the hall's PA. Scan the wall's emblem QR from the hall with several phones (iPhone and Android; it is light on
   dark like the old plain one); if it reads badly, open the wall with `?qr=plain`. A `?k=CODE` wall shows the plain
   code unless an emblem was generated for that address (qr/zdroj/wall_emblem.py).
 - Invitations (printer): final plates qr-erb + qr-erb-negativ (the user, 2026-11-03; qr/final). Scan a test print
