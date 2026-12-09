@@ -12,7 +12,7 @@ import { Starfield } from '../components/Starfield.tsx';
 import { ApiError, api } from '../lib/api.ts';
 import { store } from '../lib/device.ts';
 import { useEventVersion } from '../lib/gate.ts';
-import { Link, useVenue } from '../lib/router.tsx';
+import { useVenue } from '../lib/router.tsx';
 import './join.css';
 import './onboarding.css';
 
@@ -101,7 +101,8 @@ export default function Onboarding() {
     }
   };
 
-  const open = event?.status === 'open' || event?.status === 'live';
+  // only before the ball (the API agrees); from the start main.tsx sends /onboarding on to /zapoj-sa
+  const open = event?.status === 'open';
   // the basics stay until the ball is over (also while the event cannot be loaded: they are fixed texts)
   const showInfo = venue.onboarding && event?.status !== 'closed';
   const names = glue(confirmed.join(', '));
@@ -190,9 +191,6 @@ export default function Onboarding() {
         </form>
       )}
 
-      {event?.status === 'live' && (
-        <p className="join-foot"><Link href="/zapoj-sa">Ples práve prebieha: pridaj aj svoje svetlo →</Link></p>
-      )}
     </main>
     </>
   );

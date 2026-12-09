@@ -2,6 +2,7 @@ import { StrictMode, Suspense, lazy, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { venueOfPath } from '@ples/shared/constants';
 import { GateContext, pageAllowed, useGate, usePreview } from './lib/gate.ts';
+import { redirectOf } from './lib/redirect.ts';
 import { kioskMode, navigate, usePathname } from './lib/router.tsx';
 import { pageOf, venueHref } from './lib/venue.ts';
 import { FeedbackButton } from './components/FeedbackButton.tsx';
@@ -48,16 +49,18 @@ function App() {
   const kiosk = kioskMode(page);
   useEffect(() => { document.title = `Rozsvieťme mapu sveta · ${venue.name}`; }, [venue.name]);
 
-  // Which pages are open depends on the operator's switch in /admin (the event status): before the ball only the
-  // onboarding (the QR code on the invitations leads there, and so does the bare address), the rest shows a teaser.
-  // The admin sees the same, unless this tab runs the admin's preview (from /admin).
+  // Which pages are open depends on the operator's switch in /admin (the night machine, gateOf): before the ball only
+  // the onboarding (the QR code on the invitations and the programmes leads there, and so does the bare address), the
+  // rest shows a teaser; from the start of the ball the onboarding sends the guest on to the form (redirectOf). The
+  // admin sees the same, unless this tab runs the admin's preview (from /admin).
   const allowed = page === '/admin' || (gate !== null && pageAllowed(gate, page, venue, preview));
-  const toOnboarding = gate !== null && !allowed && page === '/' && gate.state === 'onboarding' && venue.onboarding;
-  useEffect(() => { if (toOnboarding) navigate(venueHref('/onboarding'), { replace: true }); }, [toOnboarding]);
+  const redirect = gate === null ? null : redirectOf({ state: gate.state, page, onboarding: venue.onboarding, allowed });
+  // the form keeps the query (an access code ?k=…)
+  useEffect(() => { if (redirect) navigate(venueHref(redirect === '/zapoj-sa' ? redirect + location.search : redirect), { replace: true }); }, [redirect]);
 
   // an address that is no page (a typo, a guess) gets the teaser with its hint too, never a bare error
   const known = Boolean(ROUTES[page]);
-  const Page = allowed && known ? ROUTES[page]! : null;
+  const Page = allowed && known && !redirect ? ROUTES[page]! : null;
   // a page the guests cannot open yet, shown by the preview: say so (not on the kiosk wall, the LED screen stays clean)
   const previewing = Boolean(Page && gate?.admin && preview && gate.state !== 'open' && page !== '/admin' && !kiosk);
   return (
@@ -65,7 +68,7 @@ function App() {
       <Suspense fallback={<Waiting />}>
         {/* keyed by venue: a page never carries one venue's data over to the other */}
         {Page ? <Page key={venue.key} />
-          : gate === null || toOnboarding ? <Waiting />
+          : gate === null || redirect ? <Waiting />
           : <Teaser venue={venue} state={gate.state} lost={!known} />}
       </Suspense>
       {REVIEW && Page && gate?.admin && !kiosk && page !== '/admin' && page !== '/onboarding' && <FeedbackButton page={pathname.replace(/\/+$/, '') || '/'} />}
