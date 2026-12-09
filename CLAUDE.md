@@ -7,7 +7,9 @@ live, with a photo if they like (in a place they lit, or at the ball), which fli
 After the ball the wall moves permanently to the student lobby (vestibul): `/vestibul` is the same app on a database of its
 own, running beside the ball (built 2026-10-27, see „Venues"; switched off for now). Before the ball the site shows only
 /onboarding (guests confirm their attendance; the QR on the invitations) and a teaser elsewhere; the admin switches the
-ball on in /admin. The wall alternates the 2D map and the 3D globe (see „Before the ball" and „The wall").
+ball on in /admin and, as the ball begins, starts the ceremonial opening with music and narration („Ples práve
+začína"; see „Ceremonial opening"). The wall alternates the 2D map and the 3D globe (see „Before the ball" and
+„The wall").
 
 - **Production = TUKE hosting** (Plesk for Windows on msweb.tuke.sk, live since 2026-10-20):
   web https://srdcom.tuke.sk, API https://api.srdcom.tuke.sk/app.js/api (health with the deployed commit:
@@ -169,7 +171,7 @@ iisnode.yml or App_Data\.env change (otherwise Plesk → Node.js → Restart App
 `--venue vestibul`, each venue has its own copy), then also redeploy the API (it carries the snapshot).
 **Migration 0006 first** (since the ceremonial opening): `db:migrate` must have applied 0006_show.sql on a database
 before `db:seed` runs on it (the seed's MERGE names `show_state`, so it fails without the column) and before the new
-web/API are used against it (the admin card's PATCH of `show` needs it).
+web/API are used against it (the admin card's PATCH of `show` needs it). Both TUKE databases have it since 2026-12-09.
 Backups: before the 2026-11-04 upload the user downloaded the running sites from Plesk into `deploy/backups`
 (git-ignored, native PC): `backup-411_http.zip` (httpdocs incl. Plesk's web.config) and `backup-411-api.zip` (the API
 site incl. App_Data with the production **`.env`** and iisnode logs), both acc353b. A rollback = upload a backup zip the
@@ -463,8 +465,8 @@ The user (2026-12-08, after the organisers asked for music and spoken info): one
 ball, with epic music and one spoken sentence per milestone and per archive photo, each played exactly once; the rest of
 the evening stays silent (a band plays in the hall). Before it the hall sees a calm waiting picture. Everything audible
 is generated in advance and served as static files from the TUKE web server (the user: no dependence on ElevenLabs at
-the ball). Merged into main on 2026-12-09 after a second whole-branch review (tag `pred-otvorenim` = before; the
-deployment in „Open questions / next").
+the ball). Merged into main and deployed on 2026-12-09 after a second whole-branch review (tag `pred-otvorenim` =
+before; production in „Open questions / next").
 Feedback round 1 (2026-12-08, the user watched a recording of the ceremony): the 3D globe faced „somewhere over the
 Pacific the whole time", no QR code or guests' lights during the ceremony, open with a few general sentences about TUKE
 before the years. Built as below; then the texts were rewritten with an intro and approved by the user and recorded
@@ -1031,15 +1033,14 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   settle and its rehearsal line, /live dropped on the PATCH, only planned clips speak, no place cards during the
   ceremony, „Zvuk: načítava sa…"); a scoped re-review found nothing new. Checked on the dev server with headless
   Chrome (the card, real double-clicks, a silent ceremony) and api-smoke (142 / 138). Merged into main (fast-forward,
-  tag `pred-otvorenim`).
+  tag `pred-otvorenim`). With the user's OK migration 0006 then ran on both TUKE databases (counts unchanged; the
+  ball's event `waiting`, the lobby's `off`) and the user uploaded 2dc62ca: verified on production, the sound also in
+  a real Chrome (section „Open questions").
 
 ## Open questions / next
 
-- Ceremonial opening (merged into main 2026-12-09, not deployed yet): before the upload migration 0006 on both
-  TUKE databases with the user's OK (`npm run db:migrate -- --env .env.tuke`, and `--venue vestibul`; read-only counts
-  before/after unchanged; the ball's event becomes `waiting`, the lobby's `off`), then `npm run build:tuke`, the user
-  uploads both zips; check health + /build.txt, `/audio/otvaranie/manifest.json` 200 and an MP3 200 as `audio/mpeg`
-  from srdcom.tuke.sk, the ball's event `show: 'waiting'`, the lobby's `'off'`. Note: with the ball „Ples prebieha"
+- Ceremonial opening: deployed 2026-12-09 (web + API 2dc62ca, the „Production" bullet below). Note: with the ball
+  „Ples prebieha"
   and `waiting`, visitors see only the dark world map with Košice, and /admin has no button that turns the show off: if
   that is not wanted before the night, set „Pred plesom" (visitors get only /onboarding; the waiting picture shows only
   in the admin preview) or, once it has started, „Pripraviť znova" puts it back to waiting. The LED PC setup (README
@@ -1080,7 +1081,22 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   clips each once, the last sentence ended at 350.27 s; the QR and the guests' counter fade in at 353.9–354.7 s with
   the guests' finale; the fade ramp at 361.76 s (as in v3). (The first take stopped at +305 s: the recorder sent its
   whole growing camera log in one message once a minute and the connection closed; the wall ran smoothly.)
-- Production: web + API b96d03d since 2026-12-08 (archive photos; merged to main, tag `pred-archivom` = 2b0220e =
+- Production: web + API 2dc62ca since 2026-12-09 (the ceremonial opening; tag `pred-otvorenim` = 2c9c3d9 = before;
+  it carries 8a8da52 too). Before the upload, with the user's OK, migration 0006 ran on both TUKE databases:
+  read-only counts before/after identical (ball: 7 attendances, 33 archive photos, 0 lights/photos/feedback; lobby
+  empty), the ball's event `waiting`, the lobby's `off`; the old API b96d03d answered normally on the migrated
+  databases (checked right after the migration). Verified after the upload: health and /build.txt 2dc62ca with both
+  databases up; the event and /live carry `show: 'waiting'`, `showStartedAt: null`; gate `onboarding`, the lobby
+  `off`; CORS, preflight 204 and /admin/me 401 in both venues; index.html, its assets and the Wall, Admin and show
+  chunks byte-identical to the build; `/audio/otvaranie/manifest.json` 200 `application/json` and all 39 MP3s 200
+  `audio/mpeg`, byte-identical (10.2 MB); the 26 photos of the public /archive match the manifest's ids and captions
+  (no photo silent). In the user's Chrome (the user's admin login): /admin shows the card „Slávnostné otvorenie" with
+  the waiting hint and „Ples práve začína"; `/?nahlad=1` the waiting picture (the dark world map, only Košice lit, no
+  QR, counters hidden, no console errors); `/?nahlad=1&zvuk=1` fetched the manifest and the 39 MP3s (all 200) and
+  showed „Zvuk: klikni na stenu", and after one click on the wall no hint (sound unlocked, every file decoded: the
+  first real test of that hint); the tab was closed before anything could play. State: „Pred plesom", photos „Hneď
+  na stenu", show `waiting`, the lobby „Vypnutý".
+- Before: web + API b96d03d since 2026-12-08 (archive photos; merged to main, tag `pred-archivom` = 2b0220e =
   before). With the user's OK migration 0005 ran on both TUKE databases; read-only counts before/after identical
   (ball: 6 attendances, 0 lights/photos/feedback, 111 audit rows, „Pred plesom" + photos auto; lobby: empty, draft,
   5 audit rows), archive_photos empty, archive_on 1 in both. The old API 8790f46 ran on the migrated databases until
@@ -1100,7 +1116,7 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   caption „… dnes – 75 rokov od založenia“; swap it for an official 75th visual if TUKE makes one): 27 visible in
   20 years (+162 s; the dataset's latest `since` is 2027, so the timeline reaches 2027 even in 2026). Too small in Haló TU (ask TUKE for
   originals): NASA astronaut D. Metcalf-Lindenburger at LF (Oct 2017), Ivan Bella (2018), President Schuster at SvF
-  (18. 4. 2023). 8a8da52 (web only, not yet uploaded): the 2D camera no longer eases out to the world while the wall
+  (18. 4. 2023). 8a8da52 (web only, never uploaded on its own; in 2dc62ca): the 2D camera no longer eases out to the world while the wall
   waits for its data and the archive, so the first opening no longer jumps back in to Košice. Videos of the opening:
   record with the page clock slowed (scratchpad record_slow.mjs: performance.now/rAF/timers scaled, CDP
   Animation.setPlaybackRate) and speed the frames up again; in real time the screencast drops to 7–20 fps.
@@ -1166,7 +1182,8 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   capital), no failed request). Before it: web 5ddcd1f (unknown addresses → 302 → /index.html → the centred teaser),
   068c935 (the kiosk wall), API 62362ab.
 - Real data since 2026-11-27: the invitations went out and guests confirm attendance on production (2026-12-08: 6
-  confirmations, all with a companion = 12 persons, from 6 devices and addresses, no duplicates, diacritics fine).
+  confirmations, all with a companion = 12 persons, from 6 devices and addresses, no duplicates, diacritics fine;
+  2026-12-09: 7).
   Never delete or purge attendees without the user's explicit OK. Status then: „Pred plesom" (since 2026-11-16 20:25
   CET, after a live/open toggle), photos „Hneď na stenu", no lights, no photos; the lobby „Vypnutý" and empty.
 - Ball status (2026-11-16 evening): „Pred plesom", database empty (until the first confirmations on 2026-11-27),
