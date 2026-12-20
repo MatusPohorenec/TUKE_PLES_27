@@ -14,8 +14,9 @@ as a state machine" and „Ceremonial opening"). The wall alternates the 2D map 
 and „The wall").
 
 - **Production = TUKE hosting** (Plesk for Windows on msweb.tuke.sk, live since 2026-10-20):
-  web https://srdcom.tuke.sk, API https://api.srdcom.tuke.sk/app.js/api (health with the deployed commit:
-  https://api.srdcom.tuke.sk/app.js/api/health), database Microsoft SQL Server 2022 on portal.msweb.tuke.sk (same machine).
+  web https://srdcom.tuke.sk, API https://api.srdcom.tuke.sk/app.js?/api (health with the deployed commit:
+  https://api.srdcom.tuke.sk/app.js?/api/health; the API path in the query string since 2026-12-20), database
+  Microsoft SQL Server 2022 on portal.msweb.tuke.sk (same machine).
 - Git: `main` is the TUKE version (branch `mssql-tuke` merged 2026-10-20). Tags: `pred-mssql` = last Vercel/Postgres version,
   `pred-node18` = the Node 22 dependency set, `pred-casovou-osou` = the wall before the timeline opening,
   `pred-vestibulom` = the last single-database version (ff62be7), `pred-fotkami` = before the guests' photos (0ba788c),
@@ -34,7 +35,7 @@ and „The wall").
 - Talk to the user in Slovak. UI texts are Slovak. Code, comments and commit messages are English.
 - Flow: implement → `npm run typecheck` → verify locally (dev server + local SQL Server, browser pane, `tools/api-smoke.mjs`)
   → commit → push → `npm run build:tuke` → the user uploads the zip(s) in Plesk → check that
-  https://api.srdcom.tuke.sk/app.js/api/health (API) and https://srdcom.tuke.sk/build.txt (web) show the new commit →
+  https://api.srdcom.tuke.sk/app.js?/api/health (API) and https://srdcom.tuke.sk/build.txt (web) show the new commit →
   verify on production → short report. **A push deploys nothing**; only the zips the user uploads do.
 - Push over HTTPS without prompts: `GCM_INTERACTIVE=never GIT_TERMINAL_PROMPT=0 git push`.
 - Before big changes tag the current state (see the tags above).
@@ -85,7 +86,7 @@ apps/web         Vite + React 19 + TypeScript; globe = globe.gl 2.46 + three r18
                    form's sent cards: on the day of the ball and during the opening „po slávnostnom otvorení"; tested)
 apps/api         Hono 4 REST API under /api (routes: gate, globe, events, photos, gazetteer, admin, feedback), the same routes again
                  under /api/vestibul on the lobby's database; server.ts = the one entry (local port 8787, or the iisnode
-                 named pipe in PORT; loads App_Data/.env under iisnode; strips a leading /app.js); app.ts (CORS by
+                 named pipe in PORT; loads App_Data/.env under iisnode; routes /app.js?/<path>); app.ts (CORS by
                  WEB_ORIGIN, routes per venue, health); snapshot.ts = bundled dataset fallback when the DB is down;
                  lib/http.ts (CACHE headers, shared() = per-process cache of live and summary, 2 s), lib/security.ts
                  (HMACs, client IP = last X-Forwarded-For entry, admin cookie Path=/ SameSite=Strict), lib/venue.ts
@@ -189,7 +190,7 @@ name=ples-mssql` (Docker PC) or `Get-Service MSSQLSERVER` (native PC); `git refl
 **Deploy** (README „Nasadenie na TUKE" has the user's steps): `npm run build:tuke`, then the user uploads in Plesk File
 Manager and extracts with overwrite: `deploy/srdcom-web.zip` → `httpdocs` of srdcom.tuke.sk, `deploy/srdcom-api.zip` →
 root of api.srdcom.tuke.sk (folder `/api.srdcom.tuke.sk`). iisnode restarts the API by itself when app.js, api.mjs,
-iisnode.yml or App_Data\.env change (otherwise Plesk → Node.js → Restart App). Check the commit on /app.js/api/health and
+iisnode.yml or App_Data\.env change (otherwise Plesk → Node.js → Restart App). Check the commit on /app.js?/api/health and
 /build.txt. Data changes: `npm run db:seed -- --env .env.tuke` (with OK; once the lobby's database exists also with
 `--venue vestibul`, each venue has its own copy), then also redeploy the API (it carries the snapshot).
 **Migration 0006 first** (since the ceremonial opening): `db:migrate` must have applied 0006_show.sql on a database
@@ -212,12 +213,20 @@ removes only deploy/web, deploy/api and the two zips, so a new download into dep
   SESSION_SECRET – else generated into `app_settings`; MSSQL_VESTIBUL_DATABASE (+ _USER/_PASSWORD) once the lobby's
   database exists) and the iisnode logs (`App_Data\iisnode`). IIS never serves App_Data.
 - Plesk Node.js settings of api.srdcom.tuke.sk: Application Root = Document Root = /api.srdcom.tuke.sk, startup file app.js,
-  mode production. Never click NPM install or Auto-configure.
+  mode production. Never click NPM install or Auto-configure. Plesk Obsidian 18.0.83 (December 2026): the Node.js
+  Toolkit page now shows Application Type „Server-side (Vanilla Node.js)", Run script and Auto-configure. The site's
+  web.config holds only httpErrors (Plesk's error pages), tracing and the ASP.NET temp folder: the iisnode handler
+  (`plesk-handler-iisnode`) and Plesk's URL Rewrite rules live in the server's own IIS configuration.
 - Logs and certificates (checked 2026-12-08 in Plesk, read only; the user's Plesk login also shows 50+ other production
   apps: open only srdcom.tuke.sk = Plesk domain id 165 and api.srdcom.tuke.sk = id 166). iisnode logs: File Manager of
   id 166, `currentDir=/api.srdcom.tuke.sk/App_Data/iisnode`; a file's text comes from
   `/smb/file-manager/code-editor/domainId/166/?currentDir=…&file=…` (JSON, return only its `content`: the Chrome
-  extension blocks output with query strings; close the editor with Cancel). Each start of Node (after the idle site's
+  extension blocks output with query strings; close the editor with Cancel), or as raw text from
+  `/smb/file-manager/download/domainId/165?currentDir=…&file=…` (fetch it in the Plesk tab, return only what is needed).
+  IIS's detailed errors (module, notification, handler, physical path) come back for requests through Plesk's site
+  preview `http://147.232.16.54/plesk-site-preview/api.srdcom.tuke.sk/<path>` (the dashboard's Preview button: a local
+  request, plain HTTP without the SSL redirect): the way to see why IIS answers 404 (2026-12-20).
+  Each start of Node (after the idle site's
   process was stopped; 11 starts on 2026-12-07/08) writes a stdout/stderr pair; with iisnode's defaults (20 files,
   1 MB in all) the logs reached back about a day. A normal start: stdout `[api] listening on \\.\pipe\… (iisnode
   0.2.21, node v18.20.6)`, stderr `DEP0005 Buffer() is deprecated` (not from api.mjs, which never calls Buffer()). No
@@ -229,9 +238,9 @@ removes only deploy/web, deploy/api and the two zips, so a new download into dep
   `400 POST /api/events/ples-2027/attendees invalid_input(companion:too_small) 8ms` (no address, device, name, body or
   query; the field comes from ApiFailure.detail, set by readJson); an unexpected error's stack at most once a minute
   per message; iisnode.yml keeps 1000 files and 10 MB in all (about six weeks at 22 files a day).
-  Certificates: Let's Encrypt for both sites (SSL It!), valid to 2027-01-18 (5 days before the ball), „Will be
-  automatically renewed"; check after ~2026-12-20 that the dates moved (`openssl s_client … | openssl x509 -noout
-  -dates`). www.srdcom.tuke.sk resolves but has no certificate (not used anywhere).
+  Certificates: Let's Encrypt for both sites (SSL It!), renewed automatically on 2026-12-19 (web 07:46, API 12:47
+  UTC), valid to 2027-03-19 (`openssl s_client … | openssl x509 -noout -dates`); the API's certificate now also names
+  www.api.srdcom.tuke.sk. www.srdcom.tuke.sk resolves but has no certificate (not used anywhere).
 
 **Server constraints and how the app works around them** (all verified 2026-10-20)
 - **web.config of both sites is generated by Plesk and a deploy never changes it** (TUKE rule). Hence route folders on the
@@ -241,9 +250,18 @@ removes only deploy/web, deploy/api and the two zips, so a new download into dep
   kysely 0.27.6, tedious 19, @hono/node-server 1.19 (by their engines), esbuild target node18, no Node 20+ APIs (no
   process.loadEnvFile). Test bundle changes with the Node 18 binary. If TUKE upgrades to 22/24, the tag `pred-node18` has
   the newer set.
-- **No rewrite to app.js**: Plesk maps only the iisnode handler for app.js, so `/api/*` is a static 404, but IIS hands
-  `/app.js/<path>` to iisnode (path info). The web calls `https://api.srdcom.tuke.sk/app.js/api` (build:tuke default) and
-  server.ts strips `/app.js`; plain `/api/…` would work too if a rewrite were ever added. `/` and `/api/…` give Plesk's 404.
+- **No rewrite to app.js, and no path info since Plesk 18.0.81 Update 5**: Plesk maps only the iisnode handler for
+  app.js, so `/api/*` is a static 404. Until December 2026 IIS handed `/app.js/<path>` to iisnode (path info) and the
+  web called `https://api.srdcom.tuke.sk/app.js/api`. Plesk Obsidian 18.0.81 Update 5 (change log: „IIS no longer
+  directly serves files from the document root of a website with a Node.js application") brought a URL Rewrite rule
+  that answers 404 at BeginRequest to every URL that maps to a file of the site except `/app.js` exactly: `/app.js/api/…`,
+  `/build.txt`, `/tuke_cooperation.json` all 404, while `/`, `/app.js` and `/app.js?<anything>` reach Node. It took
+  effect when Plesk regenerated the site's IIS configuration (server on 18.0.83; between 2026-12-17 09:06 and
+  2026-12-20 09:52 UTC) and took the whole API down (History 2026-12-20). Since e31fb4c the web calls
+  `https://api.srdcom.tuke.sk/app.js?/api` (build:tuke default) and server.ts routes the path in the query string
+  (`/app.js?/api/gate` → `/api/gate`; `/app.js/<path>` is still accepted, e.g. locally); plain `/api/…` would work too
+  if a rewrite were ever added. Every API URL of the web is base + path (+ its own `?query`), which keeps working with
+  the `?` in the base; `new URL(base)` + searchParams would not (api.ts never does that).
 - **Plesk custom error pages replace the body of every API error** (iisnode does not set fTrySkipCustomErrors); status and
   headers (CORS, nosniff) survive, so apps/web/src/lib/api.ts shows Slovak fallback messages by status and route.
   `existingResponse="PassThrough"` on the API site would keep the JSON bodies (admin change, optional).
@@ -283,7 +301,7 @@ removes only deploy/web, deploy/api and the two zips, so a new download into dep
   registers no CORS middleware: no Access-Control-Allow-Origin on any response, preflights 404 (carrying `nosniff`, so
   from Node), and the web shows no data in either venue. Without ADMIN_PASSWORD /admin/me returns 503 in both venues
   („Administrácia nie je zapnutá"). After any edit check health, a GET with `Origin: https://srdcom.tuke.sk` (header
-  present), an OPTIONS preflight (204) and /app.js/api/admin/me (401).
+  present), an OPTIONS preflight (204) and /app.js?/api/admin/me (401).
 
 ## Venues: the ball and the student lobby (built 2026-10-27)
 
@@ -1240,6 +1258,21 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   start (no gesture on the page), the same flow with a click played everything; hence the USB launcher (section „The
   ball night", branch `platno-spustac`, merged into main as f9b55bb). The user uploaded both zips of f9b55bb (with it
   the rebuilt night, which had not been on production yet): verified (the „Production" bullet in „Open questions").
+- 2026-12-20 (Docker PC): the user found the production onboarding showing „Server je nedostupný" and the console
+  reporting a missing Access-Control-Allow-Origin on /app.js/api/gate and the event. Every URL of api.srdcom.tuke.sk
+  answered Plesk's 404 page (12 579 B, no nosniff, so not from Node), its static files included; the web was fine. In
+  Plesk (the user's Chrome, read only): the files of f9b55bb in place, hosting settings unchanged (document root
+  /api.srdcom.tuke.sk, SSL + redirect), IIS settings without IP restrictions, Node.js „Running", iisnode logs with
+  normal starts until 09:50 UTC that day. Plesk's site preview (a local request: IIS shows detailed errors) named the
+  cause, 404.0 from RewriteModule at BeginRequest for /app.js/api/health and for existing files, and the Plesk change
+  log the rule (18.0.81 Update 5, section „Production"). The logs also showed the server's maintenance of 2026-12-17
+  (08:41 UTC SQL Server „script upgrade mode", 09:06 UTC no connection: ~25 min of 500s, then fine); the last logged
+  /app.js/api request is from then, so the outage began between 2026-12-17 09:06 and 2026-12-20 09:52 UTC (most
+  likely with the certificate renewal of 2026-12-19, when Plesk rewrites the site's configuration; not proven).
+  Guests could not confirm attendance meanwhile. Fixed in e31fb4c without a server change (the API path in the query
+  string): api-smoke 166/166 locally through /app.js?/api and /app.js/api on the dev API and on the bundle (Node 24,
+  no Node 18 on this PC), the web built with that base in the pane (gate, event, preflight 204, attendance 201). The
+  user uploaded both zips the same day: verified (section „Open questions").
 
 ## Open questions / next
 
@@ -1309,7 +1342,16 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   clips each once, the last sentence ended at 350.27 s; the QR and the guests' counter fade in at 353.9–354.7 s with
   the guests' finale; the fade ramp at 361.76 s (as in v3). (The first take stopped at +305 s: the recorder sent its
   whole growing camera log in one message once a minute and the connection closed; the wall ran smoothly.)
-- Production: web + API f9b55bb since 2026-12-09 evening (the user uploaded both zips, built on the Docker PC): the
+- Production: web + API e31fb4c since 2026-12-20 (the API through `/app.js?/api`, section „Production"; built on the
+  Docker PC; no migration). Verified after the upload: /build.txt and health e31fb4c with both databases up; /gate,
+  /vestibul/gate, the event (`night: before`, show waiting, photos auto, archive on) and /archive (26 photos) 200 with
+  CORS and nosniff; a thumbnail 200 `public, max-age=604800, immutable`; /photos and /live 200; the preflight for
+  attendees 204; /admin/me 401 in both venues; the old /app.js/api/health still 404 (Plesk). In Chrome the production
+  onboarding loaded index-DT6oyGy4.js and asked /app.js?/api/gate and the event (200), no console errors (form not
+  sent). Open: the confirmations lost in the outage (/admin shows the last one before it; tell the organisers);
+  browsers that cached the old index.html (no Cache-Control: heuristic, ~10 % of its age) keep the old bundle until
+  they revalidate; this bundle was not run on Node 18 (the change is a string slice).
+- Before: web + API f9b55bb since 2026-12-09 evening (the user uploaded both zips, built on the Docker PC): the
   rebuilt night (Deň plesu, /stena, no rehearsal states; cdb84d4..c939e0a) and the device id without
   `crypto.randomUUID` (5d77292); no migration. Verified after the upload (read-only): /build.txt and health f9b55bb
   with both databases up; the ball's event `night: before` (open, show waiting, photos auto, archive on, 26 archive
@@ -1449,7 +1491,7 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   advice for the ball is „Po schválení"). Older notes: the production light test (10:48–10:51 UTC) ran while the ball was „Pred plesom" (lights from the admin
   session only); at the b643def check the ball was „Ples prebieha" (live: visitors see every page and may send lights),
   switched in /admin after the test. Before the ball it must be „Pred plesom" again (the user's call). Check the status
-  in /admin (or /app.js/api/gate) before assuming it. The lobby is „Vypnutý" (gate `off`). On 2026-11-03 after the
+  in /admin (or /app.js?/api/gate) before assuming it. The lobby is „Vypnutý" (gate `off`). On 2026-11-03 after the
   user's phone test: „Pred plesom", photos „Hneď na stenu" (auto; the default and the advice for the ball is
   „Po schválení").
 - 2026-11-03, at the user's request: every guest light and photo of the ball deleted on the TUKE database (a script with
@@ -1481,7 +1523,7 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
 - TUKE IT (optional): Node.js 22/24 LTS instead of 18 (then restore the newer dependencies from tag `pred-node18`);
   `existingResponse="PassThrough"` on the API site; a rewrite of all URLs to app.js would allow plain /api.
 - The architecture document (v0.2) still says env.config / web.config, /api and Node 22: refresh it to App_Data\.env,
-  iisnode.yml, /app.js/api, Node 18 and the two venues/databases (Artifact read by its URL, edit the saved file, publish
+  iisnode.yml, /app.js?/api, Node 18 and the two venues/databases (Artifact read by its URL, edit the saved file, publish
   with `url` set).
 - Organisers: 3D globe or 2D map for the wall (compare on /porovnanie), what „kde si bol/a" means for guests, guest light
   colour (gold since 2026-10-20, one constant + `--warm`), milestones wording, confirmation of the Erasmus list by the
