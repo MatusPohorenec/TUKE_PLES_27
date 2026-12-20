@@ -1,0 +1,161 @@
+# Uptime check of the production site (TUKE ball 2027): https://srdcom.tuke.sk + https://api.srdcom.tuke.sk
+#
+# Why: between 2026-12-17 and 2026-12-20 a Plesk update on the TUKE server made IIS answer 404 to every
+# /app.js/api/... URL. The whole API was down for up to three days (guests could not confirm attendance) and
+# nobody noticed until someone opened the page. This workflow notices such an outage within the hour.
+#
+# What it checks (GETs of public URLs only: no write endpoint, no secrets, no personal data; the repo is public):
+#   1. API health  https://api.srdcom.tuke.sk/app.js?/api/health
+#                  HTTP 200 and JSON ok == true and database == "up" (the summary shows databases and commit)
+#   2. API CORS    https://api.srdcom.tuke.sk/app.js?/api/gate with "Origin: https://srdcom.tuke.sk"
+#                  HTTP 200 and access-control-allow-origin: https://srdcom.tuke.sk (what broke on 2026-12-20)
+#   3. Web         https://srdcom.tuke.sk/build.txt: HTTP 200, starts with "commit "
+#                  https://srdcom.tuke.sk/onboarding/ (the invitations' QR code): HTTP 200, the app's page
+# Every request may take 20 s. A failed check is tried once more after 60 s, so one slow answer does not alert.
+# A check that fails twice fails the job; the summary of the run has a table of all checks either way.
+#
+# When: every 30 minutes (minutes 7 and 37: GitHub delays or drops scheduled runs at the start of the hour),
+# by hand (Actions -> Uptime -> Run workflow) and on a pull request that changes this file.
+# Runs: https://github.com/MatusPohorenec/TUKE_PLES_27/actions/workflows/uptime.yml
+# A failed scheduled run is e-mailed to the user who last changed the cron line, if that account has GitHub
+# Actions notifications on (GitHub -> Settings -> Notifications -> System -> Actions: Email, only failed).
+# GitHub disables the schedule of a public repository after 60 days without repository activity; turn it on
+# again in the Actions tab.
+
+name: Uptime
+
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/uptime.yml
+
+permissions: {}
+
+jobs:
+  check:
+    name: Production answers
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check the API and the web
+        shell: bash
+        run: |
+          export LC_ALL=C
+          api='https://api.srdcom.tuke.sk/app.js?/api'   # the API base the web calls (since e31fb4c)
+          web='https://srdcom.tuke.sk'
+          tmp=$(mktemp -d)
+
+          # get URL [curl options]: one GET of at most 20 s. Sets code (the HTTP status, 000 when curl failed),
+          # answer (a short text for the summary) and the files $tmp/body and $tmp/headers.
+          get() {
+            local url=$1 out
+            shift
+            : > "$tmp/body"
+            : > "$tmp/headers"
+            if out=$(curl --silent --show-error --max-time 20 --output "$tmp/body" --dump-header "$tmp/headers" \
+                --write-out '%{http_code} %{time_total}' "$@" "$url" 2> "$tmp/error"); then
+              read -r code took <<< "$out"
+              answer="HTTP $code in $(printf '%.2f' "$took") s"
+            else
+              code=000
+              answer="no answer ($(tr -d '\r\n' < "$tmp/error" | cut -c 1-150))"
+            fi
+          }
+
+          # The checks: each gets its URL, returns 0 when it passed and leaves a short text in detail.
+          health() {
+            get "$1"
+            detail=$answer
+            [ "$code" = 200 ] || return 1
+            if ! jq -e '.ok == true and .database == "up"' "$tmp/body" > /dev/null 2>&1; then
+              detail+=", but [ok, database] = $(jq -c '[.ok, .database]' "$tmp/body" 2> /dev/null || echo 'no JSON')"
+              return 1
+            fi
+            local databases
+            databases=$(jq -r '.databases // {} | to_entries | map("\(.key) \(.value)") | join(", ")' "$tmp/body")
+            detail+=", commit $(jq -r '.commit // "?"' "$tmp/body"), databases $databases"
+          }
+
+          cors() {
+            get "$1" --header "Origin: $web"
+            detail=$answer
+            [ "$code" = 200 ] || return 1
+            local allow
+            allow=$(tr -d '\r' < "$tmp/headers" | awk 'tolower($0) ~ /^access-control-allow-origin:/ {
+              sub(/^[^:]*:[ \t]*/, ""); sub(/[ \t]+$/, ""); print; exit }')
+            detail+=", access-control-allow-origin ${allow:-missing}"
+            [ "$allow" = "$web" ] || return 1
+            detail+=", gate $(jq -r '.state // "?"' "$tmp/body" 2> /dev/null || echo '?')"
+          }
+
+          build() {
+            get "$1"
+            detail=$answer
+            [ "$code" = 200 ] || return 1
+            local line
+            line=$(head -n 1 "$tmp/body" | tr -d '\r')
+            case $line in
+              'commit '?*) detail+=", $line" ;;
+              *) detail+=', but it does not start with "commit "'; return 1 ;;
+            esac
+          }
+
+          page() {
+            get "$1"
+            detail=$answer
+            [ "$code" = 200 ] || return 1
+            if ! grep -q 'id="root"' "$tmp/body"; then detail+=", but not the app's page"; return 1; fi
+          }
+
+          names=(health cors build page)
+          labels=('API health' 'API CORS on /gate' 'Web build.txt' 'Web /onboarding/')
+          urls=("$api/health" "$api/gate" "$web/build.txt" "$web/onboarding/")
+          result=() note=()
+
+          for i in "${!names[@]}"; do
+            if "${names[$i]}" "${urls[$i]}"; then result[i]=passed; else result[i]=failed; fi
+            note[i]=$detail
+            echo "${labels[$i]}: ${result[$i]}, $detail"
+          done
+
+          if [[ " ${result[*]} " == *' failed '* ]]; then
+            echo 'Trying the failed checks once more in 60 s'
+            sleep 60
+            for i in "${!names[@]}"; do
+              [ "${result[$i]}" = failed ] || continue
+              if "${names[$i]}" "${urls[$i]}"; then result[i]='passed on retry'; else result[i]='failed twice'; fi
+              note[i]="$detail (first try: ${note[$i]})"
+              echo "${labels[$i]}: ${result[$i]}, $detail"
+            done
+          fi
+
+          # A table of all checks, in the log and on the run's page (the job summary).
+          failed=0
+          {
+            echo "### Production uptime, $(date -u '+%Y-%m-%d %H:%M') UTC"
+            echo
+            echo '| Check | Result | Answer |'
+            echo '| --- | --- | --- |'
+            for i in "${!names[@]}"; do
+              case ${result[$i]} in
+                passed) mark='✅' ;;
+                'passed on retry') mark='⚠️' ;;
+                *) mark='❌'; failed=1 ;;
+              esac
+              cell=$(printf '%s' "${note[$i]}" | sed -e 's/|/\\|/g' -e 's/</\&lt;/g')
+              echo "| [${labels[$i]}](${urls[$i]}) | $mark ${result[$i]} | $cell |"
+            done
+          } > "$tmp/summary"
+          cat "$tmp/summary"
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then cat "$tmp/summary" >> "$GITHUB_STEP_SUMMARY"; fi
+
+          for i in "${!names[@]}"; do
+            case ${result[$i]} in
+              'failed twice') echo "::error title=${labels[$i]} failed::${note[$i]}" ;;
+              'passed on retry') echo "::warning title=${labels[$i]} passed on retry::${note[$i]}" ;;
+            esac
+          done
+          exit "$failed"
