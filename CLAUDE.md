@@ -202,6 +202,10 @@ site incl. App_Data with the production **`.env`** and iisnode logs), both acc35
 same way; the `.env` in it can restore lost keys (read it only from scripts, never print it). Those two zips are gone
 (found 2026-12-08): build:tuke removed the whole deploy/ folder until the logging commit after 46f367f; since then it
 removes only deploy/web, deploy/api and the two zips, so a new download into deploy/backups survives a build.
+**Uptime check** (since 2026-12-20, after the API outage of 2026-12-17..20 that nobody noticed for days):
+`.github/workflows/uptime.yml` GETs the API's health and /gate (CORS header) and the web's build.txt and /onboarding/
+every 30 min and on demand; a failed run e-mails the user if Actions notifications are on in the user's GitHub settings.
+Runs: GitHub → Actions → Uptime. GitHub stops the schedule after 60 days without repository activity.
 
 **What is on the server**
 - srdcom.tuke.sk (`httpdocs`): static `deploy/web`; every page route has a folder with a copy of index.html (`/mapa` →
