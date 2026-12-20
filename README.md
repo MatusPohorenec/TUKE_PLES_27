@@ -311,7 +311,7 @@ Vznikne `deploy/srdcom-web.zip` a `deploy/srdcom-api.zip` (a tie isté súbory r
 
 ### Ďalšie nasadenia
 
-`npm run build:tuke`, potom nahraj a rozbaľ zip do tých istých priečinkov (súbory sa prepíšu, `App_Data\.env` aj `web.config` ostanú). Nové API sa spustí samo pri prvej požiadavke, lebo iisnode sleduje `app.js`, `api.mjs`, `iisnode.yml` a `App_Data\.env`. Staré súbory v `assets/` môžu na webe ostať, nevadia. Ak sa zmenila schéma alebo dátový balík, najprv spusti migrácie a seed s `--env .env.tuke`.
+`npm run build:tuke`, potom nahraj a rozbaľ zip do tých istých priečinkov (súbory sa prepíšu, `App_Data\.env` aj `web.config` ostanú). Nové API sa spustí samo pri prvej požiadavke, lebo iisnode sleduje `app.js`, `api.mjs`, `iisnode.yml` a `App_Data\.env`. Staré súbory v `assets/` môžu na webe ostať, nevadia. Web posiela `Cache-Control: no-cache` (Plesk → srdcom.tuke.sk → *IIS Settings* → *Additional headers*, od 20. 12. 2026), takže prehliadače sa pri každom načítaní pýtajú na novú verziu a nahratý web platí hneď; bez tejto hlavičky si prehliadač stránku nechá aj deň. Ak sa zmenila schéma alebo dátový balík, najprv spusti migrácie a seed s `--env .env.tuke`.
 
 ### Spôsob nasadenia
 

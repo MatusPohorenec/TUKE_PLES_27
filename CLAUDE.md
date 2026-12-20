@@ -206,6 +206,12 @@ removes only deploy/web, deploy/api and the two zips, so a new download into dep
 **What is on the server**
 - srdcom.tuke.sk (`httpdocs`): static `deploy/web`; every page route has a folder with a copy of index.html (`/mapa` →
   301 → `/mapa/` → index.html; the query string survives, e.g. `/zapoj-sa?k=CODE`). Plesk's own web.config stays.
+  Since 2026-12-20 every answer of the web carries `Cache-Control: no-cache` (Plesk → srdcom.tuke.sk → IIS Settings →
+  Additional headers, set with the user's OK; Plesk keeps it in the server's IIS configuration, web.config unchanged,
+  a deploy does not touch it): browsers revalidate each file (304 when unchanged), so an upload applies at the next
+  load. Before, IIS sent no Cache-Control and browsers reused index.html and its bundle without asking for ~10 % of
+  their age: after the API fix of e31fb4c pages cached during the outage kept the old bundle (and its dead API URL)
+  until a reload. Revert: the same field back to Default. A copy of the unchanged web.config is in deploy/backups.
 - api.srdcom.tuke.sk: `app.js` (CommonJS startup file for iisnode, imports `api.mjs`), `api.mjs` (the whole API, no
   node_modules), `tuke_cooperation.json` (snapshot), `iisnode.yml`, `package.json`, `build.txt`, and `App_Data\` with
   `api.mjs.map`, `.env.example`, the server-only **`.env`** (MSSQL_SERVER/DATABASE/USER/PASSWORD, MSSQL_ENCRYPT=true,
@@ -1349,8 +1355,10 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   attendees 204; /admin/me 401 in both venues; the old /app.js/api/health still 404 (Plesk). In Chrome the production
   onboarding loaded index-DT6oyGy4.js and asked /app.js?/api/gate and the event (200), no console errors (form not
   sent). Open: the confirmations lost in the outage (/admin shows the last one before it; tell the organisers);
-  browsers that cached the old index.html (no Cache-Control: heuristic, ~10 % of its age) keep the old bundle until
-  they revalidate; this bundle was not run on Node 18 (the change is a string slice).
+  this bundle was not run on Node 18 (the change is a string slice). The user's own browser still showed „Server je
+  nedostupný" after the upload (a page cached during the outage: IIS sent no Cache-Control); a reload fixes it, and
+  since then the web sends `Cache-Control: no-cache` (section „Production"); copies cached before that expire within
+  about a day.
 - Before: web + API f9b55bb since 2026-12-09 evening (the user uploaded both zips, built on the Docker PC): the
   rebuilt night (Deň plesu, /stena, no rehearsal states; cdb84d4..c939e0a) and the device id without
   `crypto.randomUUID` (5d77292); no migration. Verified after the upload (read-only): /build.txt and health f9b55bb
