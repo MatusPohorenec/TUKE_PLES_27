@@ -1,4 +1,4 @@
-// npm run build:tuke [-- --api-url https://api.srdcom.tuke.sk/api]
+// npm run build:tuke [-- --api-url https://api.srdcom.tuke.sk/app.js?/api]
 // Builds the deployment for the TUKE Plesk server (Windows, IIS + iisnode) into deploy/. Plesk manages web.config
 // at TUKE and a deploy never changes it, so nothing here relies on one:
 //   deploy/web/  -> srdcom.tuke.sk      the static web app; every page route also gets a folder with a copy of
@@ -8,8 +8,9 @@
 //                                       no node_modules on the server) + the dataset snapshot + iisnode.yml
 //                                       (iisnode settings) + App_Data/ (source map, .env.example; never served)
 //   deploy/srdcom-web.zip, deploy/srdcom-api.zip  the same folders zipped for Plesk File Manager (Upload, Extract)
-// The web calls the API at --api-url, else VITE_API_URL, else https://api.srdcom.tuke.sk/app.js/api: the Plesk
-// web.config has no rewrite to app.js, but IIS hands /app.js/<path> to iisnode and server.ts drops the prefix.
+// The web calls the API at --api-url, else VITE_API_URL, else https://api.srdcom.tuke.sk/app.js?/api: the Plesk
+// web.config has no rewrite to app.js, and since Plesk 18.0.81 Update 5 IIS answers 404 to /app.js/<path> (path
+// info) too, but /app.js with a query string reaches iisnode; server.ts routes the path in the query string.
 // The API bundle targets Node.js 18, the version Plesk runs at TUKE.
 // The settings with passwords (App_Data/.env) are never part of the build: they are created once on the server.
 import { build } from 'esbuild';
@@ -23,7 +24,7 @@ import { crc32, deflateRawSync } from 'node:zlib';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const out = join(root, 'deploy');
 const arg = name => { const i = process.argv.indexOf(name); return i >= 0 ? process.argv[i + 1] : undefined; };
-const apiUrl = (arg('--api-url') ?? process.env.VITE_API_URL ?? 'https://api.srdcom.tuke.sk/app.js/api').replace(/\/+$/, '');
+const apiUrl = (arg('--api-url') ?? process.env.VITE_API_URL ?? 'https://api.srdcom.tuke.sk/app.js?/api').replace(/\/+$/, '');
 const git = cmd => execSync(`git ${cmd}`, { cwd: root, encoding: 'utf8' }).trim();
 const commit = git('rev-parse --short=7 HEAD') + (git('status --porcelain') ? '-dirty' : '');
 

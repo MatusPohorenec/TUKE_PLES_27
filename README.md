@@ -219,7 +219,7 @@ Zmena schémy databázy: pridaj nový súbor `packages/db/migrations/NNNN_popis.
 | Databáza | `portal.msweb.tuke.sk`, databáza a login z Plesku (*Databases*) | SQL Server 2022; login má roly `db_ddladmin`, `db_datareader`, `db_datawriter` a vlastnú predvolenú schému, tabuľky sú v schéme `dbo` |
 | Databáza vestibulu | ten istý server, druhá databáza | rovnaká schéma (rovnaké migrácie a seed s `--venue vestibul`), vlastné svetlá, udalosť a pripomienky |
 
-`web.config` oboch stránok spravuje Plesk a nasadenie ho nemení (pravidlo TUKE). Preto nič z aplikácie na ňom nestojí: stránky webu sú skutočné priečinky, nastavenia iisnode sú v `iisnode.yml` (iisnode ho číta popri `web.config`) a nastavenia API v `App_Data\.env`. `web.config` od Plesku posiela na iisnode len adresy začínajúce `/app.js`, preto je adresa API `https://api.srdcom.tuke.sk/app.js/api` (API predponu `/app.js` samo odstráni; keby správcovia doplnili pravidlo pre všetky adresy, funguje aj `/api`). Web volá API na inej adrese (`VITE_API_URL`), API to povolí cez CORS (`WEB_ORIGIN`). Prihlásenie do `/admin` funguje aj naprieč adresami: cookie patrí `api.srdcom.tuke.sk` a obe adresy sú pod tou istou doménou `tuke.sk`, takže `SameSite=Strict` platí. Kým sa API nespojí s databázou, zemeguľa beží z dátového balíka pribaleného k API a formulár hostí hlási, že zbieranie ešte nie je spustené.
+`web.config` oboch stránok spravuje Plesk a nasadenie ho nemení (pravidlo TUKE). Preto nič z aplikácie na ňom nestojí: stránky webu sú skutočné priečinky, nastavenia iisnode sú v `iisnode.yml` (iisnode ho číta popri `web.config`) a nastavenia API v `App_Data\.env`. `web.config` od Plesku posiela na iisnode len samotný štartovací súbor `/app.js`, preto je adresa API `https://api.srdcom.tuke.sk/app.js?/api` a cesta API ide v query stringu (API ju samo presmeruje na `/api/…`; keby správcovia doplnili pravidlo pre všetky adresy, funguje aj `/api`). Do decembra 2026 to bolo `https://api.srdcom.tuke.sk/app.js/api`, no od Plesk Obsidian 18.0.81 Update 5 IIS pri Node.js stránke neobslúži nič, čo zodpovedá súboru v jej priečinku, okrem presne `/app.js` (aj `/app.js/api/…` končí 404 skôr, než sa dostane k iisnode). Web volá API na inej adrese (`VITE_API_URL`), API to povolí cez CORS (`WEB_ORIGIN`). Prihlásenie do `/admin` funguje aj naprieč adresami: cookie patrí `api.srdcom.tuke.sk` a obe adresy sú pod tou istou doménou `tuke.sk`, takže `SameSite=Strict` platí. Kým sa API nespojí s databázou, zemeguľa beží z dátového balíka pribaleného k API a formulár hostí hlási, že zbieranie ešte nie je spustené.
 
 ### Nastavenia (premenné prostredia)
 
@@ -240,7 +240,7 @@ Plesk pre Windows nemá pri Node.js políčko na premenné prostredia (to má le
 | `NODE_ENV` | `production` | pod iisnode sa API aj tak správa produkčne (napr. cookie len cez HTTPS) |
 | `WEB_ORIGIN` | `https://srdcom.tuke.sk` | adresa webu pre CORS, viac adries oddeľ čiarkou |
 
-Pri builde webu: **`VITE_API_URL`** = `https://api.srdcom.tuke.sk/app.js/api` (predvolené v `npm run build:tuke`, iná adresa cez `npm run build:tuke -- --api-url <url>`). Bez nej web volá `/api` na vlastnej adrese.
+Pri builde webu: **`VITE_API_URL`** = `https://api.srdcom.tuke.sk/app.js?/api` (predvolené v `npm run build:tuke`, iná adresa cez `npm run build:tuke -- --api-url <url>`). Bez nej web volá `/api` na vlastnej adrese.
 
 ### Databáza: migrácie a seed
 
@@ -269,7 +269,7 @@ Oba príkazy najprv vypíšu, kam sa pripájajú. Seed sa dá spustiť opakovane
 
 ### Vestibul: druhá databáza
 
-Po plese ostane stena natrvalo vo vestibule a dáta plesu musia ostať oddelené. Preto má vestibul **vlastnú databázu** a vlastné adresy: web `https://srdcom.tuke.sk/vestibul` (formulár `/vestibul/zapoj-sa`, administrácia `/vestibul/admin`, na prehrávacom PC `/vestibul?k=KÓD`), API `https://api.srdcom.tuke.sk/app.js/api/vestibul/…`. Ples ostáva na pôvodných adresách. Obe bežia naraz z toho istého nasadenia: API podľa adresy použije jednu alebo druhú databázu a nikdy nečíta ani nezapisuje do tej druhej. Kým databáza vestibulu nie je nastavená, `/vestibul` ukazuje spoluprácu z dátového balíka a svetlá nezbiera.
+Po plese ostane stena natrvalo vo vestibule a dáta plesu musia ostať oddelené. Preto má vestibul **vlastnú databázu** a vlastné adresy: web `https://srdcom.tuke.sk/vestibul` (formulár `/vestibul/zapoj-sa`, administrácia `/vestibul/admin`, na prehrávacom PC `/vestibul?k=KÓD`), API `https://api.srdcom.tuke.sk/app.js?/api/vestibul/…`. Ples ostáva na pôvodných adresách. Obe bežia naraz z toho istého nasadenia: API podľa adresy použije jednu alebo druhú databázu a nikdy nečíta ani nezapisuje do tej druhej. Kým databáza vestibulu nie je nastavená, `/vestibul` ukazuje spoluprácu z dátového balíka a svetlá nezbiera.
 
 1. Druhá databáza na tom istom serveri (Plesk → *Databases* → *Add Database*, alebo cez správcov TUKE): collation `SQL_Latin1_General_CP1_CI_AI`, login s rolami `db_ddladmin`, `db_datareader`, `db_datawriter` (môže to byť ten istý login ako pri plese).
 2. Do `App_Data\.env` na `api.srdcom.tuke.sk` pridaj `MSSQL_VESTIBUL_DATABASE=<názov>` (a `MSSQL_VESTIBUL_USER` + `MSSQL_VESTIBUL_PASSWORD`, ak má vlastný login). Odporúčané je aj `SESSION_SECRET`. API sa reštartuje samo.
@@ -283,7 +283,7 @@ Po plese ostane stena natrvalo vo vestibule a dáta plesu musia ostať oddelené
    npm run db:seed -- --env .env.tuke --venue vestibul
    ```
 
-4. Over https://api.srdcom.tuke.sk/app.js/api/vestibul/health: `"database":"up"` a v `databases` oba stavy `up`. Potom https://srdcom.tuke.sk/vestibul a prihlásenie na https://srdcom.tuke.sk/vestibul/admin (to isté heslo ako pri plese).
+4. Over https://api.srdcom.tuke.sk/app.js?/api/vestibul/health: `"database":"up"` a v `databases` oba stavy `up`. Potom https://srdcom.tuke.sk/vestibul a prihlásenie na https://srdcom.tuke.sk/vestibul/admin (to isté heslo ako pri plese).
 
 ### Prvé nasadenie
 
@@ -300,7 +300,7 @@ Vznikne `deploy/srdcom-web.zip` a `deploy/srdcom-api.zip` (a tie isté súbory r
 1. Plesk → *Websites & Domains* → `api.srdcom.tuke.sk` → **Node.js**: *Application Root* = *Document Root* = koreňový priečinok stránky (na Windows musia byť rovnaké), *Application Startup File* = `app.js`, *Application Mode* = production. **Enable Node.js**. Netreba *NPM install* ani *Auto-configure*, `api.mjs` obsahuje všetky knižnice. Verziu Node.js vyberá správca pre celý server, 20. 10. 2026 to bola 18.20.6 a API je na ňu prispôsobené.
 2. *File Manager* → koreňový priečinok stránky: zmaž predvolený `index.html` od Plesku (`web.config` nechaj tak). **Upload** `srdcom-api.zip` → pravý klik → **Extract Files** (pridá aj súbory do existujúceho priečinka `App_Data`).
 3. V `App_Data` skopíruj `.env.example` na **`.env`** a vyplň hodnoty (databáza a login z Plesku, heslo k databáze, `ADMIN_PASSWORD`).
-4. Over https://api.srdcom.tuke.sk/app.js/api/health: `"database":"up"` a `"commit"` podľa `build.txt`.
+4. Over https://api.srdcom.tuke.sk/app.js?/api/health: `"database":"up"` a `"commit"` podľa `build.txt`.
 
 **srdcom.tuke.sk**
 
@@ -325,8 +325,9 @@ Odporúčanie: na ples **ručné nasadenie zo zipu**. Build sa robí lokálne a 
 
 ### Riešenie problémov
 
-- **HTTP 404 na `/api/...`**: `web.config` od Plesku nemá pravidlo, ktoré posiela `/api/...` na `app.js`. Preto web volá API cez `/app.js/api/...` (IIS posiela `/app.js/...` na iisnode sám). Ak 404 vracia aj `/app.js/api/health`, Node.js na stránke nie je zapnutý.
-- **HTTP 500 na `/app.js/...`**: Node sa nespustil. Log je v `App_Data\iisnode` (File Manager). Najčastejšie príčiny sú verzia Node.js staršia ako 18.17 alebo chyba v `App_Data\.env`.
+- **HTTP 404 na `/api/...`**: `web.config` od Plesku nemá pravidlo, ktoré posiela `/api/...` na `app.js`. Preto web volá API cez `/app.js?/api/...` (IIS posiela štartovací súbor na iisnode sám, cesta ide v query stringu). Ak 404 vracia aj `/app.js?/api/health`, Node.js na stránke nie je zapnutý.
+- **HTTP 404 na `/app.js/api/...` aj na `/build.txt`** (tak to bolo od decembra 2026, web hlásil „Server je nedostupný“ a v konzole CORS): Plesk od 18.0.81 Update 5 pri Node.js stránke odmieta každú adresu, ktorá zodpovedá súboru v jej priečinku, okrem presne `/app.js`. Web volá `/app.js?/api/...`; starý build webu s `/app.js/api` treba nahradiť novým.
+- **HTTP 500 na `/app.js?...`**: Node sa nespustil. Log je v `App_Data\iisnode` (File Manager). Najčastejšie príčiny sú verzia Node.js staršia ako 18.17 alebo chyba v `App_Data\.env`.
 - **CORS chyba v prehliadači**: `WEB_ORIGIN` sa musí presne zhodovať s adresou webu (`https://srdcom.tuke.sk`, bez lomky na konci).
 - **`"database":"down"`** alebo **`"not_configured"`**: zlé údaje v `App_Data\.env`, súbor chýba, alebo firewall databázy. Stena aj tak beží z pribaleného dátového balíka.
 - **Fotky**: hláška „Fotka je príliš veľká" (HTTP 413) znamená fotku nad 1,2 MB po zmenšení v telefóne (nemalo by nastať). Riadok `ExperimentalWarning: buffer.File` v logu iisnode je od Node.js 18 pri čítaní fotky a nevadí. Karta Fotky hostí v `/admin` hlási chybu, kým nie je spustená migrácia `0004_photos.sql`.

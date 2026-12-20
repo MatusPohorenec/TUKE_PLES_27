@@ -63,7 +63,7 @@ const OUT = join(ROOT, 'apps', 'web', 'public', 'audio', 'otvaranie');
 const SAMPLES = join(ROOT, '.data', 'otvaranie-ukazky');
 const MUSIC_DIR = join(ROOT, '.data', 'otvaranie-hudba');
 const API = 'https://api.elevenlabs.io';
-const PROD_ARCHIVE = 'https://api.srdcom.tuke.sk/app.js/api/events/ples-2027/archive';
+const PROD_ARCHIVE = 'https://api.srdcom.tuke.sk/app.js?/api/events/ples-2027/archive';
 
 const SPEECH_LUFS = -16;
 const MUSIC_LUFS = -20;

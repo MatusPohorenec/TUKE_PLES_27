@@ -12,7 +12,9 @@ export class ApiError extends Error {
 
 /**
  * Where the API lives: the same origin (/api, the Vite proxy in development), or another host set at build
- * time, e.g. VITE_API_URL=https://api.srdcom.tuke.sk/api on the TUKE servers. Across hosts the admin cookie
+ * time, e.g. VITE_API_URL=https://api.srdcom.tuke.sk/app.js?/api on the TUKE servers (IIS passes only the
+ * startup file to iisnode, the API path travels in the query string: see apps/api/src/server.ts). Every URL
+ * here is that base + a path (+ its own query), so a base with '?' works. Across hosts the admin cookie
  * needs credentials: 'include' and the API lists this origin in WEB_ORIGIN (CORS).
  * The pages of the student lobby (/vestibul/…) call the lobby's API (/api/vestibul/…), which has its own database.
  */

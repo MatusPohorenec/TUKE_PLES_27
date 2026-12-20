@@ -82,7 +82,7 @@ export function checkAdminPassword(password: string): boolean {
 /**
  * Host-only cookie of the API host. SameSite=Strict still works when the web runs on another host of the
  * same site (srdcom.tuke.sk -> api.srdcom.tuke.sk): SameSite compares sites (tuke.sk), not origins.
- * Path / because at TUKE the API is reached as /app.js/api/… (see server.ts), not only as /api/….
+ * Path / because at TUKE the API is reached as /app.js?/api/… (see server.ts), not only as /api/….
  */
 export function startSession(c: Context): void {
   const exp = Date.now() + SESSION_HOURS * 3600_000;
