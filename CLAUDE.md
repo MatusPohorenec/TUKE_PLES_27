@@ -46,7 +46,8 @@ and „The wall").
   `--env .env.tuke`, and only with the user's OK. Test lights on production only with the user's OK (they show on the wall).
 - Guest lights stay anonymous (device/IP only as HMAC hashes). The onboarding stores a name and an affiliation (personal
   data, the user's decision 2026-10-27): only in the ball's database, shown only in /admin (and its CSV), deleted after the
-  ball, never linked to lights, never in the repo or in logs. Nomination PDFs contain names/e-mails: store aggregates only.
+  ball, never linked to lights, never in the repo or in logs. Since 2026-12-22 (the user's decision) the names also go to
+  the organisers in the notification mails. Nomination PDFs contain names/e-mails: store aggregates only.
   Guests' photos (faces) are personal data too: only in the venue's database, shown on the wall once approved (or at
   once in mode auto) and in /admin, metadata (EXIF/GPS) stripped, deleted after the ball („Zmazať všetky fotky").
 
@@ -91,11 +92,14 @@ apps/api         Hono 4 REST API under /api (routes: gate, globe, events, photos
                  lib/http.ts (CACHE headers, shared() = per-process cache of live and summary, 2 s), lib/security.ts
                  (HMACs, client IP = last X-Forwarded-For entry, admin cookie Path=/ SameSite=Strict), lib/venue.ts
                  (venueOf(c) from the path), lib/jpeg.ts (cleanJpeg: check a JPEG, drop its metadata), lib/photos.ts
-                 (photo metadata for the wall, the live feed and the admin)
+                 (photo metadata for the wall, the live feed and the admin), lib/emailer.ts (client of TUKE's e-mail
+                 service + collector: many events, few mails) + lib/notify.ts (which answers are mailed, to whom, the
+                 texts); tested, app.test.ts sends requests through the whole API with an emailer of its own
 packages/db      MS SQL Server via Kysely 0.27 + tedious 19: migrations/*.sql (T-SQL, GO batches, applied by
                  src/migrations.ts, recorded in dbo.schema_migrations), schema.ts (Kysely types = SQL names), client.ts
-                 (per venue: MSSQL_* / MSSQL_VESTIBUL_* env, one pool each, withSchema('dbo'); loadEnv with --env,
-                 venueArg for --venue, applyEnvFile), cli/migrate.ts, cli/seed.ts
+                 (per venue: MSSQL_* / MSSQL_VESTIBUL_* env, one pool each, withSchema('dbo'); createConnection, which
+                 survives a lost connection, tested; loadEnv with --env, venueArg for --venue, applyEnvFile),
+                 cli/migrate.ts, cli/seed.ts
 packages/shared  constants.ts (ORIGIN, TUKE_FOUNDED, MILESTONES, VENUES, CATEGORY_GROUPS, CATEGORIES, LIMITS …), night.ts (the
                  ball night as a state machine: NIGHT, NIGHT_AUTO, nightState (by the clock), nightStep, nightMatches,
                  CEREMONY_SECONDS; re-exported by constants.ts; tested), api.ts
@@ -121,7 +125,7 @@ qr/              invitation QR codes for https://srdcom.tuke.sk/onboarding/ (SVG
 npm install
 npm run dev          # web http://localhost:5173 (proxies /api), api http://localhost:8787/api/health
 npm run typecheck
-npm test             # node:test unit tests: apps/web/src/**/*.test.ts and packages/shared/src/**/*.test.ts (via tsx)
+npm test             # node:test unit tests (via tsx): src/**/*.test.ts of apps/api, apps/web, packages/db, packages/shared
 npm run db:migrate   # local SQL Server; add -- --env .env.tuke for the TUKE database (only with the user's OK)
 npm run db:seed      # imports data/tuke_cooperation.json when it changed (--force re-imports, --if-needed, --env <file>)
                      # both take --venue vestibul: the lobby's database (MSSQL_VESTIBUL_*) instead of the ball's
@@ -129,7 +133,9 @@ npm run db:dev-setup # once per machine: .data/mssql-dev-setup.sql (SSMS, or sql
 npm run build:tuke   # deploy/web, deploy/api, deploy/srdcom-web.zip, deploy/srdcom-api.zip (-- --api-url <url>)
 node tools/api-smoke.mjs [api] [origin] [--venue vestibul]   # every API route against a LOCAL API (+ the lights stay in
                                           # their venue); with an origin also CORS everywhere; the ball's part
-                                          # needs CEREMONY_SECONDS=3 in the env of the API and of the smoke
+                                          # needs CEREMONY_SECONDS=3 in the env of the API and of the smoke; it
+                                          # also plays the emailer (settings in its header) and refuses an API that
+                                          # would mail anybody else
 docker start ples-mssql                   # Docker PC only: the local SQL Server (Docker Desktop must be running)
 ```
 
@@ -146,7 +152,7 @@ name=ples-mssql` (Docker PC) or `Get-Service MSSQLSERVER` (native PC); `git refl
   Developer (Microsoft retired the 2022 web installer; the winget package fails), default instance MSSQLSERVER (MSSQL17) on
   localhost:1433, TCP/IP on, Mixed Mode; Windows auth over shared memory works for the account `matus` (sysadmin), e.g.
   `"C:\Program Files\Microsoft SQL Server\Client SDK\ODBC\180\Tools\Binn\SQLCMD.EXE" -S localhost -E -C -b -i file.sql`.
-- **Docker PC** (set up 2026-10-20; README variant B): Node 24.14.0 in `C:\Program Files\nodejs` (no nvm, no Node 18 yet).
+- **Docker PC** (set up 2026-10-20; README variant B): Node 24.14.0 in `C:\Program Files\nodejs` (no nvm; Node 18 only as a Docker image).
   Docker Desktop (WSL 2) runs the container `ples-mssql`: image mcr.microsoft.com/mssql/server:2022-latest (Developer
   16.0.4305), published on 127.0.0.1:1433 only, volume `ples-mssql-data`, `--restart unless-stopped` (starts with Docker
   Desktop), server collation SQL_Latin1_General_CP1_CI_AI, MSSQL_MEMORY_LIMIT_MB=2048. The sa password exists only in the
@@ -217,7 +223,8 @@ removes only deploy/web, deploy/api and the two zips, so a new download into dep
   `api.mjs.map`, `.env.example`, the server-only **`.env`** (MSSQL_SERVER/DATABASE/USER/PASSWORD, MSSQL_ENCRYPT=true,
   MSSQL_TRUST_SERVER_CERTIFICATE=true, NODE_ENV=production, WEB_ORIGIN=https://srdcom.tuke.sk, ADMIN_PASSWORD, optional
   SESSION_SECRET – else generated into `app_settings`; MSSQL_VESTIBUL_DATABASE (+ _USER/_PASSWORD) once the lobby's
-  database exists) and the iisnode logs (`App_Data\iisnode`). IIS never serves App_Data.
+  database exists; EMAILER_URL, EMAILER_ACCOUNT, NOTIFY_ERRORS_TO, NOTIFY_ATTENDEES_TO for the notification mails, not
+  set yet) and the iisnode logs (`App_Data\iisnode`). IIS never serves App_Data.
 - Plesk Node.js settings of api.srdcom.tuke.sk: Application Root = Document Root = /api.srdcom.tuke.sk, startup file app.js,
   mode production. Never click NPM install or Auto-configure. Plesk Obsidian 18.0.83 (December 2026): the Node.js
   Toolkit page now shows Application Type „Server-side (Vanilla Node.js)", Run script and Auto-configure. The site's
@@ -394,6 +401,38 @@ the phone (since 2026-12-09 evening „Začať deň plesu", section „The ball 
   `.join > *` would make the fixed canvas a full-screen grid item.
 - api-smoke walks the states (open: visitor light 409, admin light 201, attendance; live; closed: 409s) and puts the
   starting status back; a random device per run keeps the rate limits clear.
+
+## Notification mails (built 2026-12-22, not deployed yet)
+
+The user (2026-12-22, after the December outage): one address gets only errors („ked niekomu neprejde registracia a
+podobne"), an organiser's address the successful registrations, through TUKE's e-mail service (the „emailer", a REST API
+that queues a mail and sends it from an account of the university within about a minute). Both mails carry the guests'
+names (the user: „oni su organizatori", the texts on the form stay). The two addresses, the emailer's address and the
+account code are not in this repo.
+- Settings in App_Data\.env: EMAILER_URL (without /api), EMAILER_ACCOUNT, NOTIFY_ERRORS_TO, NOTIFY_ATTENDEES_TO
+  (several addresses: semicolons). Unset = off, the API then behaves as before. `/health` → `notifications: { errors,
+  attendees }` says what is on, never to whom. Locally keep them unset (`.env`), otherwise a test sends real mails.
+- What is mailed (lib/notify.ts): app.ts hands every answer it logs to `notifier.failure`: a refused POST attendees of
+  the ball, whatever the status → „registrácia neprešla" with the guest's name from the request body (`guestsIn`), the
+  time in Košice and the reason; any other 5xx, also the lobby's → „chyba servera"; refused lights, photos and logins
+  stay in the log. routes/events.ts `announce`, after the insert and in the background → „nová registrácia (2 osoby)" with
+  the names, the running total and a link to /admin/ (first WEB_ORIGIN). Names never go into a subject or the log.
+- How often (lib/emailer.ts `collector`, three queues in memory): failed registrations and server errors each 10 s after
+  the first one, then at most one mail per 10 min with counts (equal answers are one entry, ≤ 50 names); registrations at
+  once, then at most one mail per minute. A mail that was not taken is tried again after 1, 2, 4 and then every 8 min
+  (log: `… mail not sent: …`). A restart of the API forgets what waits.
+- Limits: an outage that keeps requests from reaching the API (19–20 December) mails nothing, it takes a check from
+  outside. The emailer keeps its mails, so deleting the names after the ball includes its database and the mailboxes.
+- Found while testing: a lost database connection ended the whole API process (tedious emits „end", then „error"; Kysely
+  0.27.6 stops listening at „end", so the error was unhandled; iisnode started a new process at the next request).
+  `createConnection` in packages/db keeps a listener: `[db] <ISO> connection lost: …` in the log, the API runs on.
+- Verified 2026-12-22 (Docker PC): npm test 104/104; api-smoke on the Node 18.20.6 bundle through /app.js?/api: 170 with
+  the mails, 166 without; and the emailer's own code in a sealed Docker network (no way out, a mail catcher instead of
+  SMTP) with the real form at 375 px: the mails came within a minute, each to its address only; the database stopped →
+  the guest's error, a mail with the name and the reason, the API running on; the emailer stopped → 201 in 16 ms and
+  the mail at the next try. Nothing was sent to anybody.
+  Deferred minor: during a database outage Kysely logs every failed connection attempt (~20 lines each, up to 5 per
+  second while requests wait), which can push older lines out of the 10 MB of iisnode logs.
 
 ## The ball night as a state machine (2026-12-09; specs + plans in docs/superpowers: `…-stavovy-automat`, `…-den-plesu`)
 
@@ -1280,8 +1319,16 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   no Node 18 on this PC), the web built with that base in the pane (gate, event, preflight 204, attendance 201). The
   user uploaded both zips the same day: verified (section „Open questions").
 
+- 2026-12-22 (Docker PC): the user asked for notification mails (section „Notification mails") through TUKE's emailer,
+  tested locally first; then for the guests' names in them. On the way the API got a fix for a crash on a lost database
+  connection.
+
 ## Open questions / next
 
+- Notification mails: before production the user gets the emailer's address and a sender account from its administrator
+  and adds the four lines to App_Data\.env (a careful edit, section „Production"); needs a new API zip, no migration, no
+  web zip. Then check `notifications` in /health and the next real confirmation (a test one is a real row: delete it in
+  /admin).
 - Night state machine (section above): the first machine deployed 2026-12-09 (web + API 79a851d; the web 43d1db9
   since that afternoon, the „Production" bullet below); its „Skúška otvorenia" / „Pripraviť znova" ran there that
   day. The rebuilt night (Deň plesu, /stena, no rehearsal states; branch `den-plesu`) needs both zips (no migration),
@@ -1527,7 +1574,8 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
 - Vercel retirement (the user, in the Vercel dashboard): copy any reviewer comments from https://tuke-ples-27.vercel.app/admin
   (Pripomienky) first, then delete the project tuke-ples-27 and its Neon database. Afterwards delete `vercel.json` and the
   Vercel paragraph in README.md.
-- Docker PC: install Node 18.20.6 (nvm-windows or the portable zip) before the next API change, to test the bundle.
+- Docker PC, bundle on Node 18: no local install needed, the image node:18.20.6-slim runs it (2026-12-22): mount the
+  folder with api.mjs, pass the MSSQL_* of .env with MSSQL_SERVER = the address of the container ples-mssql, publish 8787.
 - TUKE IT (optional): Node.js 22/24 LTS instead of 18 (then restore the newer dependencies from tag `pred-node18`);
   `existingResponse="PassThrough"` on the API site; a rewrite of all URLs to app.js would allow plain /api.
 - The architecture document (v0.2) still says env.config / web.config, /api and Node 22: refresh it to App_Data\.env,

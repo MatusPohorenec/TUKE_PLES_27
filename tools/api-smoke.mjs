@@ -12,7 +12,12 @@
 // a feedback row and audit rows, so it refuses non-local servers. The admin password comes from the repository
 // .env and is never printed. The ball's opening turns into the ball CEREMONY_SECONDS after its start (night.ts): run
 // the API and this test with a short one, e.g. CEREMONY_SECONDS=3 for both (the test waits it out several times).
+// The mails about the onboarding (notify.ts): with EMAILER_URL=http://127.0.0.1:8799, any EMAILER_ACCOUNT,
+// NOTIFY_ERRORS_TO=errors@example.com and NOTIFY_ATTENDEES_TO=attendees@example.com in the environment of both, this
+// test plays the emailer and checks them (start the API anew for each run: it keeps mails that nobody took). Against an
+// API that would send its mails to anybody else the test does not run.
 import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 
 // VENUES in packages/shared/src/constants.ts: path prefix and event of each venue
@@ -38,6 +43,21 @@ if (venueKey === 'ples' && !(CEREMONY_SECONDS <= 15)) {
   process.exit(2);
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+/** The mails the API sent, when this test plays the emailer. */
+const mails = [];
+const { EMAILER_URL, NOTIFY_ERRORS_TO, NOTIFY_ATTENDEES_TO } = process.env;
+if (EMAILER_URL) {
+  createServer((req, res) => {
+    let text = '';
+    req.setEncoding('utf8').on('data', chunk => { text += chunk; }).on('end', () => { mails.push(JSON.parse(text)); res.end(); });
+  }).listen(Number(new URL(EMAILER_URL).port), '127.0.0.1');
+}
+/** The first mail about something (words of its subject), waited for at most `seconds`. */
+async function mailAbout(words, seconds) {
+  const find = () => mails.find(m => m.subject.includes(words));
+  for (let i = 0; i < seconds * 10 && !find(); i++) await sleep(100);
+  return find();
+}
 const base = root + venue.prefix;
 const EV = `/events/${venue.event}`;
 const others = Object.entries(VENUES).filter(([key]) => key !== venueKey);
@@ -128,6 +148,10 @@ async function otherTotals() {
 
 const health = await call('GET', '/health');
 check('health', health.status === 200 && health.json.database === 'up' && health.json.venue === venueKey, JSON.stringify(health.json));
+if (!EMAILER_URL && Object.values(health.json.notifications ?? {}).some(Boolean)) {
+  console.error('refusing: this API sends mails about the onboarding; start it without NOTIFY_*, or see the mails in the header of this file');
+  process.exit(2);
+}
 for (const [key, other] of others) {
   // the event of this venue does not exist in the other venue's database, and the other way round
   const res = await fetch(`${root}${other.prefix}${EV}`);
@@ -256,6 +280,11 @@ const badCompanion = await anonymous(() => call('POST', `${EV}/attendees`, { nam
 check('attendance with a one-letter companion 400', badCompanion.status === 400, `HTTP ${badCompanion.status}`);
 const attendees = await call('GET', '/admin/attendees');
 check('admin attendance list', attendees.status === 200 && attendees.json.attendees.some(a => a.id === attendee.json.id && a.affiliation === 'FEI TUKE' && a.companion === 'Skúšobný Doprovod') && attendees.json.attendees.some(a => a.id === alone.json.id && a.companion === null), `${attendees.json.attendees?.length} confirmed`);
+if (EMAILER_URL && venueKey === 'ples') {
+  const mail = await mailAbout('nová registrácia', 5);
+  check('mail about a confirmed attendance', mail?.to === NOTIFY_ATTENDEES_TO && mail.subject === 'Ples TUKE 2027: nová registrácia (2 osoby)', `${mail?.subject} -> ${mail?.to}`);
+  check('… with the names, only in the text', mail?.body.includes('Skúšobný Hosť Ľščťžý s doprovodom (Skúšobný Doprovod)') && !mail.subject.includes('Hosť'), mail?.body.replace(/<[^>]+>/g, ' '));
+}
 const attendeesVisitor = await anonymous(() => call('GET', '/admin/attendees'));
 check('attendance list needs the admin 401', attendeesVisitor.status === 401, `HTTP ${attendeesVisitor.status}`);
 
@@ -546,6 +575,12 @@ const late = await anonymous(() => call('POST', `${EV}/attendees`, { name: 'Nesk
 check('attendance after the ball 409', late.status === 409, `HTTP ${late.status}`);
 const lateLight = await anonymous(() => call('POST', `${EV}/pins`, { places: [{ countryCode: 'NP' }], visitKind: 'erasmus_study' }, { 'x-device-id': device }));
 check('light after the ball 409', lateLight.status === 409, `HTTP ${lateLight.status}`);
+
+if (EMAILER_URL && venueKey === 'ples') {
+  const mail = await mailAbout('registrácia neprešla', 12);
+  check('mail about the attendances that did not go through', mail?.to === NOTIFY_ERRORS_TO && /^Ples TUKE 2027: registrácia neprešla \(\d+×\)$/.test(mail.subject), `${mail?.subject} -> ${mail?.to}`);
+  check('… with the names, only in the text', mail?.body.includes('Skúšobný Hosť s doprovodom (X)') && !mail.subject.includes('Hosť'), mail?.body.replace(/<[^>]+>/g, ' '));
+} else if (EMAILER_URL) check('no mail about the lobby: it has no onboarding', !mails.length, mails.map(m => m.subject).join(', '));
 
 // ---------------------------------------------------------------- cleanup: the test attendance, the starting status
 const del = await call('DELETE', `/admin/attendees/${attendee.json.id}`);

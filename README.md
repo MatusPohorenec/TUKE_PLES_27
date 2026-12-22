@@ -205,7 +205,8 @@ Web beží na http://localhost:5173 (vestibul na http://localhost:5173/vestibul)
 
 - `npm run typecheck` – kontrola typov všetkých balíkov
 - `npm run db:seed -- --force` – znova naimportuje dátový balík aj keď sa nezmenil
-- `node tools/api-smoke.mjs` a `node tools/api-smoke.mjs --venue vestibul` – test všetkých adries API proti lokálnemu API, aj s kontrolou, že svetlá jedného miesta sa v druhom neukážu. Test plesu čaká, kým sa otvorenie samo prepne na ples, preto API aj test treba spustiť s krátkym otvorením, `CEREMONY_SECONDS=3` v prostredí oboch (Git Bash: `CEREMONY_SECONDS=3 npm run dev` a `CEREMONY_SECONDS=3 node tools/api-smoke.mjs`); bez neho test plesu hneď skončí s chybou
+- `node tools/api-smoke.mjs` a `node tools/api-smoke.mjs --venue vestibul` – test všetkých adries API proti lokálnemu API, aj s kontrolou, že svetlá jedného miesta sa v druhom neukážu. Test plesu čaká, kým sa otvorenie samo prepne na ples, preto API aj test treba spustiť s krátkym otvorením, `CEREMONY_SECONDS=3` v prostredí oboch (Git Bash: `CEREMONY_SECONDS=3 npm run dev` a `CEREMONY_SECONDS=3 node tools/api-smoke.mjs`); bez neho test plesu hneď skončí s chybou. E-mailové notifikácie skontroluje, keď má API aj test v prostredí `EMAILER_URL=http://127.0.0.1:8799`, `EMAILER_ACCOUNT=smoke`, `NOTIFY_ERRORS_TO=errors@example.com` a `NOTIFY_ATTENDEES_TO=attendees@example.com`: emailer vtedy hrá samotný test. Proti API, ktoré by maily poslalo niekomu inému, sa test nespustí
+- `npm test` – jednotkové testy
 - `npm run build:tuke` – build na nasadenie na TUKE (pozri nižšie)
 
 Zmena schémy databázy: pridaj nový súbor `packages/db/migrations/NNNN_popis.sql` (T-SQL, dávky oddelené riadkom `GO` ako v SSMS) a uprav typy v `packages/db/src/schema.ts`. Aplikované migrácie sú v tabuľke `dbo.schema_migrations`, už aplikovaný súbor sa nemení.
@@ -239,8 +240,28 @@ Plesk pre Windows nemá pri Node.js políčko na premenné prostredia (to má le
 | `SESSION_SECRET` | (odporúčané pri dvoch databázach) | aspoň 16 znakov; bez neho si server vygeneruje kľúč a uloží ho do tabuľky `app_settings` databázy plesu (vestibul potom od nej závisí) |
 | `NODE_ENV` | `production` | pod iisnode sa API aj tak správa produkčne (napr. cookie len cez HTTPS) |
 | `WEB_ORIGIN` | `https://srdcom.tuke.sk` | adresa webu pre CORS, viac adries oddeľ čiarkou |
+| `EMAILER_URL`, `EMAILER_ACCOUNT` | od správcu emailera TUKE | adresa služby (bez `/api`) a kód odosielacieho účtu; prázdne = API neposiela žiadne maily |
+| `NOTIFY_ERRORS_TO` | adresa | komu chodia neprejdené registrácie a chyby servera; prázdne = nikomu |
+| `NOTIFY_ATTENDEES_TO` | adresa | komu chodia úspešné registrácie; prázdne = nikomu |
 
 Pri builde webu: **`VITE_API_URL`** = `https://api.srdcom.tuke.sk/app.js?/api` (predvolené v `npm run build:tuke`, iná adresa cez `npm run build:tuke -- --api-url <url>`). Bez nej web volá `/api` na vlastnej adrese.
+
+### E-mailové notifikácie
+
+API posiela maily cez centrálny emailer TUKE. Ten mail zaradí do fronty a odošle z univerzitného účtu, spravidla do minúty.
+
+- **Registrácia neprešla** (`NOTIFY_ERRORS_TO`): kto, kedy a prečo. Hlási sa každé odmietnuté potvrdenie účasti, aj keď bol formulár vyplnený zle alebo už zatvorený.
+- **Chyba servera** (`NOTIFY_ERRORS_TO`): odpoveď 5xx kdekoľvek v API, napríklad keď nejde databáza.
+- **Nová registrácia** (`NOTIFY_ATTENDEES_TO`): meno, doprovod, koľko registrácií a osôb je spolu, odkaz na `/admin/`.
+
+Mail o chybe odíde do 10 sekúnd a ďalší toho istého druhu najskôr o 10 minút, so všetkým, čo medzitým pribudlo. Registrácie chodia hneď, najviac jeden mail za minútu. Viac adries sa oddeľuje bodkočiarkou.
+
+Čo je zapnuté, ukáže `/api/health` v položke `notifications` (bez adries). Keď emailer mail neprevezme, API to zapíše do logu (`mail not sent`) a skúša znova o 1, 2, 4 a potom každých 8 minút. Reštart API čakajúce maily zahodí; registrácie sú v databáze a v `/admin`.
+
+Dve obmedzenia:
+
+- Keď sa požiadavky k API vôbec nedostanú (výpadok 19. – 20. 12. 2026), API o tom nevie a nič nepošle. Na to treba kontrolu zvonku.
+- Emailer si odoslané maily necháva vo svojej databáze. Pri mazaní mien po plese ich treba zmazať aj tam a v schránkach organizátorov.
 
 ### Databáza: migrácie a seed
 
@@ -330,6 +351,7 @@ Odporúčanie: na ples **ručné nasadenie zo zipu**. Build sa robí lokálne a 
 - **HTTP 500 na `/app.js?...`**: Node sa nespustil. Log je v `App_Data\iisnode` (File Manager). Najčastejšie príčiny sú verzia Node.js staršia ako 18.17 alebo chyba v `App_Data\.env`.
 - **CORS chyba v prehliadači**: `WEB_ORIGIN` sa musí presne zhodovať s adresou webu (`https://srdcom.tuke.sk`, bez lomky na konci).
 - **`"database":"down"`** alebo **`"not_configured"`**: zlé údaje v `App_Data\.env`, súbor chýba, alebo firewall databázy. Stena aj tak beží z pribaleného dátového balíka.
+- **Notifikácie nechodia**: `/app.js?/api/health` musí mať v `notifications` hodnotu `true`; ak nemá, v `App_Data\.env` chýba `EMAILER_URL`, `EMAILER_ACCOUNT` alebo adresa. Ak ju má, dôvod je v logu iisnode pri `mail not sent`: `the emailer answered 400 Email Failed` znamená neznámy kód účtu alebo nedostupnú databázu emailera, `fetch failed`, že na adrese `EMAILER_URL` nikto neodpovedá. Keď log nehlási nič, mail prevzal emailer a treba hľadať v ňom.
 - **Fotky**: hláška „Fotka je príliš veľká" (HTTP 413) znamená fotku nad 1,2 MB po zmenšení v telefóne (nemalo by nastať). Riadok `ExperimentalWarning: buffer.File` v logu iisnode je od Node.js 18 pri čítaní fotky a nevadí. Karta Fotky hostí v `/admin` hlási chybu, kým nie je spustená migrácia `0004_photos.sql`.
 
 ### Vercel (pôvodné nasadenie, ruší sa)

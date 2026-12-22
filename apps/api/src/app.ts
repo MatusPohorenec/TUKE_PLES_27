@@ -1,9 +1,10 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
 import { HTTPException } from 'hono/http-exception';
-import { VENUES, VENUE_KEYS, type VenueKey } from '@ples/shared';
+import { LIMITS, VENUES, VENUE_KEYS, type VenueKey } from '@ples/shared';
 import { getDb, isDatabaseConfigured, sql } from '@ples/db';
 import { ApiFailure } from './lib/http.ts';
+import { notifier, withCompanion } from './lib/notify.ts';
 import { ensureSecret } from './lib/security.ts';
 import { routeOf } from './lib/venue.ts';
 import { adminRoutes } from './routes/admin.ts';
@@ -24,11 +25,21 @@ const logPath = (path: string) => path
   .replace(/[^\x21-\x7e]/g, '?')
   .slice(0, 160);
 
+/** Who wanted to confirm, from the body of a refused confirmation (the form allows no longer names). */
+async function guestsIn(c: Context): Promise<string[]> {
+  const body = await c.req.json().catch(() => null) as { name?: unknown; companion?: unknown } | null;
+  const nameOf = (value: unknown) => (typeof value === 'string' && value.length <= LIMITS.attendeeNameChars ? value.trim() : '');
+  const name = nameOf(body?.name);
+  return name ? [withCompanion(name, nameOf(body?.companion))] : [];
+}
+
 /**
  * One line in the iisnode log (stderr) per rejected write (POST, PATCH, DELETE answered with 4xx or 5xx) and per
  * server error of any request. The TUKE server keeps no IIS access logs, so a light, photo or attendance the API
  * refused left no trace anywhere (checked 2026-12-08). Time, status, method, path, error code and duration only:
  * no address, device, name, body or query string. Registered first, so it sees the final answer of every route.
+ * The ones a person has to know about (a confirmation of attendance that did not go through, a server error) also go
+ * out by e-mail to the organisers, there with the guest's name (notify.ts).
  */
 app.use('*', async (c, next) => {
   const started = Date.now();
@@ -40,6 +51,13 @@ app.use('*', async (c, next) => {
   const code = err instanceof ApiFailure ? (err.detail ? `${err.code}(${err.detail.replace(/[^\x21-\x7e]/g, '?').slice(0, 80)})` : err.code)
     : err instanceof HTTPException ? 'http_error' : err ? 'server_error' : status === 404 ? 'not_found' : '-';
   console.error(`[api] ${new Date().toISOString()} ${status} ${c.req.method} ${logPath(c.req.path)} ${code} ${Date.now() - started}ms`);
+  const { venue, route } = routeOf(c);
+  const registration = c.req.method === 'POST' && VENUES[venue].onboarding && route === `/events/${VENUES[venue].event}/attendees`;
+  notifier.failure({
+    registration, status, code, request: `${c.req.method} ${logPath(c.req.path)}`,
+    reasons: err ? [err.message || err.name] : [],
+    guests: registration && notifier.on.errors ? await guestsIn(c) : [],
+  });
 });
 
 /**
@@ -82,7 +100,7 @@ for (const venue of Object.values(VENUES)) {
     c.header('Cache-Control', 'no-store');
     return c.json({
       ok: true, venue: venue.key, database: databases[venue.key], databases,
-      driver: isDatabaseConfigured(venue.key) ? 'mssql' : null, commit: process.env.APP_COMMIT ?? null,
+      driver: isDatabaseConfigured(venue.key) ? 'mssql' : null, notifications: notifier.on, commit: process.env.APP_COMMIT ?? null,
     });
   });
   app.route(`${base}/gate`, gateRoutes);

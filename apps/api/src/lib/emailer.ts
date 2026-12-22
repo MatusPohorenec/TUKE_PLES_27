@@ -1,0 +1,94 @@
+/**
+ * TUKE's central e-mail service (the „emailer", an internal REST API): it queues a mail and sends it from an account of
+ * the university, within about a minute. And the collector that turns many events into few mails.
+ * The emailer keeps every mail in its own database for good.
+ */
+export interface Mail { to: string; subject: string; html: string }
+export interface EmailerConfig { url: string; account: string }
+
+/** EMAILER_URL (the address of the service, without /api) and EMAILER_ACCOUNT (code of a sender account there). */
+export function emailerConfig(env: Record<string, string | undefined>): EmailerConfig | null {
+  const url = env.EMAILER_URL?.trim().replace(/\/+$/, '');
+  const account = env.EMAILER_ACCOUNT?.trim();
+  return url && account ? { url, account } : null;
+}
+
+/** Resolves once the emailer has queued the mail; anything else is an error with the reason. */
+export async function sendMail({ url, account }: EmailerConfig, mail: Mail, timeoutMs = 30_000): Promise<void> {
+  const res = await fetch(`${url}/api/Email/create`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      to: mail.to, subject: mail.subject, body: mail.html, isBodyHtml: true, isHighPriority: false,
+      emailAccountCode: account, appCode: 'PLES-2027',
+    }),
+    redirect: 'error', // followed, a 301 becomes a GET whose 200 would look like a mail that was taken
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  const answer = (await res.text()).replace(/\s+/g, ' ').trim().slice(0, 200);
+  if (!res.ok) throw new Error(`the emailer answered ${res.status} ${answer}`);
+}
+
+/** Equal entries as one, with the moments of the first and the last of them. */
+export interface Group<T> { entry: T; count: number; first: number; last: number }
+
+/**
+ * Collects entries and hands them to `send` in groups (equal = the same key), the oldest first: the first mail gatherMs
+ * after its first entry, then at most one mail per everyMs. What was not taken (the emailer or its database is down)
+ * stays and goes out with what came meanwhile after retryMs, then 2, 4 and at most 8 times as long.
+ * In memory only: a restart of the API forgets what still waits (its log and /admin have it).
+ */
+export function collector<T>({ key, merge = older => older, send, gatherMs, everyMs, retryMs, onError }: {
+  key: (entry: T) => string;
+  /** the entry of a group from two equal ones; without it the oldest stays */
+  merge?: (older: T, newer: T) => T;
+  send: (groups: Group<T>[]) => Promise<void>;
+  gatherMs: number;
+  everyMs: number;
+  retryMs: number;
+  onError: (err: unknown, retryMs: number) => void;
+}): (entry: T) => void {
+  const waiting = new Map<string, Group<T>>();
+  let planned = false; // one mail at a time: a timer runs or a mail is on its way
+  let earliest = 0; // no mail before this moment
+  let failures = 0;
+
+  const put = (group: Group<T>) => {
+    const k = key(group.entry);
+    const known = waiting.get(k);
+    const [older, newer] = known && known.first <= group.first ? [known, group] : [group, known];
+    waiting.set(k, newer ? {
+      entry: merge(older.entry, newer.entry), count: older.count + newer.count,
+      first: older.first, last: Math.max(older.last, newer.last),
+    } : older);
+  };
+
+  const plan = () => {
+    if (planned || !waiting.size) return;
+    planned = true;
+    setTimeout(() => { void flush(); }, Math.max(gatherMs, earliest - Date.now())).unref();
+  };
+
+  const flush = async () => {
+    const groups = [...waiting.values()].sort((a, b) => a.first - b.first);
+    waiting.clear();
+    try {
+      await send(groups);
+      failures = 0;
+      earliest = Date.now() + everyMs;
+    } catch (err) {
+      const again = retryMs * 2 ** Math.min(failures++, 3);
+      groups.forEach(put);
+      earliest = Date.now() + again;
+      onError(err, again);
+    }
+    planned = false;
+    plan();
+  };
+
+  return entry => {
+    const now = Date.now();
+    put({ entry, count: 1, first: now, last: now });
+    plan();
+  };
+}

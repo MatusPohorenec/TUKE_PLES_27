@@ -13,11 +13,12 @@
  */
 import { Hono } from 'hono';
 import {
-  AttendeeSchema, CEREMONY_SECONDS, LIMITS, PinSubmitSchema, nightState, type AttendeeResponse, type EventInfo, type LivePin,
+  AttendeeSchema, CEREMONY_SECONDS, LIMITS, PinSubmitSchema, VENUES, nightState, type AttendeeResponse, type EventInfo, type LivePin,
   type LiveResponse, type LiveTotals, type NightState, type SubmitResponse, type SummaryPlace, type SummaryResponse, type VenueKey,
 } from '@ples/shared';
 import { getDb, isDatabaseConfigured, sql, type Db, type EventRow, type PinRow } from '@ples/db';
 import { CACHE, fail, readJson, shared } from '../lib/http.ts';
+import { notifier, type Confirmation } from '../lib/notify.ts';
 import { photoFeed } from '../lib/photos.ts';
 import { clientIp, deviceHash, hasSession, ipHash, safeEqual, sha256 } from '../lib/security.ts';
 import { venueOf } from '../lib/venue.ts';
@@ -85,6 +86,14 @@ async function totals(d: Db, eventId: number): Promise<LiveTotals> {
 const toLivePin = (p: PinRow): LivePin => ({
   id: p.id, name: p.place_name, countryCode: p.country_code, lat: p.lat, lon: p.lon, visitKind: p.visit_kind, createdAt: p.created_at.toISOString(),
 });
+
+/** Tells the organisers about a confirmed attendance (a mail, notify.ts), with how many there are by now. Never fails. */
+async function announce(d: Db, eventId: number, attendee: Omit<Confirmation, 'total'>): Promise<void> {
+  const now = await d.selectFrom('attendees')
+    .select(eb => [eb.fn.countAll<number>().as('registrations'), eb.fn.count<number>('companion_name').as('companions')])
+    .where('event_id', '=', eventId).executeTakeFirst().catch(() => undefined);
+  notifier.attendee({ ...attendee, total: now ? { registrations: now.registrations, persons: now.registrations + now.companions } : null });
+}
 
 // identical for every viewer: computed once per interval, whatever the number of screens and phones polling;
 // keyed by venue and event, the venues never see each other's lights
@@ -179,6 +188,8 @@ export const eventRoutes = new Hono()
     const row = await d.insertInto('attendees')
       .values({ event_id: ev.id, full_name: input.name, affiliation: input.affiliation, companion_name: companion, device_hash: device, ip_hash: ip })
       .output('inserted.id').executeTakeFirstOrThrow();
+    // in the background: the guest never waits for a mail
+    if (notifier.on.attendees && VENUES[venue].onboarding) void announce(d, ev.id, { id: row.id, name: input.name, companion });
     c.header('Cache-Control', CACHE.none);
     return c.json({ id: row.id, name: input.name, companion } satisfies AttendeeResponse, 201);
   })
