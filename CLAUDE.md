@@ -249,7 +249,8 @@ removes only deploy/web, deploy/api and the two zips, so a new download into dep
   web.config holds only httpErrors (Plesk's error pages), tracing and the ASP.NET temp folder: the iisnode handler
   (`plesk-handler-iisnode`) and Plesk's URL Rewrite rules live in the server's own IIS configuration.
 - Logs and certificates (checked 2026-12-08 in Plesk, read only; the user's Plesk login also shows 50+ other production
-  apps: open only srdcom.tuke.sk = Plesk domain id 165 and api.srdcom.tuke.sk = id 166). iisnode logs: File Manager of
+  apps: open only srdcom.tuke.sk = Plesk domain id 165 and api.srdcom.tuke.sk = id 166). iisnode logs: over FTP with
+  WinSCP and the site ples-api (`get -latest "App_Data/iisnode/*stderr*"`, since 2026-12-22), or File Manager of
   id 166, `currentDir=/api.srdcom.tuke.sk/App_Data/iisnode`; a file's text comes from
   `/smb/file-manager/code-editor/domainId/166/?currentDir=…&file=…` (JSON, return only its `content`: the Chrome
   extension blocks output with query strings; close the editor with Cancel), or as raw text from
@@ -1342,16 +1343,18 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   tested locally first; then for the guests' names in them. On the way the API got a fix for a crash on a lost database
   connection. Then the user installed WinSCP, made two FTP accounts and asked to deploy with them: deploy:tuke (section
   „Production"). The user saved the accounts with it and 0bc6866 went up that way (section „Open questions").
-  Then the user had the notice about the outage taken off the onboarding again (e8a191b, deployed the same way).
+  Then the user had the notice about the outage taken off the onboarding again (e8a191b, deployed the same way), and
+  switched the mails on (App_Data\.env); both kinds arrived.
 
 ## Open questions / next
 
 - Notification mails: on since 2026-12-22 08:16 UTC (the user added the four lines to App_Data\.env: the emailer's
   production address and the account TUKE's other apps use, both confirmed by its author). Checked after the edit:
-  `notifications` true/true, both databases up, CORS in both venues, preflight 204, /admin/me 401. A mail from the
-  server itself is not proven yet: look at the first real confirmation, or with the user's OK send one invalid
-  registration (400, nothing stored, a mail about the error only). The local proof ran on the emailer's development
-  version; the production one takes the same request by its code.
+  `notifications` true/true, both databases up, CORS in both venues, preflight 204, /admin/me 401. Proven on
+  production the same day with two registrations the user asked for: a valid one with a companion (201) and one without
+  an affiliation (400, nothing stored); both mails came to the user's mailbox, no „mail not sent" in the API's log
+  (whether the other recipients got theirs was not asked). The valid one (id 34) counts in the guest list until the
+  user deletes it in /admin.
 - Night state machine (section above): the first machine deployed 2026-12-09 (web + API 79a851d; the web 43d1db9
   since that afternoon, the „Production" bullet below); its „Skúška otvorenia" / „Pripraviť znova" ran there that
   day. The rebuilt night (Deň plesu, /stena, no rehearsal states; branch `den-plesu`) needs both zips (no migration),
