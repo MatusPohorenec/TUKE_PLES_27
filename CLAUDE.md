@@ -1341,6 +1341,7 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   tested locally first; then for the guests' names in them. On the way the API got a fix for a crash on a lost database
   connection. Then the user installed WinSCP, made two FTP accounts and asked to deploy with them: deploy:tuke (section
   „Production"). The user saved the accounts with it and 0bc6866 went up that way (section „Open questions").
+  Then the user had the notice about the outage taken off the onboarding again (e8a191b, deployed the same way).
 
 ## Open questions / next
 
@@ -1414,7 +1415,12 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   clips each once, the last sentence ended at 350.27 s; the QR and the guests' counter fade in at 353.9–354.7 s with
   the guests' finale; the fade ramp at 361.76 s (as in v3). (The first take stopped at +305 s: the recorder sent its
   whole growing camera log in one message once a minute and the connection closed; the wall ran smoothly.)
-- Production: web + API 0bc6866 since 2026-12-22 08:01 UTC (the first upload with deploy:tuke, from the Docker PC; no
+- Production: web + API e8a191b since 2026-12-22 08:05 UTC (deploy:tuke, 5 s; no migration): the apology for the
+  outage of 19–20 December is off /onboarding again (the user's decision), nothing else changed (api.mjs differs from
+  0bc6866 only in the commit). Verified after it: health and /build.txt e8a191b with both databases up; all 84 files of
+  the web byte-identical to the build, the notice in none of them; /gate `onboarding` with CORS; the preflight for
+  attendees 204; /admin/me 401; the onboarding in Chrome without the notice and without console errors (form not sent).
+- Before: web + API 0bc6866 since 2026-12-22 08:01 UTC (the first upload with deploy:tuke, from the Docker PC; no
   migration): the apology for the outage of 19–20 December on /onboarding, the fix of the crash on a lost database
   connection, the notification mails (still off: `notifications` false/false in /health). Before the upload the exact
   deploy/api passed api-smoke 170/170 on Node 18.20.6. Verified after it: health and /build.txt 0bc6866 with both
