@@ -13,9 +13,9 @@ const properties = Object.fromEntries(file.toString('utf8').replace(/\r\n[ \t]/g
   return [line.slice(0, colon), line.slice(colon + 1).replace(/\\([nN,;\\])/g, (_, ch: string) => (/n/i.test(ch) ? '\n' : ch))];
 }));
 
-test('BALL_ENTRY: from the arrival to the end of the day in Košice, in UTC', () => {
+test('BALL_ENTRY: from the arrival to 5 in the morning in Košice, in UTC', () => {
   assert.equal(BALL_ENTRY.start, '20270123T173000Z');
-  assert.equal(BALL_ENTRY.end, '20270123T225900Z');
+  assert.equal(BALL_ENTRY.end, '20270124T040000Z');
 });
 
 test('BALL_ENTRY: says what the card on the page says, with plain spaces', () => {
@@ -42,6 +42,7 @@ test('the calendar file is iCalendar as RFC 5545 wants it: CRLF, lines of at mos
   assert.equal(lines.filter(line => line === 'BEGIN:VEVENT').length, 1);
   assert.match(properties.UID!, /@srdcom\.tuke\.sk$/);
   assert.match(properties.DTSTAMP!, /^\d{8}T\d{6}Z$/);
+  assert.match(properties.SEQUENCE!, /^\d+$/); // one more with every change: adding the file again then updates the entry
   assert.ok(properties.PRODID);
 });
 

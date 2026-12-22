@@ -406,9 +406,10 @@ the phone (since 2026-12-09 evening „Začať deň plesu", section „The ball 
   TEMPLATE`, opens the Google Calendar app), „Iný kalendár" = the file; everything else: the file first, „Google
   Kalendár" beside it. The file is a static `/ples-tuke-2027.ics` on purpose: Safari offers to add it, and Chrome and
   Firefox on an iPhone (read in their sources) hand only an http(s) address of the type `text/calendar` to Safari's
-  view, no blob: or data:, and no `download` attribute. Times are in UTC (`BALL_INFO.starts`/`ends`: 18:30 to 23:59,
-  because nobody gave an end of the ball). A change of BALL_INFO needs the same change in the .ics (npm test compares
-  them; CRLF, lines ≤ 75 bytes, `*.ics -text` in .gitattributes); an entry already added does not change. TUKE's IIS
+  view, no blob: or data:, and no `download` attribute. Times are in UTC (`BALL_INFO.starts`/`ends`: 18:30 to 5:00
+  the next morning, the end from the user, 2026-12-22). A change of BALL_INFO needs the same change in the .ics (npm test
+  compares them; CRLF, lines ≤ 75 bytes, `*.ics -text` in .gitattributes) with a new DTSTAMP and SEQUENCE + 1; an entry
+  already added does not change by itself, only when the guest adds the file again (same UID). TUKE's IIS
   serves the file as `text/calendar` by itself. Google's link checked in Chrome on a computer (title, time, place and
   text filled in); neither way tried on a real iPhone or Android phone yet.
   With it (review findings): the greeting skips titles („Ing. Ján Novák, PhD." → „Ďakujeme, Ján!"), remembered names
@@ -1634,9 +1635,8 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
 - Production checks only the user can do: log in at /admin and /vestibul/admin (one password); the wall cycle on the LED
   wall PC (browser in front; `?hold`, `?turns`); a guest light from a phone during a test with „Ples prebieha" (golden arc,
   „Zrušiť toto svetlo": the 6abb1f4 fix); hide/show a light; scene switch.
-- Organisers: the end of the ball (the calendar entry ends at 23:59), the onboarding and teaser texts, the privacy line of
-  the onboarding (TUKE's data protection), whether names are deleted right after the ball, the hold time and number of
-  turns of the cycle.
+- Organisers: the onboarding and teaser texts, the privacy line of the onboarding (TUKE's data protection), whether names
+  are deleted right after the ball, the hold time and number of turns of the cycle.
 - Docker PC: create ples_vestibul_dev (see Local environment).
 - Vercel retirement (the user, in the Vercel dashboard): copy any reviewer comments from https://tuke-ples-27.vercel.app/admin
   (Pripomienky) first, then delete the project tuke-ples-27 and its Neon database. Afterwards delete `vercel.json` and the
