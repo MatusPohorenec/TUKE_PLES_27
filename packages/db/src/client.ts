@@ -123,26 +123,34 @@ export function venueArg(argv = process.argv): VenueKey {
   return key as VenueKey;
 }
 
-function createKysely(c: DbConfig): Kysely<Database> {
+/**
+ * A connection of the pool, not opened yet. When it is lost (SQL Server restarts), tedious emits „end" and then the error;
+ * Kysely 0.27 stops listening at „end", and an error nobody listens to ended the whole API process. The pool checks every
+ * connection before it hands it out, so a lost one needs no more than a line in the log.
+ */
+export function createConnection(c: DbConfig): Tedious.Connection {
   const [host, instanceName] = c.server.split('\\');
+  const connection = new Tedious.Connection({
+    server: host!,
+    authentication: { type: 'default', options: { userName: c.user, password: c.password } },
+    options: {
+      database: c.database,
+      ...(instanceName ? { instanceName } : { port: c.port }),
+      encrypt: c.encrypt,
+      trustServerCertificate: c.trustServerCertificate,
+      connectTimeout: 15_000,
+      requestTimeout: 30_000,
+      appName: 'ples-tuke',
+    },
+  });
+  connection.on('error', err => console.error(`[db] ${new Date().toISOString()} connection lost: ${err.message}`));
+  return connection;
+}
+
+function createKysely(c: DbConfig): Kysely<Database> {
   const dialect = new MssqlDialect({
     tarn: { ...Tarn, options: { min: 0, max: 10, idleTimeoutMillis: 60_000, acquireTimeoutMillis: 20_000 } },
-    tedious: {
-      ...Tedious,
-      connectionFactory: () => new Tedious.Connection({
-        server: host!,
-        authentication: { type: 'default', options: { userName: c.user, password: c.password } },
-        options: {
-          database: c.database,
-          ...(instanceName ? { instanceName } : { port: c.port }),
-          encrypt: c.encrypt,
-          trustServerCertificate: c.trustServerCertificate,
-          connectTimeout: 15_000,
-          requestTimeout: 30_000,
-          appName: 'ples-tuke',
-        },
-      }),
-    },
+    tedious: { ...Tedious, connectionFactory: () => createConnection(c) },
   });
   return new Kysely<Database>({ dialect });
 }
