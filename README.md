@@ -6,11 +6,11 @@
 |---|---|
 | `/` | Stena: obrazovka pre LED stenu, vždy v režime kiosku (bez odkazov a tlačidiel, kurzor sa skryje, obrazovka nezhasne); lištu s odkazmi ukáže `?kiosk=0`. Na mobile namiesto QR panelu tlačidlo „Pridaj svoje svetlo" (aj počas čakacieho obrazu a otvorenia, keď QR panel na plátne ešte čaká). Predvolene sa strieda 2D mapa a 3D zemeguľa (pozri [Stena: striedanie 2D a 3D](#stena-striedanie-2d-a-3d)); `?view=2d` ukazuje len mapu, `?view=3d` len zemeguľu. Fotky hostí sa na nej ukazujú ako pohľadnice (pozri [Fotky hostí](#fotky-hostí)). Zvuk slávnostného otvorenia len s `?zvuk=1`. |
 | `/stena` | Plátno v sále na plese: tá istá stena v režime kiosku, bez prihlásenia a so zvukom slávnostného otvorenia (bez zvuku `/stena?zvuk=0`); na plese ho otvára skript `tools/platno/Spustit-platno.cmd` (zvuk bez kliknutia, pozri nižšie). Pred dňom plesu ukazuje tmavú obrazovku (hviezda a „Pst… ešte je zhasnuté.", nič na klikanie), v deň plesu čakací obraz, potom otvorenie a večer (pozri [Slávnostné otvorenie](#slávnostné-otvorenie-s-hudbou-a-komentárom)). |
-| `/onboarding` | Potvrdenie účasti: meno, príslušnosť a voliteľne doprovod. Cieľ QR kódu na pozvánkach a na programoch na stoloch. Pred plesom jediná otvorená stránka, od dňa plesu presmeruje na `/zapoj-sa` (aj s `?k=`). |
+| `/onboarding` | Potvrdenie účasti: meno, e-mail, príslušnosť a voliteľne doprovod. Hosťovi potom príde potvrdenie e-mailom. Cieľ QR kódu na pozvánkach a na programoch na stoloch. Pred plesom jediná otvorená stránka, od dňa plesu presmeruje na `/zapoj-sa` (aj s `?k=`). |
 | `/porovnanie` | 3D zemeguľa a 2D mapa vedľa seba v rozlíšení LED steny, spustené naraz. |
 | `/mapa` | Interaktívna mapa: filtre podľa typu spolupráce, detail miesta so zdrojmi. |
 | `/zapoj-sa` | Formulár pre hostí na plese (cieľ QR kódu na stene): miesta, kde boli, a fotka k svetlu alebo z plesu. |
-| `/admin` | Administrácia: stav plesu, fotky hostí (schvaľovanie), potvrdená účasť (CSV), scéna steny, kód v QR, svetlá hostí (skryť, pred plesom aj zmazať všetky), pripomienky. Vždy dostupná, dá sa ovládať z telefónu. |
+| `/admin` | Administrácia: stav plesu, fotky hostí (schvaľovanie), potvrdená účasť (e-maily hostí, CSV), scéna steny, kód v QR, svetlá hostí (skryť, pred plesom aj zmazať všetky), pripomienky. Vždy dostupná, dá sa ovládať z telefónu. |
 | `/o-projekte` | Zdroje dát a licencie. |
 
 **Pred plesom, deň plesu, otvorenie, ples, po plese.** Stav plesu mení admin v `/admin` v karte Stav plesu, celú noc z telefónu. Karta ukáže len tlačidlá krokov, ktoré sa z aktuálneho stavu dajú urobiť (stavový automat `NIGHT` v `packages/shared/src/night.ts`), a API iný krok odmietne:
@@ -205,7 +205,7 @@ Web beží na http://localhost:5173 (vestibul na http://localhost:5173/vestibul)
 
 - `npm run typecheck` – kontrola typov všetkých balíkov
 - `npm run db:seed -- --force` – znova naimportuje dátový balík aj keď sa nezmenil
-- `node tools/api-smoke.mjs` a `node tools/api-smoke.mjs --venue vestibul` – test všetkých adries API proti lokálnemu API, aj s kontrolou, že svetlá jedného miesta sa v druhom neukážu. Test plesu čaká, kým sa otvorenie samo prepne na ples, preto API aj test treba spustiť s krátkym otvorením, `CEREMONY_SECONDS=3` v prostredí oboch (Git Bash: `CEREMONY_SECONDS=3 npm run dev` a `CEREMONY_SECONDS=3 node tools/api-smoke.mjs`); bez neho test plesu hneď skončí s chybou. E-mailové notifikácie skontroluje, keď má API aj test v prostredí `EMAILER_URL=http://127.0.0.1:8799`, `EMAILER_ACCOUNT=smoke`, `NOTIFY_ERRORS_TO=errors@example.com` a `NOTIFY_ATTENDEES_TO=attendees@example.com`: emailer vtedy hrá samotný test. Proti API, ktoré by maily poslalo niekomu inému, sa test nespustí
+- `node tools/api-smoke.mjs` a `node tools/api-smoke.mjs --venue vestibul` – test všetkých adries API proti lokálnemu API, aj s kontrolou, že svetlá jedného miesta sa v druhom neukážu. Test plesu čaká, kým sa otvorenie samo prepne na ples, preto API aj test treba spustiť s krátkym otvorením, `CEREMONY_SECONDS=3` v prostredí oboch (Git Bash: `CEREMONY_SECONDS=3 npm run dev` a `CEREMONY_SECONDS=3 node tools/api-smoke.mjs`); bez neho test plesu hneď skončí s chybou. E-mailové notifikácie a potvrdenia hosťom skontroluje, keď má API aj test v prostredí `EMAILER_URL=http://127.0.0.1:8799`, `EMAILER_ACCOUNT=smoke`, `NOTIFY_ERRORS_TO=errors@example.com` a `NOTIFY_ATTENDEES_TO=attendees@example.com`: emailer vtedy hrá samotný test. Proti API, ktoré by maily poslalo niekomu inému, sa test nespustí
 - `npm test` – jednotkové testy
 - `npm run build:tuke` – build na nasadenie na TUKE (pozri nižšie)
 
@@ -253,15 +253,24 @@ API posiela maily cez centrálny emailer TUKE. Ten mail zaradí do fronty a odo�
 - **Registrácia neprešla** (`NOTIFY_ERRORS_TO`): kto, kedy a prečo. Hlási sa každé odmietnuté potvrdenie účasti, aj keď bol formulár vyplnený zle alebo už zatvorený.
 - **Chyba servera** (`NOTIFY_ERRORS_TO`): odpoveď 5xx kdekoľvek v API, napríklad keď nejde databáza.
 - **Nová registrácia** (`NOTIFY_ATTENDEES_TO`): meno, doprovod, koľko registrácií a osôb je spolu, odkaz na `/admin/`.
+- **Potvrdenie účasti pre hosťa** (na e-mail z formulára): meno a doprovod, kedy a kde ples je, dress code, odkazy do kalendára. Chodí vždy, keď je nastavený emailer.
 
-Mail o chybe odíde do 10 sekúnd a ďalší toho istého druhu najskôr o 10 minút, so všetkým, čo medzitým pribudlo. Registrácie chodia hneď, najviac jeden mail za minútu. Viac adries sa oddeľuje bodkočiarkou.
+Mail o chybe odíde do 10 sekúnd a ďalší toho istého druhu najskôr o 10 minút, so všetkým, čo medzitým pribudlo. Registrácie chodia organizátorom hneď, najviac jeden mail za minútu. Viac adries sa oddeľuje bodkočiarkou.
 
-Čo je zapnuté, ukáže `/api/health` v položke `notifications` (bez adries). Keď emailer mail neprevezme, API to zapíše do logu (`mail not sent`) a skúša znova o 1, 2, 4 a potom každých 8 minút. Reštart API čakajúce maily zahodí; registrácie sú v databáze a v `/admin`.
+Potvrdenie hosťovi odchádza hneď po registrácii a registráciu nikdy nezdrží ani nezastaví. Čaká priamo v databáze (stĺpec `mailed_at` je prázdny, kým mail emailer neprevezme), takže ho nestratí ani vypnutý emailer, ani reštart API. Karta „Potvrdená účasť" v `/admin` ukazuje adresu každého hosťa a čas odoslania:
 
-Dve obmedzenia:
+- **Doplniť e-mail** má hosť, ktorý sa registroval skôr, než formulár e-mail pýtal. Po uložení mu potvrdenie odíde samo.
+- **Zmeniť** opraví preklep a pošle potvrdenie na novú adresu. Uloženie tej istej adresy ho pošle znova.
+
+Odpovede hostí idú na adresu z `NOTIFY_GUESTS_REPLY_TO` a mail im odpoveď ponúkne. Keď nastavená nie je, mail napíše, že sa posiela automaticky. Formulár je verejný, preto za deň odíde najviac 300 potvrdení a na jednu adresu 20; zvyšok počká.
+
+Čo je zapnuté, ukáže `/api/health` v položke `notifications` (bez adries). Keď emailer mail neprevezme, API to zapíše do logu (`mail not sent`) a skúša znova o 1, 2, 4 a potom každých 8 minút (potvrdenie hosťovi najneskôr po hodine). Reštart API zahodí čakajúce maily organizátorom; registrácie sú v databáze a v `/admin`.
+
+Tri obmedzenia:
 
 - Keď sa požiadavky k API vôbec nedostanú (výpadok 19. – 20. 12. 2026), API o tom nevie a nič nepošle. Na to treba kontrolu zvonku.
-- Emailer si odoslané maily necháva vo svojej databáze. Pri mazaní mien po plese ich treba zmazať aj tam a v schránkach organizátorov.
+- Emailer si odoslané maily necháva vo svojej databáze. Pri mazaní mien a e-mailov po plese ich treba zmazať aj tam a v schránkach organizátorov.
+- „Odoslané" znamená, že mail prevzal emailer. Keď adresa neexistuje, správa o nedoručení príde do schránky účtu, z ktorého emailer posiela, a `/admin` o nej nevie.
 
 ### Databáza: migrácie a seed
 
@@ -285,6 +294,8 @@ npm run db:seed -- --env .env.tuke
 ```
 
 **Poradie:** najprv `db:migrate`, potom `db:seed`. Od slávnostného otvorenia musí byť na databáze migrácia `0006_show.sql` skôr, než sa spustí seed (seed zapisuje stĺpec `show_state`, bez neho zlyhá) a skôr, než sa nahrá nový web a API (tlačidlá „Slávnostné otvorenie" v `/admin` ho potrebujú). To isté platí pre vestibul (`--venue vestibul`).
+
+Migráciu `0007_attendee_email.sql` (e-mail hosťa) spusti pred nasadením API, ktoré e-maily posiela. Len pridáva dva prázdne stĺpce, preto ju možno spustiť aj počas registrácií: staré API s ňou beží ďalej. Nové API bez nej registrácie prijíma tiež, len bez adresy a bez potvrdenia, a začne ich ukladať samo, keď migrácia prebehne.
 
 Oba príkazy najprv vypíšu, kam sa pripájajú. Seed sa dá spustiť opakovane: so `--if-needed` neurobí nič, keď je databáza aktuálna. Nový dátový balík (`data/tuke_cooperation.json`) sa do databázy dostane len týmto príkazom, nasadenie ho samo neimportuje. Nový balík treba zároveň nasadiť s API, lebo API z neho servíruje zemeguľu, keď databáza neodpovedá. Databáza vestibulu má balík vlastný: rovnaké príkazy s `--venue vestibul` (pozri nižšie).
 
@@ -381,7 +392,7 @@ Odporúčanie: **WinSCP z vývojového počítača**, zip cez Plesk ako záloha.
 - **HTTP 500 na `/app.js?...`**: Node sa nespustil. Log je v `App_Data\iisnode` (File Manager). Najčastejšie príčiny sú verzia Node.js staršia ako 18.17 alebo chyba v `App_Data\.env`.
 - **CORS chyba v prehliadači**: `WEB_ORIGIN` sa musí presne zhodovať s adresou webu (`https://srdcom.tuke.sk`, bez lomky na konci).
 - **`"database":"down"`** alebo **`"not_configured"`**: zlé údaje v `App_Data\.env`, súbor chýba, alebo firewall databázy. Stena aj tak beží z pribaleného dátového balíka.
-- **Notifikácie nechodia**: `/app.js?/api/health` musí mať v `notifications` hodnotu `true`; ak nemá, v `App_Data\.env` chýba `EMAILER_URL`, `EMAILER_ACCOUNT` alebo adresa. Ak ju má, dôvod je v logu iisnode pri `mail not sent`: `the emailer answered 400 Email Failed` znamená neznámy kód účtu alebo nedostupnú databázu emailera, `fetch failed`, že na adrese `EMAILER_URL` nikto neodpovedá. Keď log nehlási nič, mail prevzal emailer a treba hľadať v ňom.
+- **Notifikácie nechodia**: `/app.js?/api/health` musí mať v `notifications` hodnotu `true`; ak nemá, v `App_Data\.env` chýba `EMAILER_URL`, `EMAILER_ACCOUNT` alebo adresa. Ak ju má, dôvod je v logu iisnode pri `mail not sent`: `the emailer answered 400 Email Failed` znamená neznámy kód účtu alebo nedostupnú databázu emailera, `fetch failed`, že na adrese `EMAILER_URL` nikto neodpovedá. Keď log nehlási nič, mail prevzal emailer a treba hľadať v ňom. Potvrdenie hosťovi, ktoré ešte neodišlo, má v `/admin` text „čaká na odoslanie" a v logu `guest mail not sent`.
 - **`deploy:tuke` hlási „Peer certificate rejected"**: FTP server má iný certifikát ako odtlačok v `tools/deploy-tuke.mjs` (certifikát Plesku, platný do 11. 2. 2024). Neprihlasuj sa, kým správcovia TUKE nepotvrdia nový odtlačok; potom ho v skripte vymeň. „Je zapnutá VPN TUKE?" znamená, že port 21 neodpovedá: mimo siete TUKE je zatvorený.
 - **Fotky**: hláška „Fotka je príliš veľká" (HTTP 413) znamená fotku nad 1,2 MB po zmenšení v telefóne (nemalo by nastať). Riadok `ExperimentalWarning: buffer.File` v logu iisnode je od Node.js 18 pri čítaní fotky a nevadí. Karta Fotky hostí v `/admin` hlási chybu, kým nie je spustená migrácia `0004_photos.sql`.
 

@@ -47,9 +47,10 @@ and „The wall").
 - Never develop or experiment against the TUKE database; it is written only by `db:migrate` / `db:seed` with
   `--env .env.tuke`, and only with the user's OK. Test lights on production only with the user's OK (they show on the wall).
 - Guest lights stay anonymous (device/IP only as HMAC hashes). The onboarding stores a name and an affiliation (personal
-  data, the user's decision 2026-10-27): only in the ball's database, shown only in /admin (and its CSV), deleted after the
-  ball, never linked to lights, never in the repo or in logs. Since 2026-12-22 (the user's decision) the names also go to
-  the organisers in the notification mails. Nomination PDFs contain names/e-mails: store aggregates only.
+  data, the user's decision 2026-10-27) and since 2026-12-22 the guest's e-mail address: only in the ball's database, shown
+  only in /admin (and its CSV), deleted after the ball, never linked to lights, never in the repo or in logs. Since
+  2026-12-22 (the user's decision) the names also go to the organisers in the notification mails, and each guest gets a
+  confirmation to that address. Nomination PDFs contain names/e-mails: store aggregates only.
   Guests' photos (faces) are personal data too: only in the venue's database, shown on the wall once approved (or at
   once in mode auto) and in /admin, metadata (EXIF/GPS) stripped, deleted after the ball („Zmazať všetky fotky").
 
@@ -70,6 +71,7 @@ apps/web         Vite + React 19 + TypeScript; globe = globe.gl 2.46 + three r18
                    borders.ts (globe outlines, one LineSegments), useGlobeScene.ts (creates the 3D or 2D scene)
   src/components   PlaceSpotlight.tsx (cards on the wall; `Stage` shared with the photos), PhotoMoments.tsx (guests' photos
                    on the wall), PhotoPanel.tsx (photo upload on /zapoj-sa), AdminPhotos.tsx (photo moderation in /admin),
+                   GuestEmail.tsx (a guest's address in /admin's list: the state of the mail, fill in, correct),
                    ArchiveMoments.tsx (archive photos in the opening) + postcard.ts (shared postcard layout: placeCard,
                    pictureSize, ringBox; tested), AdminArchive.tsx (archive photos in /admin),
                    CountUp.tsx (smooth counters), GlobeTooltip, QrCode (+ emblemQr.ts: the wall's QR in the shape of the
@@ -82,7 +84,7 @@ apps/web         Vite + React 19 + TypeScript; globe = globe.gl 2.46 + three r18
                    show.ts (pure logic of the ceremony: showPhase, wallView, manifest, photo slots; tested), showAudio.ts
                    (Web Audio: music, sentences, ducking, fade), useShow.ts (the wall's phase from the event), redirect.ts
                    (redirectOf: / → /onboarding before the ball, /onboarding → /zapoj-sa from its start; tested), calendar.ts
-                   (the ball as a calendar entry: public/ples-tuke-2027.ics + Google's link; tested), feed.ts
+                   (which way into a calendar fits the device: public/ples-tuke-2027.ics or Google's link; tested), feed.ts
                    (eventFromSummary, switchedOff: a 404 of the feed is a switched-off event, no backoff; tested),
                    writes.ts (writeGuard: the admin's 10 s reload never undoes a step on screen; tested), kiosk.ts
                    (useKiosk: wake lock + hidden cursor; wantsSound: /stena unless ?zvuk=0, or ?zvuk=1), awake.ts
@@ -96,8 +98,9 @@ apps/api         Hono 4 REST API under /api (routes: gate, globe, events, photos
                  (HMACs, client IP = last X-Forwarded-For entry, admin cookie Path=/ SameSite=Strict), lib/venue.ts
                  (venueOf(c) from the path), lib/jpeg.ts (cleanJpeg: check a JPEG, drop its metadata), lib/photos.ts
                  (photo metadata for the wall, the live feed and the admin), lib/emailer.ts (client of TUKE's e-mail
-                 service + collector: many events, few mails) + lib/notify.ts (which answers are mailed, to whom, the
-                 texts); tested, app.test.ts sends requests through the whole API with an emailer of its own
+                 service + collector: many events, few mails) + lib/notify.ts (which answers are mailed to the
+                 organisers, the texts) + lib/guestmail.ts (the guest's own confirmation: its text and its queue, the
+                 table itself); tested, app.test.ts sends requests through the whole API with an emailer of its own
 packages/db      MS SQL Server via Kysely 0.27 + tedious 19: migrations/*.sql (T-SQL, GO batches, applied by
                  src/migrations.ts, recorded in dbo.schema_migrations), schema.ts (Kysely types = SQL names), client.ts
                  (per venue: MSSQL_* / MSSQL_VESTIBUL_* env, one pool each, withSchema('dbo'); createConnection, which
@@ -105,7 +108,8 @@ packages/db      MS SQL Server via Kysely 0.27 + tedious 19: migrations/*.sql (T
                  cli/migrate.ts, cli/seed.ts
 packages/shared  constants.ts (ORIGIN, TUKE_FOUNDED, MILESTONES, VENUES, CATEGORY_GROUPS, CATEGORIES, LIMITS …), night.ts (the
                  ball night as a state machine: NIGHT, NIGHT_AUTO, nightState (by the clock), nightStep, nightMatches,
-                 CEREMONY_SECONDS; re-exported by constants.ts; tested), api.ts
+                 CEREMONY_SECONDS; re-exported by constants.ts; tested), calendar.ts (the ball as a calendar entry, for
+                 the page and the guests' mail; `@ples/shared/calendar`), api.ts
                  (zod schemas, response types); `@ples/shared/constants` has no zod, for the browser bundle
 data/            tuke_cooperation.json (+ .csv) = the versioned dataset (source of truth for hard facts), raw/, evidence/
                  otvaranie-texty.json (texts of the ceremony's sentences) + otvaranie-audio.lock.json (what was recorded)
@@ -222,6 +226,9 @@ of the new process after 1.2 s. Both accounts land in the folder of their site a
 **Migration 0006 first** (since the ceremonial opening): `db:migrate` must have applied 0006_show.sql on a database
 before `db:seed` runs on it (the seed's MERGE names `show_state`, so it fails without the column) and before the new
 web/API are used against it (the admin card's PATCH of `show` needs it). Both TUKE databases have it since 2026-12-09.
+**Migration 0007** (the guests' addresses, two empty columns) before the API that mails the guests. Any time, also while
+guests register: 04f167c runs on the migrated database (tested), and the new API without it takes registrations as
+before, without the address, and starts to keep addresses by itself once the columns are there (`keepsEmails`).
 Backups: before the 2026-11-04 upload the user downloaded the running sites from Plesk into `deploy/backups`
 (git-ignored, native PC): `backup-411_http.zip` (httpdocs incl. Plesk's web.config) and `backup-411-api.zip` (the API
 site incl. App_Data with the production **`.env`** and iisnode logs), both acc353b. A rollback = upload a backup zip the
@@ -244,7 +251,7 @@ removes only deploy/web, deploy/api and the two zips, so a new download into dep
   MSSQL_TRUST_SERVER_CERTIFICATE=true, NODE_ENV=production, WEB_ORIGIN=https://srdcom.tuke.sk, ADMIN_PASSWORD, optional
   SESSION_SECRET – else generated into `app_settings`; MSSQL_VESTIBUL_DATABASE (+ _USER/_PASSWORD) once the lobby's
   database exists; EMAILER_URL, EMAILER_ACCOUNT, NOTIFY_ERRORS_TO, NOTIFY_ATTENDEES_TO for the notification mails,
-  set since 2026-12-22) and the iisnode logs (`App_Data\iisnode`). IIS never serves App_Data.
+  set since 2026-12-22, optional NOTIFY_GUESTS_REPLY_TO) and the iisnode logs (`App_Data\iisnode`). IIS never serves App_Data.
 - Plesk Node.js settings of api.srdcom.tuke.sk: Application Root = Document Root = /api.srdcom.tuke.sk, startup file app.js,
   mode production. Never click NPM install or Auto-configure. Plesk Obsidian 18.0.83 (December 2026): the Node.js
   Toolkit page now shows Application Type „Server-side (Vanilla Node.js)", Run script and Auto-configure. The site's
@@ -388,8 +395,9 @@ the phone (since 2026-12-09 evening „Začať deň plesu", section „The ball 
   ceremony „Slávnostné otvorenie", ball „Ples prebieha", after „Po plese"; the lobby's four status buttons (`LOBBY`): draft „Vypnutý",
   open „Pripravený", live „Zapnutý", closed „Len na pozeranie". The seed creates a new ball as open
   and a new lobby as draft. The lobby has no onboarding (`VENUES[…].onboarding`), so it shows the teaser unless live.
-- Onboarding (/onboarding, Onboarding.tsx): name + affiliation (free text with a datalist: roles, faculties „FEI TUKE",
-  partner, guest) + optional companion (the user, 2026-10-27: „nech vedia pridať aj doprovod"; pill „Prídem s
+- Onboarding (/onboarding, Onboarding.tsx): name + e-mail (since 2026-12-22, section „Notification mails"; required in the
+  form, optional in the API: a page opened before it still gets through) + affiliation (free text with a datalist: roles,
+  faculties „FEI TUKE", partner, guest) + optional companion (the user, 2026-10-27: „nech vedia pridať aj doprovod"; pill „Prídem s
   doprovodom" reveals „Meno a priezvisko doprovodu", one companion per confirmation), button „Záväzne potvrdiť účasť",
   privacy line, thank-you card („… aj s doprovodom (…) je potvrdená. Uvidíme sa pod hviezdami."), „Potvrdiť účasť ďalšej
   osoby"; names confirmed from the browser are remembered (localStorage). From the start of the ball (gate open: live
@@ -416,11 +424,12 @@ the phone (since 2026-12-09 evening „Začať deň plesu", section „The ball 
   get a non-breaking space after one-letter words („s doprovodom") and no second full stop after „PhD.", and the form
   no longer overflows 24 px at 375 px (the companion pill's hidden checkbox took the text inputs' width: 100%).
   POST `/api/events/:slug/attendees` (only while the status is open, else 409 `onboarding_closed`; zod AttendeeSchema:
-  name/companion 2–120, affiliation 2–160 chars; 8 per device and
-  300 per IP per 10 min) → table `dbo.attendees` (migration 0002; `companion_name` from 0003; device/IP as HMACs). Admin:
-  GET/DELETE `/api/admin/attendees`, card „Potvrdená účasť (N osôb: X potvrdení, Y s doprovodom)" with the list (column
-  Doprovod), „Stiahnuť CSV" (Meno;Príslušnosť;Doprovod;Osôb;Potvrdené – semicolons, UTF-8 BOM, formula cells defused) and
-  delete (audit without the name).
+  name/companion 2–120, affiliation 2–160 chars, e-mail `EMAIL_PATTERN`; 8 per device and
+  300 per IP per 10 min) → table `dbo.attendees` (migration 0002; `companion_name` from 0003; `email` and `mailed_at` from
+  0007; device/IP as HMACs). Admin: GET/DELETE `/api/admin/attendees`, PATCH `/api/admin/attendees/:id` (the address),
+  card „Potvrdená účasť (N osôb: X potvrdení, Y s doprovodom)" with the list (columns Doprovod, E-mail), „Stiahnuť CSV"
+  (Meno;Príslušnosť;Doprovod;Osôb;Potvrdené;E-mail – semicolons, UTF-8 BOM, formula cells defused) and delete (audit
+  without the name or the address).
 - Teaser (Teaser.tsx): breathing star, „Pst… ešte je zhasnuté.", the hint (remember every place you have been to, at the
   ball they become stars that accompany you through the night), button „Potvrdiť účasť na plese", „75 rokov TUKE · Do
   videnia pod hviezdami". The lobby's variant has no button. Unknown addresses (no route) get it too (`lost`): before the
@@ -444,7 +453,8 @@ registrations), the emailer's address and the account code are not in this repo;
 - Settings in App_Data\.env: EMAILER_URL (without /api), EMAILER_ACCOUNT, NOTIFY_ERRORS_TO, NOTIFY_ATTENDEES_TO
   (several addresses: `;` between them, none at the end; one invalid address and the emailer refuses the whole mail
   with 400). Unset = off, the API then behaves as before. `/health` → `notifications: { errors,
-  attendees }` says what is on, never to whom. Locally keep them unset (`.env`), otherwise a test sends real mails.
+  attendees, guests }` says what is on, never to whom. Locally keep them unset (`.env`), otherwise a test sends real
+  mails.
 - What is mailed (lib/notify.ts): app.ts hands every answer it logs to `notifier.failure`: a refused POST attendees of
   the ball, whatever the status → „registrácia neprešla" with the guest's name from the request body (`guestsIn`), the
   time in Košice and the reason; any other 5xx, also the lobby's → „chyba servera"; refused lights, photos and logins
@@ -471,6 +481,32 @@ registrations), the emailer's address and the account code are not in this repo;
   the mail at the next try. Nothing was sent to anybody.
   Deferred minor: during a database outage Kysely logs every failed connection attempt (~20 lines each, up to 5 per
   second while requests wait), which can push older lines out of the 10 MB of iisnode logs.
+
+**The guests' confirmation** (lib/guestmail.ts, built 2026-12-22). The user: the bursar heard complaints that guests got
+nothing official by e-mail, and „nie vsetci su z tuke pozyvame aj rektorov z Bratislavy"; the app is live, guests may
+register at any moment. So nothing about the mail may stop or slow a registration.
+- On whenever EMAILER_URL and EMAILER_ACCOUNT are set. One mail per guest from the same sender account: the ball's picture,
+  „Potvrdzujeme účasť: …" with the companion, date, arrival, place + map, dress code, both ways into a calendar, signed by
+  the organisers, formal („Vás") because rectors get it. NOTIFY_GUESTS_REPLY_TO set → the mail asks for an answer when
+  something changes and the answers go there; unset → it says that it is automatic. The emailer knows no sender name and
+  sends HTML only.
+- Queue = the table: a row with `email` and without `mailed_at` waits. The API looks after every registration, after a
+  change in /admin and at its start; one mail at a time, the oldest first; after a problem again in 1, 2, 4 … 60 min
+  (log: `guest mail not sent: …`). A refused address (4xx) does not hold the others up. A restart loses nothing; a guest may
+  get a mail twice only when the emailer took it and its answer got lost.
+- The form is public and mails any address typed into it, hence: a name goes into the mail only when it is made of a name's
+  characters (no digits, `:`, `@`, `<`; a space after every dot, so no program makes a link of it), else a sentence
+  without it; at most 300 mails a day and 20 to one address (`LIMITS`), the rest waits.
+- /admin: the address with „odoslané 22. 12. 12:21" or „čaká na odoslanie", „Doplniť e-mail" (everybody who registered
+  before the form asked) and „Zmeniť"; saving sends the mail there, also to the same address again. „odoslané" = the
+  emailer took it: a bounce lands in the mailbox of its sender account, nobody here sees it.
+- `EMAIL_PATTERN` (constants.ts, form + API) is stricter than the standard: the emailer refuses a local part that starts or
+  ends with anything but a letter or a digit.
+- Verified 2026-12-22 (Docker PC, the smoke's stand-in for the emailer, nothing sent to anybody): npm test 139/139; the
+  form at 375 px (wrong address, a companion, an 87-character address: no overflow), the mail 40 ms after the 201; the
+  emailer refusing + the API stopped and started → 201 in 95 ms and the mail at the start; the admin card at 1280 and
+  375 px, the CSV; the mail in Chrome (wide, narrow, without pictures) and in Word (Outlook's engine). Not tried: delivery
+  to a mailbox outside TUKE (SPF of tuke.sk ends in `-all` and covers Microsoft 365; no DKIM or DMARC record found).
 
 ## The ball night as a state machine (2026-12-09; specs + plans in docs/superpowers: `…-stavovy-automat`, `…-den-plesu`)
 
@@ -1366,9 +1402,16 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   Then the organisers asked for the ball's logo in the mails and the user for the ball in the guests' calendars:
   f492799, deployed the same way (sections „Notification mails" and „Before the ball"). The entry ended at 23:59 until
   the user gave the end of the ball, about 5 in the morning (04f167c, on production six minutes later).
+  Then guests asked for something official: the e-mail address in the form and a confirmation to every guest (section
+  „Notification mails", „The guests' confirmation"; migration 0007).
 
 ## Open questions / next
 
+- The guests' confirmation (section „Notification mails"): built, **not on production yet**. With the user's OK: migration
+  0007 on the ball's TUKE database, then deploy:tuke. Then /health must say `guests: true`, and the first real mail to a
+  mailbox outside TUKE shows whether it arrives (inbox or spam). The ~30 who registered before have no address: „Doplniť
+  e-mail" in /admin sends theirs. Open: whose address goes into NOTIFY_GUESTS_REPLY_TO. The lobby's TUKE database gets 0007
+  from the native PC (this PC's .env.tuke has no MSSQL_VESTIBUL_*); it has no onboarding and runs without it.
 - Notification mails: on since 2026-12-22 08:16 UTC (the user added the four lines to App_Data\.env: the emailer's
   production address and the account TUKE's other apps use, both confirmed by its author). Checked after the edit:
   `notifications` true/true, both databases up, CORS in both venues, preflight 204, /admin/me 401. Proven on

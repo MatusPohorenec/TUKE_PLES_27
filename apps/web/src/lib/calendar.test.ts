@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { BALL_INFO } from '@ples/shared/constants';
-import { BALL_ENTRY, BALL_FILE, calendarLinks } from './calendar.ts';
+import { BALL_ENTRY, BALL_FILE } from '@ples/shared/calendar';
+import { calendarLinks } from './calendar.ts';
 
 const file = readFileSync(new URL(`../../public${BALL_FILE}`, import.meta.url));
 const lines = file.toString('utf8').split('\r\n');

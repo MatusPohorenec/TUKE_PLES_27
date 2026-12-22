@@ -3,6 +3,7 @@ import { cors } from 'hono/cors';
 import { HTTPException } from 'hono/http-exception';
 import { LIMITS, VENUES, VENUE_KEYS, type VenueKey } from '@ples/shared';
 import { getDb, isDatabaseConfigured, sql } from '@ples/db';
+import { guestMails } from './lib/guestmail.ts';
 import { ApiFailure } from './lib/http.ts';
 import { notifier, withCompanion } from './lib/notify.ts';
 import { ensureSecret } from './lib/security.ts';
@@ -100,7 +101,7 @@ for (const venue of Object.values(VENUES)) {
     c.header('Cache-Control', 'no-store');
     return c.json({
       ok: true, venue: venue.key, database: databases[venue.key], databases,
-      driver: isDatabaseConfigured(venue.key) ? 'mssql' : null, notifications: notifier.on, commit: process.env.APP_COMMIT ?? null,
+      driver: isDatabaseConfigured(venue.key) ? 'mssql' : null, notifications: { ...notifier.on, guests: guestMails.on }, commit: process.env.APP_COMMIT ?? null,
     });
   });
   app.route(`${base}/gate`, gateRoutes);

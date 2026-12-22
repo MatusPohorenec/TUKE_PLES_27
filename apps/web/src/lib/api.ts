@@ -116,6 +116,7 @@ export const api = {
     patchPin: (id: number, status: 'visible' | 'hidden') => request<{ ok: true }>(`/admin/pins/${id}`, { method: 'PATCH', json: { status } }),
     deleteAllPins: () => request<{ ok: true; deleted: number }>('/admin/pins', { method: 'DELETE' }),
     attendees: () => request<{ attendees: AdminAttendee[] }>('/admin/attendees'),
+    setAttendeeEmail: (id: number, email: string) => request<{ ok: true }>(`/admin/attendees/${id}`, { method: 'PATCH', json: { email } }),
     deleteAttendee: (id: number) => request<{ ok: true }>(`/admin/attendees/${id}`, { method: 'DELETE' }),
     photos: () => request<{ photos: AdminPhoto[] }>('/admin/photos'),
     patchPhoto: (id: string, status: PhotoStatus) => request<{ ok: true }>(`/admin/photos/${id}`, { method: 'PATCH', json: { status } }),

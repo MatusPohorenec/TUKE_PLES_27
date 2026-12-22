@@ -14,8 +14,8 @@
 // the API and this test with a short one, e.g. CEREMONY_SECONDS=3 for both (the test waits it out several times).
 // The mails about the onboarding (notify.ts): with EMAILER_URL=http://127.0.0.1:8799, any EMAILER_ACCOUNT,
 // NOTIFY_ERRORS_TO=errors@example.com and NOTIFY_ATTENDEES_TO=attendees@example.com in the environment of both, this
-// test plays the emailer and checks them (start the API anew for each run: it keeps mails that nobody took). Against an
-// API that would send its mails to anybody else the test does not run.
+// test plays the emailer and checks them, the guests' own confirmations (guestmail.ts) too (start the API anew for each
+// run: it keeps mails that nobody took). Against an API that would send its mails to anybody else the test does not run.
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
@@ -45,19 +45,27 @@ if (venueKey === 'ples' && !(CEREMONY_SECONDS <= 15)) {
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 /** The mails the API sent, when this test plays the emailer. */
 const mails = [];
+/** Whose mails this emailer does not take now, as if it were down. */
+const refusing = new Set();
 const { EMAILER_URL, NOTIFY_ERRORS_TO, NOTIFY_ATTENDEES_TO } = process.env;
 if (EMAILER_URL) {
   createServer((req, res) => {
     let text = '';
-    req.setEncoding('utf8').on('data', chunk => { text += chunk; }).on('end', () => { mails.push(JSON.parse(text)); res.end(); });
+    req.setEncoding('utf8').on('data', chunk => { text += chunk; }).on('end', () => {
+      const mail = JSON.parse(text);
+      if (refusing.has(mail.to)) res.statusCode = 503; else mails.push(mail);
+      res.end();
+    });
   }).listen(Number(new URL(EMAILER_URL).port), '127.0.0.1');
 }
-/** The first mail about something (words of its subject), waited for at most `seconds`. */
-async function mailAbout(words, seconds) {
-  const find = () => mails.find(m => m.subject.includes(words));
-  for (let i = 0; i < seconds * 10 && !find(); i++) await sleep(100);
+/** The first value of `find` that is something, waited for at most `seconds`. */
+async function soon(find, seconds) {
+  for (let i = 0; i < seconds * 10 && !await find(); i++) await sleep(100);
   return find();
 }
+/** The first mail about something (words of its subject), waited for at most `seconds`. */
+const mailAbout = (words, seconds) => soon(() => mails.find(m => m.subject.includes(words)), seconds);
+const mailsTo = address => mails.filter(m => m.to === address);
 const base = root + venue.prefix;
 const EV = `/events/${venue.event}`;
 const others = Object.entries(VENUES).filter(([key]) => key !== venueKey);
@@ -270,9 +278,15 @@ if (lightsAtStart === 0) {
   check('deleting every light needs the admin 401', (await anonymous(() => call('DELETE', '/admin/pins'))).status === 401);
 } else console.log(`note deleting every light skipped: the event has ${lightsAtStart} lights of its own`);
 
-const attendee = await anonymous(() => call('POST', `${EV}/attendees`, { name: 'Skúšobný Hosť Ľščťžý', affiliation: 'FEI TUKE', companion: 'Skúšobný Doprovod' }, { 'x-device-id': device }));
+// the guests' own mails leave only for the ball, and only with an emailer
+const guestMails = Boolean(EMAILER_URL) && venueKey === 'ples';
+const attendee = await anonymous(() => call('POST', `${EV}/attendees`, { name: 'Skúšobný Hosť Ľščťžý', affiliation: 'FEI TUKE', companion: 'Skúšobný Doprovod', email: ' Guest@example.com ' }, { 'x-device-id': device }));
 check('attendance with a companion confirmed', attendee.status === 201 && typeof attendee.json.id === 'number' && attendee.json.name === 'Skúšobný Hosť Ľščťžý' && attendee.json.companion === 'Skúšobný Doprovod', `${attendee.status} ${JSON.stringify(attendee.json)}`);
+check('… says where the confirmation goes', attendee.json.email === (guestMails ? 'Guest@example.com' : null), JSON.stringify(attendee.json));
 const alone = await anonymous(() => call('POST', `${EV}/attendees`, { name: 'Skúšobný Sólo', affiliation: 'Hosť' }, { 'x-device-id': device }));
+check('attendance without an address (a page opened before the form asked for it)', alone.status === 201 && alone.json.email === null, `${alone.status} ${JSON.stringify(alone.json)}`);
+const badAddress = await anonymous(() => call('POST', `${EV}/attendees`, { name: 'Skúšobný Hosť', affiliation: 'Hosť', email: 'guest@example.com, eva@example.com' }, { 'x-device-id': device }));
+check('attendance with two addresses in one 400', badAddress.status === 400, `HTTP ${badAddress.status}`);
 check('attendance without a companion', alone.status === 201 && alone.json.companion === null, `${alone.status} ${JSON.stringify(alone.json)}`);
 const badAttendee = await anonymous(() => call('POST', `${EV}/attendees`, { name: 'X', affiliation: '' }, { 'x-device-id': device }));
 check('attendance without name and affiliation 400', badAttendee.status === 400, `HTTP ${badAttendee.status}`);
@@ -285,8 +299,38 @@ if (EMAILER_URL && venueKey === 'ples') {
   check('mail about a confirmed attendance', mail?.to === NOTIFY_ATTENDEES_TO && mail.subject === 'Ples TUKE 2027: nová registrácia (2 osoby)', `${mail?.subject} -> ${mail?.to}`);
   check('… with the names, only in the text', mail?.body.includes('Skúšobný Hosť Ľščťžý s doprovodom (Skúšobný Doprovod)') && !mail.subject.includes('Hosť'), mail?.body.replace(/<[^>]+>/g, ' '));
 }
+const listed = async id => (await call('GET', '/admin/attendees')).json.attendees.find(a => a.id === id);
+check('the list has the address, none for who gave none', (await listed(attendee.json.id)).email === 'Guest@example.com' && (await listed(alone.json.id)).email === null, JSON.stringify(await listed(attendee.json.id)));
+const setAddress = (id, email) => call('PATCH', `/admin/attendees/${id}`, { email });
+check('an address is changed by the admin only 401', (await anonymous(() => setAddress(alone.json.id, 'late@example.com'))).status === 401);
+check('… to a valid one 400', (await setAddress(alone.json.id, 'late@example')).status === 400);
+check('… of a guest who is on the list 404', (await setAddress(999999999, 'late@example.com')).status === 404);
+refusing.add('down@example.com');
+const waiting = await anonymous(() => call('POST', `${EV}/attendees`, { name: 'Skúšobný Čakajúci', affiliation: 'Hosť', email: 'down@example.com' }, { 'x-device-id': device }));
+if (guestMails) {
+  const [mail] = await soon(() => mailsTo('Guest@example.com').length && mailsTo('Guest@example.com'), 5) || [];
+  check('mail to the guest', mail?.subject === 'Ples TUKE 2027: potvrdenie účasti' && !('replyTo' in mail), `${mail?.subject} -> ${mail?.to}`);
+  check('… with the names, only in the text', mail?.body.includes('Skúšobný Hosť Ľščťžý s doprovodom (Skúšobný Doprovod)'), mail?.body.replace(/<[^>]+>/g, ' '));
+  check('… recorded', Boolean(await soon(async () => (await listed(attendee.json.id)).mailedAt, 5)));
+}
 const attendeesVisitor = await anonymous(() => call('GET', '/admin/attendees'));
 check('attendance list needs the admin 401', attendeesVisitor.status === 401, `HTTP ${attendeesVisitor.status}`);
+
+// ---------------------------------------------------------------- an emailer that is down, an address from the admin
+if (guestMails) {
+  check('attendance while the emailer is down', waiting.status === 201 && waiting.json.email === 'down@example.com', `${waiting.status} ${JSON.stringify(waiting.json)}`);
+  await sleep(500);
+  check('… its mail waits', mailsTo('down@example.com').length === 0 && (await listed(waiting.json.id)).mailedAt === null, JSON.stringify(await listed(waiting.json.id)));
+  refusing.clear();
+}
+check('the admin adds a missing address', (await setAddress(alone.json.id, 'late@example.com')).status === 200 && (await listed(alone.json.id)).email === 'late@example.com');
+if (guestMails) {
+  check('… its mail leaves, and the one that waited', Boolean(await soon(() => mailsTo('late@example.com').length && mailsTo('down@example.com').length, 5)), mails.map(m => m.to).join(', '));
+  check('… both recorded', Boolean(await soon(async () => (await listed(alone.json.id)).mailedAt && (await listed(waiting.json.id)).mailedAt, 5)));
+  await setAddress(alone.json.id, 'late@example.com');
+  check('the same address again sends the confirmation again', Boolean(await soon(() => mailsTo('late@example.com').length === 2, 5)), mails.map(m => m.to).join(', '));
+  check('nobody else got two', mailsTo('Guest@example.com').length === 1 && mailsTo('down@example.com').length === 1, mails.map(m => m.to).join(', '));
+}
 
 // ---------------------------------------------------------------- the day of the ball: every page, lights from guests
 check('status live (the day of the ball)', (await setStatus('live')) === 'live');
@@ -587,6 +631,7 @@ const del = await call('DELETE', `/admin/attendees/${attendee.json.id}`);
 check('admin delete attendance', del.status === 200);
 const delAlone = await call('DELETE', `/admin/attendees/${alone.json.id}`);
 check('admin delete the second attendance', delAlone.status === 200);
+check('admin delete the third attendance', (await call('DELETE', `/admin/attendees/${waiting.json.id}`)).status === 200);
 const delAgain = await call('DELETE', `/admin/attendees/${attendee.json.id}`);
 check('admin delete attendance twice 404', delAgain.status === 404);
 if (venueKey === 'ples' && startNight === 'off') console.log(`note no step leads back to off: the ball stays ${nightOf(await nightTo('before'))}`);

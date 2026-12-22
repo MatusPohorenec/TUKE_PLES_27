@@ -26,6 +26,16 @@
 .admin-table table { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
 .admin-table th, .admin-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .admin-table th { color: var(--silver-dim); font-weight: 600; }
+/* a guest's address with the state of its mail under it, and its form (GuestEmail.tsx) */
+.guest-email { display: flex; align-items: center; gap: 8px; }
+.guest-email small { display: block; }
+/* the form in the same width as an address, its buttons and an error under the field: the table must not grow sideways */
+form.guest-email { flex-wrap: wrap; width: 250px; }
+form.guest-email .error { flex: 1 0 100%; white-space: normal; }
+.guest-email input {
+  flex: 1 0 100%; min-width: 0; box-sizing: border-box; min-height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line-strong);
+  background: rgba(2, 6, 23, 0.65); color: var(--silver); font: inherit; font-size: 16px; /* 16px: no zoom on iOS */
+}
 .hidden-row td { opacity: 0.45; text-decoration: line-through; }
 .hidden-row td:last-child { text-decoration: none; opacity: 1; }
 

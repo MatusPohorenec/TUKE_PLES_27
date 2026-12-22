@@ -17,6 +17,7 @@ import {
   type LiveResponse, type LiveTotals, type NightState, type SubmitResponse, type SummaryPlace, type SummaryResponse, type VenueKey,
 } from '@ples/shared';
 import { getDb, isDatabaseConfigured, sql, type Db, type EventRow, type PinRow } from '@ples/db';
+import { guestMails, keepsEmails } from '../lib/guestmail.ts';
 import { CACHE, fail, readJson, shared } from '../lib/http.ts';
 import { notifier, type Confirmation } from '../lib/notify.ts';
 import { photoFeed } from '../lib/photos.ts';
@@ -185,13 +186,19 @@ export const eventRoutes = new Hono()
       if ((byIp?.n ?? 0) >= LIMITS.attendeesPerIp10min) fail(429, 'too_many', 'Veľa potvrdení naraz. Skús to o pár minút.');
     }
     const companion = input.companion ?? null;
+    const email = input.email && await keepsEmails(d, venue) ? input.email : null;
     const row = await d.insertInto('attendees')
-      .values({ event_id: ev.id, full_name: input.name, affiliation: input.affiliation, companion_name: companion, device_hash: device, ip_hash: ip })
+      .values({
+        event_id: ev.id, full_name: input.name, affiliation: input.affiliation, companion_name: companion, device_hash: device, ip_hash: ip,
+        ...(email ? { email } : {}),
+      })
       .output('inserted.id').executeTakeFirstOrThrow();
-    // in the background: the guest never waits for a mail
-    if (notifier.on.attendees && VENUES[venue].onboarding) void announce(d, ev.id, { id: row.id, name: input.name, companion });
+    // the mails go out in the background: the guest never waits for one
+    const { onboarding } = VENUES[venue];
+    if (onboarding && notifier.on.attendees) void announce(d, ev.id, { id: row.id, name: input.name, companion });
+    if (onboarding && email) guestMails.look();
     c.header('Cache-Control', CACHE.none);
-    return c.json({ id: row.id, name: input.name, companion } satisfies AttendeeResponse, 201);
+    return c.json({ id: row.id, name: input.name, companion, email: onboarding && guestMails.on ? email : null } satisfies AttendeeResponse, 201);
   })
 
   .delete('/:slug/submissions/:id', async c => {

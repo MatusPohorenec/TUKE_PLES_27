@@ -175,6 +175,10 @@ export interface AttendeesTable {
   device_hash: string;
   ip_hash: string | null;
   created_at: CreatedAt;
+  /** where the confirmation goes, if the guest gave an address (migration 0007) */
+  email: ColumnType<string | null, string | null | undefined, string | null>;
+  /** when TUKE's e-mail service took the confirmation (UTC); null with an address = still to be sent (migration 0007) */
+  mailed_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
 }
 
 /**

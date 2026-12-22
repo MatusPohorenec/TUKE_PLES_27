@@ -176,6 +176,13 @@ export type PhotoKind = (typeof PHOTO_KINDS)[number];
 export const PHOTO_STATUSES = ['pending', 'approved', 'hidden'] as const;
 export type PhotoStatus = (typeof PHOTO_STATUSES)[number];
 
+/**
+ * An address the confirmation of attendance can go to, for the form and the API. Stricter than the standard on purpose:
+ * TUKE's e-mail service refuses an address whose part before the @ starts or ends with anything but a letter or a
+ * digit, so the guest has to hear it from the form.
+ */
+export const EMAIL_PATTERN = /^(?!.*\.\.)[a-z0-9](?:[a-z0-9._%+'-]*[a-z0-9])?@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,24}$/i;
+
 /** Limits enforced by the API and shown by the form. */
 export const LIMITS = {
   placesPerSubmission: 10,
@@ -191,6 +198,14 @@ export const LIMITS = {
   attendeesPerIp10min: 300,
   attendeeNameChars: 120,
   attendeeAffiliationChars: 160,
+  attendeeEmailChars: 254,
+  /**
+   * The form is public and its confirmation goes to any address typed into it: at most this many mails in 24 hours in
+   * all (more than every guest of the ball at once) and to one address (somebody may confirm for a whole office), the
+   * rest waits.
+   */
+  guestMailsPerDay: 300,
+  guestMailsPerAddressPerDay: 20,
   /**
    * Photos: the browser sends a JPEG with this long side (enough for a postcard on a 4K wall, ~150–300 kB) and a
    * small one for the admin's list; the API refuses bigger files and pictures.

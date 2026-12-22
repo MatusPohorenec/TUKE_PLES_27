@@ -7,13 +7,14 @@
  *   DELETE /api/admin/pins                   every light of the venue's event (test lights, only before the ball)
  *   GET   /api/admin/feedback                PATCH /api/admin/feedback/:id
  *   GET   /api/admin/attendees               DELETE /api/admin/attendees/:id   confirmed attendance (personal data)
+ *   PATCH /api/admin/attendees/:id           the guest's address: sends the confirmation there (again)
  *   GET   /api/admin/photos                  PATCH /api/admin/photos/:id   approve, hide or put back a guest's photo
  *   DELETE /api/admin/photos/:id             DELETE /api/admin/photos   every photo of the venue (after the ball)
  *   /api/admin/archive…                      archive photos of the wall's opening (archive.ts)
  */
 import { Hono, type Context } from 'hono';
 import {
-  EventPatchSchema, FeedbackPatchSchema, LoginSchema, PhotoPatchSchema, PinPatchSchema, VENUES, nightMatches, nightStep,
+  AttendeeEmailSchema, EventPatchSchema, FeedbackPatchSchema, LoginSchema, PhotoPatchSchema, PinPatchSchema, VENUES, nightMatches, nightStep,
   type AdminAttendee, type AdminFeedback, type AdminPin, type EventStatus, type NightStep, type ShowState,
 } from '@ples/shared';
 import { getDb, isDatabaseConfigured, sql, toJson } from '@ples/db';
@@ -22,6 +23,7 @@ import {
   adminPasswordConfigured, checkAdminPassword, endSession, hasSession, ipHash, sha256, startSession,
 } from '../lib/security.ts';
 import { audit, dbOf } from '../lib/audit.ts';
+import { guestMails, keepsEmails } from '../lib/guestmail.ts';
 import { photoMeta, toAdminPhoto } from '../lib/photos.ts';
 import { archiveAdmin, forgetArchive } from './archive.ts';
 import { venueOf } from '../lib/venue.ts';
@@ -168,12 +170,27 @@ export const adminRoutes = new Hono()
   })
 
   .get('/attendees', async c => {
-    const rows = await (await dbOf(c)).selectFrom('attendees').select(['id', 'full_name', 'affiliation', 'companion_name', 'created_at'])
+    const d = await dbOf(c);
+    const emails = await keepsEmails(d, venueOf(c));
+    const rows = await d.selectFrom('attendees').select(['id', 'full_name', 'affiliation', 'companion_name', 'created_at'])
+      .$if(emails, q => q.select(['email', 'mailed_at']))
       .orderBy('id', 'desc').top(5000).execute();
     const list: AdminAttendee[] = rows.map(r => ({
       id: r.id, name: r.full_name, affiliation: r.affiliation, companion: r.companion_name, createdAt: r.created_at.toISOString(),
+      email: r.email ?? null, mailedAt: r.mailed_at?.toISOString() ?? null,
     }));
     return c.json({ attendees: list });
+  })
+
+  // fills in or corrects the guest's address; the confirmation goes there, also when it is the one it went to before
+  .patch('/attendees/:id', async c => {
+    const id = idParam(c.req.param('id'));
+    const { email } = await readJson(c, AttendeeEmailSchema);
+    const row = await (await dbOf(c)).updateTable('attendees').set({ email, mailed_at: null }).where('id', '=', id).output('inserted.id').executeTakeFirst();
+    if (!row) fail(404, 'not_found', 'Záznam neexistuje.');
+    await audit(c, 'attendee_email', String(id), null); // the address stays out of the audit log
+    guestMails.look();
+    return c.json({ ok: true });
   })
 
   .delete('/attendees/:id', async c => {

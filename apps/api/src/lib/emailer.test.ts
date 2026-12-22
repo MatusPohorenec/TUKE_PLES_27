@@ -4,7 +4,7 @@ import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { collector, emailerConfig, sendMail, type Group } from './emailer.ts';
+import { NotTaken, collector, emailerConfig, sendMail, type Group } from './emailer.ts';
 
 const MIN = 60_000;
 const MAIL = { to: 'errors@example.com', subject: 'Skúška ľščťž', html: '<p>áéí</p>' };
@@ -45,9 +45,23 @@ test('sendMail: hands the mail over the way the emailer takes it (EmailQueueRequ
   }]);
 });
 
-test('sendMail: a refused mail is an error with the emailer\'s own words', async t => {
+test('sendMail: an address for the answers goes along only when there is one', async t => {
+  const emailer = await fakeEmailer(t, res => res.end());
+  await sendMail(emailer.config, { ...MAIL, replyTo: 'organisers@example.com' });
+  await sendMail(emailer.config, MAIL);
+  const [withOne, without] = emailer.got.map(got => got.body as Record<string, unknown>);
+  assert.equal(withOne!.replyTo, 'organisers@example.com');
+  assert.ok(!('replyTo' in without!));
+});
+
+test('sendMail: a refused mail is an error with the emailer\'s own words and its status', async t => {
   const emailer = await fakeEmailer(t, res => { res.statusCode = 400; res.end('Email Failed'); });
-  await assert.rejects(sendMail(emailer.config, MAIL), /400 Email Failed/);
+  await assert.rejects(sendMail(emailer.config, MAIL), (err: unknown) => {
+    assert.ok(err instanceof NotTaken);
+    assert.equal(err.status, 400);
+    assert.match(err.message, /400 Email Failed/);
+    return true;
+  });
 });
 
 test('sendMail: a redirect is an error (followed as a GET it would look like a mail that was taken)', async t => {

@@ -6,7 +6,8 @@
   "description": "Contracts shared by the web app and the API: constants, zod schemas, response types",
   "exports": {
     ".": "./src/index.ts",
-    "./constants": "./src/constants.ts"
+    "./constants": "./src/constants.ts",
+    "./calendar": "./src/calendar.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p ."

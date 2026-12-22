@@ -1,5 +1,6 @@
 /**
- * Mails about the onboarding through TUKE's emailer (emailer.ts), each kind on only with its address in the environment:
+ * Mails about the onboarding to the organisers through TUKE's emailer (emailer.ts; the guests' own: guestmail.ts),
+ * each kind on only with its address in the environment:
  *   NOTIFY_ERRORS_TO     confirmations of attendance that did not go through, and errors of the server (5xx) anywhere
  *   NOTIFY_ATTENDEES_TO  confirmations of attendance that did
  * Both name the guests, because only organisers get them (the user's decision, 2026-12-22); the subjects and the log
@@ -7,7 +8,7 @@
  * An API that no request reaches sends nothing: that takes a check from outside.
  */
 import { VENUES } from '@ples/shared';
-import { collector, emailerConfig, sendMail, type Group, type Mail } from './emailer.ts';
+import { collector, emailerConfig, reasonOf, sendMail, type Group, type Mail } from './emailer.ts';
 
 /** An answer of the API with an error, as its log has it (app.ts), with what the log leaves out: who got it and why. */
 export interface Answer {
@@ -34,7 +35,7 @@ export interface Confirmation {
 type Content = Omit<Mail, 'to'>;
 
 const ESCAPED: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
-const esc = (text: string) => text.replace(/[&<>"]/g, ch => ESCAPED[ch]!);
+export const esc = (text: string) => text.replace(/[&<>"]/g, ch => ESCAPED[ch]!);
 const sum = <T>(list: T[], value: (item: T) => number) => list.reduce((n, item) => n + value(item), 0);
 const counted = (n: number, one: string, few: string, many: string) => `${n} ${n === 1 ? one : n >= 2 && n <= 4 ? few : many}`;
 const persons = (n: number) => counted(n, 'osoba', 'osoby', 'osôb');
@@ -58,18 +59,27 @@ const content = (subject: string, html: string): Content => ({
   html: `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5">${html}</div>`,
 });
 
+/** The address of the web, for links and the picture: the first of WEB_ORIGIN. */
+export const webOf = (env: Record<string, string | undefined>) => env.WEB_ORIGIN?.split(',')[0]?.trim().replace(/\/+$/, '') || undefined;
+
 /**
- * The picture of the ball over the mails to the organisers (they asked for it, 2026-12-22; made from tools/mail/hlavicka.html). The
- * emailer sends files only as attachments, so the picture comes from the web; where a mail program hides it, the blue
- * strip keeps its text (Outlook on a computer shows a white frame of its own). Outlook draws mails with Word, which
- * knows no max-width: the table in its comments sets the width.
+ * Rows of a table 600 px wide, narrower on a phone. Outlook on a computer draws mails with Word, which knows no
+ * max-width: the table in its comments sets the width there.
  */
-const picture = (web: string) => [
+export const sheet = (rows: string) => [
   '<!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->',
-  '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px"><tr>',
-  `<td bgcolor="#06103a" style="background-color:#06103a"><img src="${esc(web)}/mail/hlavicka.jpg" alt="${VENUES.ples.name}" width="600" height="150"`,
-  ' style="display:block;width:100%;height:auto;border:0;color:#dfe7ff;font:italic 28px Georgia,serif;text-align:center"></td>',
-  '</tr></table><!--[if mso]></td></tr></table><![endif]-->',
+  `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px">${rows}</table>`,
+  '<!--[if mso]></td></tr></table><![endif]-->',
+].join('');
+
+/**
+ * The picture of the ball over a mail (the organisers asked for it, 2026-12-22; made from tools/mail/hlavicka.html). The
+ * emailer sends files only as attachments, so the picture comes from the web; where a mail program hides it, the blue
+ * strip keeps its text (Outlook on a computer shows a white frame of its own).
+ */
+export const pictureRow = (web: string) => [
+  `<tr><td bgcolor="#06103a" style="background-color:#06103a"><img src="${esc(web)}/mail/hlavicka.jpg" alt="${VENUES.ples.name}" width="600" height="150"`,
+  ' style="display:block;width:100%;height:auto;border:0;color:#dfe7ff;font:italic 28px Georgia,serif;text-align:center"></td></tr>',
 ].join('');
 
 /** Failures of one kind: either confirmations of attendance or errors of the server. */
@@ -91,7 +101,7 @@ export function attendeeMail(groups: Group<Confirmation>[], web?: string): Conte
   const total = groups.map(g => g.entry.total).filter(t => t !== null).at(-1);
   const list = web && `${esc(web)}/admin/`;
   return content(`${subject} (${people})`, [
-    web ? picture(web) : '',
+    web ? sheet(pictureRow(web)) : '',
     `<p>Potvrdená účasť na plese:</p><ul>${items.join('')}</ul>`,
     total ? `<p>Spolu: ${counted(total.registrations, 'registrácia', 'registrácie', 'registrácií')}, ${persons(total.persons)}.</p>` : '',
     list ? `<p>Celý zoznam: <a href="${list}">${list}</a></p>` : '',
@@ -100,7 +110,7 @@ export function attendeeMail(groups: Group<Confirmation>[], web?: string): Conte
 
 export function createNotifier(env: Record<string, string | undefined>, send = sendMail) {
   const config = emailerConfig(env);
-  const web = env.WEB_ORIGIN?.split(',')[0]?.trim().replace(/\/+$/, '');
+  const web = webOf(env);
 
   const mails = <T>(kind: string, address: string | undefined, compose: (groups: Group<T>[]) => Content,
     grouping: { key: (entry: T) => string; merge?: (older: T, newer: T) => T; gatherMs: number; everyMs: number }) => {
@@ -110,8 +120,7 @@ export function createNotifier(env: Record<string, string | undefined>, send = s
       ...grouping, retryMs: 60_000,
       send: groups => send(config, { to, ...compose(groups) }),
       onError: (err, retryMs) => {
-        const { message, cause } = err as Error & { cause?: { code?: string } };
-        console.error(`[api] ${new Date().toISOString()} ${kind} mail not sent: ${message}${cause?.code ? ` (${cause.code})` : ''}, next try in ${retryMs / 1000} s`);
+        console.error(`[api] ${new Date().toISOString()} ${kind} mail not sent: ${reasonOf(err)}, next try in ${retryMs / 1000} s`);
       },
     });
   };

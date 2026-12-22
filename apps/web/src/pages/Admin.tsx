@@ -12,6 +12,7 @@ import {
 import type { AdminAttendee, AdminFeedback, AdminPin, EventInfo } from '@ples/shared';
 import { AdminArchive } from '../components/AdminArchive.tsx';
 import { AdminPhotos } from '../components/AdminPhotos.tsx';
+import { GuestEmail } from '../components/GuestEmail.tsx';
 import { ApiError, api } from '../lib/api.ts';
 import { plural } from '../lib/format.ts';
 import { previewHref, refreshGate } from '../lib/gate.ts';
@@ -42,8 +43,10 @@ function headcount(rows: AdminAttendee[]): string {
 function downloadAttendees(rows: AdminAttendee[], slug: string): void {
   const cell = (v: string) => `"${(/^[=+\-@\t\r]/.test(v) ? `'${v}` : v).replace(/"/g, '""')}"`;
   const lines = [
-    'Meno;Príslušnosť;Doprovod;Osôb;Potvrdené',
-    ...[...rows].reverse().map(r => [r.name, r.affiliation, r.companion ?? '', String(r.companion ? 2 : 1), new Date(r.createdAt).toLocaleString('sk')].map(cell).join(';')),
+    'Meno;Príslušnosť;Doprovod;Osôb;Potvrdené;E-mail',
+    ...[...rows].reverse().map(r => [
+      r.name, r.affiliation, r.companion ?? '', String(r.companion ? 2 : 1), new Date(r.createdAt).toLocaleString('sk'), r.email ?? '',
+    ].map(cell).join(';')),
   ];
   const url = URL.createObjectURL(new Blob([`﻿${lines.join('\r\n')}`], { type: 'text/csv;charset=utf-8' }));
   const a = document.createElement('a');
@@ -335,7 +338,10 @@ function Console({ venue }: { venue: Venue }) {
             Potvrdená účasť{' '}
             <span className="muted">({headcount(attendees)})</span>
           </h2>
-          <p className="muted small">Mená a príslušnosť z /onboarding. Osobné údaje: len pre organizátorov, po plese ich zmaž.</p>
+          <p className="muted small">Mená, príslušnosť a e-maily z /onboarding. Osobné údaje: len pre organizátorov, po plese ich zmaž.</p>
+          <p className="muted small">
+            Kto nemá e-mail, registroval sa skôr, než ho formulár pýtal. Keď ho doplníš, potvrdenie odíde samo.
+          </p>
           <div className="admin-code">
             <div>
               <button className="button" type="button" disabled={!attendees.length} onClick={() => downloadAttendees(attendees, venue.event)}>Stiahnuť CSV</button>
@@ -343,7 +349,7 @@ function Console({ venue }: { venue: Venue }) {
           </div>
           <div className="admin-table">
             <table>
-              <thead><tr><th>Čas</th><th>Meno</th><th>Príslušnosť</th><th>Doprovod</th><th /></tr></thead>
+              <thead><tr><th>Čas</th><th>Meno</th><th>Príslušnosť</th><th>Doprovod</th><th>E-mail</th><th /></tr></thead>
               <tbody>
                 {attendees.map(a => (
                   <tr key={a.id}>
@@ -351,10 +357,11 @@ function Console({ venue }: { venue: Venue }) {
                     <td>{a.name}</td>
                     <td>{a.affiliation}</td>
                     <td>{a.companion ?? <span className="muted">–</span>}</td>
+                    <td><GuestEmail guest={a} onSaved={load} /></td>
                     <td><button type="button" className="chip" onClick={() => removeAttendee(a)}>Zmazať</button></td>
                   </tr>
                 ))}
-                {!attendees.length && <tr><td colSpan={5} className="muted">Zatiaľ nikto nepotvrdil účasť.</td></tr>}
+                {!attendees.length && <tr><td colSpan={6} className="muted">Zatiaľ nikto nepotvrdil účasť.</td></tr>}
               </tbody>
             </table>
           </div>

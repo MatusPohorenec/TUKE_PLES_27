@@ -1,13 +1,14 @@
 /**
  * Confirmation of attendance (/onboarding). The QR code on the invitations leads here, and before the ball it is the
- * only open page. A name and an affiliation, optionally a companion (doprovod), seen only by the organisers in /admin
- * (personal data, deleted after the ball). One phone may confirm a few people; the names confirmed here are
- * remembered in this browser. A confirmed guest gets the basics of the ball (BALL_INFO: date, arrival, place, dress
+ * only open page. A name, an e-mail address and an affiliation, optionally a companion (doprovod), seen only by the
+ * organisers in /admin (personal data, deleted after the ball). The API confirms the attendance to the address
+ * (guestmail.ts). One phone may confirm a few people; the names confirmed here are remembered in this browser. A
+ * confirmed guest gets the basics of the ball (BALL_INFO: date, arrival, place, dress
  * code) and may add it to a calendar (calendar.ts), right after confirming and on every later visit from this browser;
  * the form then opens on request.
  */
 import { useEffect, useState, type FormEvent } from 'react';
-import { BALL_INFO, FACULTIES, LIMITS } from '@ples/shared/constants';
+import { BALL_INFO, EMAIL_PATTERN, FACULTIES, LIMITS } from '@ples/shared/constants';
 import type { EventInfo } from '@ples/shared';
 import { Starfield } from '../components/Starfield.tsx';
 import { ApiError, api } from '../lib/api.ts';
@@ -64,13 +65,14 @@ export default function Onboarding() {
   const [event, setEvent] = useState<EventInfo | null>(null);
   const [eventError, setEventError] = useState('');
   const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
   const [affiliation, setAffiliation] = useState('');
   const [withCompanion, setWithCompanion] = useState(false);
   const [companion, setCompanion] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [confirmed, setConfirmed] = useState<string[]>(() => store.get<string[]>(`${KEY}-${venue.key}`) ?? []);
-  const [done, setDone] = useState<{ name: string; companion: string | null } | null>(null);
+  const [done, setDone] = useState<{ name: string; companion: string | null; email: string | null } | null>(null);
   // a browser that has confirmed before opens on its confirmation (and the ball's basics), the form on request
   const [formOpen, setFormOpen] = useState(() => confirmed.length === 0);
 
@@ -85,20 +87,22 @@ export default function Onboarding() {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (name.trim().length < 2) { setError('Napíš svoje meno a priezvisko.'); return; }
+    if (!EMAIL_PATTERN.test(email.trim())) { setError('Skontroluj svoj e-mail, pošleme naň potvrdenie účasti.'); return; }
     if (affiliation.trim().length < 2) { setError('Napíš, kam patríš: fakulta, pracovisko, firma alebo hosť.'); return; }
     if (withCompanion && companion.trim().length < 2) { setError('Napíš meno a priezvisko svojho doprovodu.'); return; }
     setSending(true);
     setError('');
     try {
       const res = await api.attend(venue.event, {
-        name: name.trim(), affiliation: affiliation.trim(), companion: withCompanion ? companion.trim() : undefined,
+        name: name.trim(), email: email.trim(), affiliation: affiliation.trim(), companion: withCompanion ? companion.trim() : undefined,
       });
       const list = [...confirmed, res.companion ? `${res.name} s doprovodom (${res.companion})` : res.name];
       setConfirmed(list);
       store.set(`${KEY}-${venue.key}`, list);
-      setDone({ name: res.name, companion: res.companion });
+      setDone({ name: res.name, companion: res.companion, email: res.email });
       setFormOpen(false);
       setName('');
+      setEmail('');
       setAffiliation('');
       setWithCompanion(false);
       setCompanion('');
@@ -147,6 +151,9 @@ export default function Onboarding() {
             {done.companion ? `Tvoja účasť aj s doprovodom (${done.companion}) je potvrdená.` : 'Tvoja účasť je potvrdená.'}
             {' '}Uvidíme sa pod hviezdami.
           </p>
+          {done.email && (
+            <p>Potvrdenie ti o&nbsp;chvíľu príde na <b className="onboarding-email">{done.email}</b>. Ak ho nevidíš, pozri aj spam.</p>
+          )}
           {showInfo && <BallInfo />}
           {anotherButton}
         </section>
@@ -168,6 +175,12 @@ export default function Onboarding() {
             <label htmlFor="onb-name">Meno a priezvisko</label>
             <input id="onb-name" value={name} onChange={e => setName(e.target.value)} autoComplete="name"
               maxLength={LIMITS.attendeeNameChars} required />
+          </div>
+          <div className="join-field">
+            <label htmlFor="onb-email">E-mail</label>
+            <input id="onb-email" type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email"
+              aria-describedby="onb-email-hint" maxLength={LIMITS.attendeeEmailChars} required />
+            <p id="onb-email-hint" className="muted small">Pošleme naň potvrdenie účasti.</p>
           </div>
           <div className="join-field">
             <label htmlFor="onb-affiliation">Príslušnosť</label>
@@ -194,7 +207,8 @@ export default function Onboarding() {
           {error && <p className="error" role="alert">{error}</p>}
           <button type="submit" className="button join-submit" disabled={sending}>{sending ? 'Posielam…' : 'Záväzne potvrdiť účasť'}</button>
           <p className="muted small">
-            Mená a príslušnosť uvidia len organizátori plesu a použijú ich len na evidenciu účasti. Po plese ich vymažeme.
+            Mená, príslušnosť a&nbsp;e-mail uvidia len organizátori plesu a&nbsp;použijú ich len na evidenciu účasti
+            a&nbsp;poslanie potvrdenia. Po plese ich vymažeme.
           </p>
         </form>
       )}

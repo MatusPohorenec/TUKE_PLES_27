@@ -58,6 +58,6 @@ test('a confirmation that did not go through is mailed with the guest\'s name, a
 
 test('/health says which mails are on, never to whom', async () => {
   const health = await (await app.request('/api/health')).json() as { notifications: unknown };
-  assert.deepEqual(health.notifications, { errors: true, attendees: true });
+  assert.deepEqual(health.notifications, { errors: true, attendees: true, guests: true });
   assert.doesNotMatch(JSON.stringify(health), /example\.com/);
 });

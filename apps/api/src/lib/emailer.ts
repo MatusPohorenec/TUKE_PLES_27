@@ -3,7 +3,7 @@
  * the university, within about a minute. And the collector that turns many events into few mails.
  * The emailer keeps every mail in its own database for good.
  */
-export interface Mail { to: string; subject: string; html: string }
+export interface Mail { to: string; subject: string; html: string; /** where the answers go, else to the sender */ replyTo?: string }
 export interface EmailerConfig { url: string; account: string }
 
 /** EMAILER_URL (the address of the service, without /api) and EMAILER_ACCOUNT (code of a sender account there). */
@@ -13,6 +13,11 @@ export function emailerConfig(env: Record<string, string | undefined>): EmailerC
   return url && account ? { url, account } : null;
 }
 
+/** The emailer answered that it did not take the mail: 4xx because of the mail (e.g. its address), 5xx because of itself. */
+export class NotTaken extends Error {
+  constructor(readonly status: number, answer: string) { super(`the emailer answered ${status} ${answer}`.trim()); }
+}
+
 /** Resolves once the emailer has queued the mail; anything else is an error with the reason. */
 export async function sendMail({ url, account }: EmailerConfig, mail: Mail, timeoutMs = 30_000): Promise<void> {
   const res = await fetch(`${url}/api/Email/create`, {
@@ -20,14 +25,20 @@ export async function sendMail({ url, account }: EmailerConfig, mail: Mail, time
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
       to: mail.to, subject: mail.subject, body: mail.html, isBodyHtml: true, isHighPriority: false,
-      emailAccountCode: account, appCode: 'PLES-2027',
+      emailAccountCode: account, appCode: 'PLES-2027', replyTo: mail.replyTo,
     }),
     redirect: 'error', // followed, a 301 becomes a GET whose 200 would look like a mail that was taken
     signal: AbortSignal.timeout(timeoutMs),
   });
   const answer = (await res.text()).replace(/\s+/g, ' ').trim().slice(0, 200);
-  if (!res.ok) throw new Error(`the emailer answered ${res.status} ${answer}`);
+  if (!res.ok) throw new NotTaken(res.status, answer);
 }
+
+/** Why a mail was not sent, for the log: the message, and the code of a failed connection behind „fetch failed". */
+export const reasonOf = (err: unknown) => {
+  const { message, cause } = err as Error & { cause?: { code?: string } };
+  return `${message}${cause?.code ? ` (${cause.code})` : ''}`;
+};
 
 /** Equal entries as one, with the moments of the first and the last of them. */
 export interface Group<T> { entry: T; count: number; first: number; last: number }

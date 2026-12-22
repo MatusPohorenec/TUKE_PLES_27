@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  ARCHIVE, TUKE_FOUNDED, DISPLAY_SCENES, EVENT_STATUSES, FACULTIES, LIMITS, NIGHT_ACTIONS, NIGHT_STATES, PERSON_ROLES, PHOTO_MODES, PHOTO_STATUSES, SHOW_STATES, VISIT_KINDS,
+  ARCHIVE, TUKE_FOUNDED, DISPLAY_SCENES, EMAIL_PATTERN, EVENT_STATUSES, FACULTIES, LIMITS, NIGHT_ACTIONS, NIGHT_STATES, PERSON_ROLES, PHOTO_MODES, PHOTO_STATUSES, SHOW_STATES, VISIT_KINDS,
   type DisplayScene, type EventStatus, type GateState, type GroupCode, type NightState, type PhotoKind, type PhotoMode, type PhotoStatus, type ShowState, type VisitKind,
 } from './constants.ts';
 
@@ -30,14 +30,21 @@ export const FeedbackSchema = z.object({
 });
 export type FeedbackInput = z.infer<typeof FeedbackSchema>;
 
+const EmailSchema = z.string().trim().max(LIMITS.attendeeEmailChars).regex(EMAIL_PATTERN, 'neplatná adresa');
+
 /** Confirmation of attendance before the ball (/onboarding), optionally with a companion. Personal data: organisers only. */
 export const AttendeeSchema = z.object({
   name: z.string().trim().min(2).max(LIMITS.attendeeNameChars),
   affiliation: z.string().trim().min(2).max(LIMITS.attendeeAffiliationChars),
   /** name of the person coming along (doprovod) */
   companion: z.string().trim().min(2).max(LIMITS.attendeeNameChars).optional(),
+  /** where the confirmation goes; the form asks for it, a page opened before it did (2026-12-22) sends none */
+  email: EmailSchema.optional(),
 });
 export type AttendeeInput = z.infer<typeof AttendeeSchema>;
+
+/** PATCH /admin/attendees/:id: fills in or corrects the address and sends the confirmation there (again). */
+export const AttendeeEmailSchema = z.object({ email: EmailSchema });
 
 /**
  * The fields of a photo upload (POST /events/:slug/photos, multipart: `meta` = this as JSON, `photo` and `thumb` =
@@ -222,7 +229,13 @@ export interface AdminArchivePhoto extends ArchivePhoto { hidden: boolean; creat
 export interface AdminPin extends LivePin { status: 'visible' | 'hidden'; role: string | null; faculty: string | null }
 export interface AdminPhoto extends Omit<WallPhoto, 'approvedAt'> { status: PhotoStatus; approvedAt: string | null }
 export interface AdminFeedback { id: number; page: string; message: string; author: string | null; status: string; createdAt: string }
-export interface AdminAttendee { id: number; name: string; affiliation: string; companion: string | null; createdAt: string }
+export interface AdminAttendee {
+  id: number; name: string; affiliation: string; companion: string | null; createdAt: string;
+  /** null: confirmed before the form asked for the address */
+  email: string | null;
+  /** when the e-mail service took the confirmation; null with an address = it is still to be sent */
+  mailedAt: string | null;
+}
 
 /**
  * GET /api/gate: which pages the venue shows this visitor (gateOf in constants.ts), never cached by the browser. Every
@@ -230,4 +243,5 @@ export interface AdminAttendee { id: number; name: string; affiliation: string; 
  * access code, scene) tells the pages to load the event again, so nobody has to reload after a switch in /admin.
  */
 export interface GateResponse { state: GateState; admin: boolean; status: EventStatus | null; changed: string | null }
-export interface AttendeeResponse { id: number; name: string; companion: string | null }
+/** `email`: where the confirmation goes; null when none does (no address, or the API sends no mails). */
+export interface AttendeeResponse { id: number; name: string; companion: string | null; email: string | null }

@@ -21,6 +21,7 @@ if (iis) {
   else console.error(`[api] ${file} not found: no database, no admin (copy App_Data/.env.example)`);
 }
 const { app } = await import('./app.ts');
+const { guestMails } = await import('./lib/guestmail.ts');
 const target = iis ? process.env.PORT! : Number(process.env.API_PORT ?? 8787);
 const listener = getRequestListener(app.fetch);
 
@@ -38,4 +39,5 @@ createServer((req, res) => {
   listener(req, res);
 }).listen(target, () => {
   console.log(iis ? `[api] listening on ${target} (iisnode ${process.env.IISNODE_VERSION}, node ${process.version})` : `[api] http://localhost:${target}/api/health`);
+  guestMails.look(); // confirmations that the previous process could not send any more
 });
