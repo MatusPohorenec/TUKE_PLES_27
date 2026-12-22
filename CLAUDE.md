@@ -408,7 +408,9 @@ the phone (since 2026-12-09 evening „Začať deň plesu", section „The ball 
   Firefox on an iPhone (read in their sources) hand only an http(s) address of the type `text/calendar` to Safari's
   view, no blob: or data:, and no `download` attribute. Times are in UTC (`BALL_INFO.starts`/`ends`: 18:30 to 23:59,
   because nobody gave an end of the ball). A change of BALL_INFO needs the same change in the .ics (npm test compares
-  them; CRLF, lines ≤ 75 bytes, `*.ics -text` in .gitattributes); an entry already added does not change.
+  them; CRLF, lines ≤ 75 bytes, `*.ics -text` in .gitattributes); an entry already added does not change. TUKE's IIS
+  serves the file as `text/calendar` by itself. Google's link checked in Chrome on a computer (title, time, place and
+  text filled in); neither way tried on a real iPhone or Android phone yet.
   With it (review findings): the greeting skips titles („Ing. Ján Novák, PhD." → „Ďakujeme, Ján!"), remembered names
   get a non-breaking space after one-letter words („s doprovodom") and no second full stop after „PhD.", and the form
   no longer overflows 24 px at 375 px (the companion pill's hidden checkbox took the text inputs' width: 100%).
@@ -1360,6 +1362,8 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   „Production"). The user saved the accounts with it and 0bc6866 went up that way (section „Open questions").
   Then the user had the notice about the outage taken off the onboarding again (e8a191b, deployed the same way), and
   switched the mails on (App_Data\.env); both kinds arrived.
+  Then the organisers asked for the ball's logo in the mails and the user for the ball in the guests' calendars:
+  f492799, deployed the same way (sections „Notification mails" and „Before the ball").
 
 ## Open questions / next
 
@@ -1436,7 +1440,15 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   clips each once, the last sentence ended at 350.27 s; the QR and the guests' counter fade in at 353.9–354.7 s with
   the guests' finale; the fade ramp at 361.76 s (as in v3). (The first take stopped at +305 s: the recorder sent its
   whole growing camera log in one message once a minute and the connection closed; the wall ran smoothly.)
-- Production: web + API e8a191b since 2026-12-22 08:05 UTC (deploy:tuke, 5 s; no migration): the apology for the
+- Production: web + API f492799 since 2026-12-22 10:54 UTC (deploy:tuke; no migration): „Pridať do kalendára" on the
+  confirmation card and the picture over the registration mails. Before the upload npm test 117/117, the exact deploy/api
+  passed api-smoke 170/170 on Node 18.20.6, and the .ics went up alone first to see which type IIS gives it. Verified
+  after it: health and /build.txt f492799 with both databases up and both mails on; all 86 files of the web
+  byte-identical to the build; /mail/hlavicka.jpg 200 image/jpeg; /ples-tuke-2027.ics 200 text/calendar (also with the
+  user agents of an iPhone and an Android phone); /gate `onboarding` with CORS; the preflight for attendees 204;
+  /admin/me 401; the card with both links in Chrome without console errors (a test name put into localStorage and
+  removed again, form not sent). Not seen yet: a real mail with the picture (the next registration sends the first one).
+- Before: web + API e8a191b since 2026-12-22 08:05 UTC (deploy:tuke, 5 s; no migration): the apology for the
   outage of 19–20 December is off /onboarding again (the user's decision), nothing else changed (api.mjs differs from
   0bc6866 only in the commit). Verified after it: health and /build.txt e8a191b with both databases up; all 84 files of
   the web byte-identical to the build, the notice in none of them; /gate `onboarding` with CORS; the preflight for
@@ -1622,8 +1634,9 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
 - Production checks only the user can do: log in at /admin and /vestibul/admin (one password); the wall cycle on the LED
   wall PC (browser in front; `?hold`, `?turns`); a guest light from a phone during a test with „Ples prebieha" (golden arc,
   „Zrušiť toto svetlo": the 6abb1f4 fix); hide/show a light; scene switch.
-- Organisers: the onboarding and teaser texts, the privacy line of the onboarding (TUKE's data protection), whether names
-  are deleted right after the ball, the hold time and number of turns of the cycle.
+- Organisers: the end of the ball (the calendar entry ends at 23:59), the onboarding and teaser texts, the privacy line of
+  the onboarding (TUKE's data protection), whether names are deleted right after the ball, the hold time and number of
+  turns of the cycle.
 - Docker PC: create ples_vestibul_dev (see Local environment).
 - Vercel retirement (the user, in the Vercel dashboard): copy any reviewer comments from https://tuke-ples-27.vercel.app/admin
   (Pripomienky) first, then delete the project tuke-ples-27 and its Neon database. Afterwards delete `vercel.json` and the
