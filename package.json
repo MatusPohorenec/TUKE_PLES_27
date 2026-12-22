@@ -14,8 +14,9 @@
     "dev": "node tools/dev.mjs",
     "build": "npm run build -w @ples/web",
     "build:tuke": "node tools/build-tuke.mjs",
+    "deploy:tuke": "node tools/deploy-tuke.mjs",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "node --import tsx --test \"apps/api/src/**/*.test.ts\" \"apps/web/src/**/*.test.ts\" \"packages/db/src/**/*.test.ts\" \"packages/shared/src/**/*.test.ts\"",
+    "test": "node --import tsx --test \"apps/api/src/**/*.test.ts\" \"apps/web/src/**/*.test.ts\" \"packages/db/src/**/*.test.ts\" \"packages/shared/src/**/*.test.ts\" \"tools/**/*.test.mjs\"",
     "db:migrate": "npm run migrate -w @ples/db --",
     "db:seed": "npm run seed -w @ples/db --",
     "db:dev-setup": "node tools/mssql-dev-setup.mjs"

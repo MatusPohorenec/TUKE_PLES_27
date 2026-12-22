@@ -113,7 +113,7 @@ packages/db     databáza: SQL migrácie pre MS SQL Server (migrations/), klient
 packages/shared spoločné konštanty, zod schémy požiadaviek, typy odpovedí API
 data/           dátový balík o spolupráci TUKE (zdroj pravdy pre tvrdé fakty, pozri data/README.md)
 scripts/        Python pipeline, ktorá dátový balík vyrába
-tools/          dev server, build pre TUKE (build-tuke.mjs), konfigurácie IIS (tools/iis), lokálny SQL Server
+tools/          dev server, build pre TUKE (build-tuke.mjs) a jeho nahratie cez WinSCP (deploy-tuke.mjs), konfigurácie IIS (tools/iis), lokálny SQL Server
 ```
 
 Architektúra, schéma databázy a otvorené otázky sú v dokumente „Architektúra aplikácie“ (odkaz posiela tím).
@@ -332,17 +332,47 @@ Vznikne `deploy/srdcom-web.zip` a `deploy/srdcom-api.zip` (a tie isté súbory r
 
 ### Ďalšie nasadenia
 
-`npm run build:tuke`, potom nahraj a rozbaľ zip do tých istých priečinkov (súbory sa prepíšu, `App_Data\.env` aj `web.config` ostanú). Nové API sa spustí samo pri prvej požiadavke, lebo iisnode sleduje `app.js`, `api.mjs`, `iisnode.yml` a `App_Data\.env`. Staré súbory v `assets/` môžu na webe ostať, nevadia. Web posiela `Cache-Control: no-cache` (Plesk → srdcom.tuke.sk → *IIS Settings* → *Additional headers*, od 20. 12. 2026), takže prehliadače sa pri každom načítaní pýtajú na novú verziu a nahratý web platí hneď; bez tejto hlavičky si prehliadač stránku nechá aj deň. Ak sa zmenila schéma alebo dátový balík, najprv spusti migrácie a seed s `--env .env.tuke`.
+Ak sa zmenila schéma alebo dátový balík, najprv spusti migrácie a seed s `--env .env.tuke`. Potom z commitnutého stavu:
+
+```bash
+npm run build:tuke
+```
+
+```bash
+npm run deploy:tuke
+```
+
+```bash
+npm run deploy:tuke -- --go
+```
+
+Druhý príkaz sa len pozrie: čo beží na serveri, či sedia účty a priečinky a koľko súborov sa líši. Tretí nahráva, cez WinSCP a šifrované FTP; treba sieť TUKE alebo VPN.
+
+- **API** sa nahrá vedľa bežiacej verzie a `api.mjs` sa potom vymení dvoma premenovaniami. Predošlá verzia ostane ako `api.mjs.old`. Keď nové API do minúty neodpovie, skript vráti starú verziu sám; ručne `npm run deploy:tuke -- --back`.
+- **Web**: nahrajú sa len súbory, ktoré sa líšia od servera, stránky až po súboroch, ktoré načítavajú. Nakoniec sa celý web porovná s buildom.
+- `web.config` a `App_Data\.env` skript nemení, z FTP nič nesťahuje a okrem vlastných `api.mjs.old` a `api.mjs.new` nič nemaže. Staré súbory v `assets/` na webe ostanú, nevadia.
+
+**Účty (raz na každom počítači).** Nainštaluj WinSCP. V Plesku treba dva FTP účty s čítaním aj zápisom: jeden s priečinkom webu (`httpdocs`), druhý s priečinkom API (`api.srdcom.tuke.sk`). Do textového súboru mimo repozitára napíš adresu servera a pod ňu riadky `meno_FE heslo` (web) a `meno_BE heslo` (API). Potom:
+
+```bash
+npm run deploy:tuke -- --accounts "C:\cesta\ucty.txt"
+```
+
+Skript oba účty vyskúša a uloží do `.data/winscp-tuke.ini` (v gite nie je). WinSCP heslá v ňom len zakryje, nezašifruje: kto má prístup k počítaču, vie ich získať.
+
+**Bez WinSCP**: v Plesku nahraj a rozbaľ `deploy/srdcom-web.zip` a `deploy/srdcom-api.zip` do tých istých priečinkov (súbory sa prepíšu, `App_Data\.env` aj `web.config` ostanú).
+
+Nové API sa spustí samo pri prvej požiadavke, lebo iisnode sleduje `app.js`, `api.mjs`, `iisnode.yml` a `App_Data\.env`. Web posiela `Cache-Control: no-cache` (Plesk → srdcom.tuke.sk → *IIS Settings* → *Additional headers*, od 20. 12. 2026), takže prehliadače sa pri každom načítaní pýtajú na novú verziu a nahratý web platí hneď; bez tejto hlavičky si prehliadač stránku nechá aj deň.
 
 ### Spôsob nasadenia
 
-| | Ručne (zip cez Plesk) | GitHub Actions + FTPS | Plesk Git |
-|---|---|---|---|
-| Kde sa robí build | vývojový počítač | GitHub runner | server TUKE (deployment actions) |
-| Čo treba | prihlásenie do Plesku | FTP účet v Plesku ako GitHub secret; port 21 je zvonku otvorený | Git a deployment actions povolené v Plesku; na serveri `npm ci` s dev balíkmi a prístupom na registry.npmjs.org |
-| Riziká | ručné kroky | heslo k FTP v GitHube (verejný repozitár, secrets sú však skryté) | build (vite, esbuild) na produkčnom serveri, celý repozitár na serveri, ťažké ladenie bez prístupu k shellu |
+| | WinSCP (`deploy:tuke`) | Ručne (zip cez Plesk) | GitHub Actions + FTPS | Plesk Git |
+|---|---|---|---|---|
+| Kde sa robí build | vývojový počítač | vývojový počítač | GitHub runner | server TUKE (deployment actions) |
+| Čo treba | WinSCP, dva FTP účty z Plesku, sieť alebo VPN TUKE | prihlásenie do Plesku, sieť alebo VPN TUKE | FTP účet v Plesku ako GitHub secret a port 21 otvorený zvonku (dnes nie je) | Git a deployment actions povolené v Plesku; na serveri `npm ci` s dev balíkmi a prístupom na registry.npmjs.org |
+| Riziká | heslá k FTP uložené na vývojovom počítači | ručné kroky | heslo k FTP v GitHube (verejný repozitár, secrets sú však skryté) | build (vite, esbuild) na produkčnom serveri, celý repozitár na serveri, ťažké ladenie bez prístupu k shellu |
 
-Odporúčanie: na ples **ručné nasadenie zo zipu**. Build sa robí lokálne a overí sa ešte pred nahratím. Netreba žiadne ďalšie prístupy a nasadení bude len pár. Ak bude stena neskôr trvalo vo vestibule a nasadzovať sa bude častejšie, oplatí sa GitHub Actions: rovnaký `npm run build:tuke` a upload `deploy/web` a `deploy/api` cez FTPS (napr. `lftp mirror -R`, bez mazania, aby ostali `App_Data\.env` a `web.config`). Plesk Git sa nehodí, lebo by build bežal na produkčnom serveri.
+Odporúčanie: **WinSCP z vývojového počítača**, zip cez Plesk ako záloha. Build sa robí lokálne a overí sa ešte pred nahratím. GitHub Actions by vyžadovali FTP otvorené zvonku. Plesk Git sa nehodí, lebo by build bežal na produkčnom serveri.
 
 ### Riešenie problémov
 
@@ -352,6 +382,7 @@ Odporúčanie: na ples **ručné nasadenie zo zipu**. Build sa robí lokálne a 
 - **CORS chyba v prehliadači**: `WEB_ORIGIN` sa musí presne zhodovať s adresou webu (`https://srdcom.tuke.sk`, bez lomky na konci).
 - **`"database":"down"`** alebo **`"not_configured"`**: zlé údaje v `App_Data\.env`, súbor chýba, alebo firewall databázy. Stena aj tak beží z pribaleného dátového balíka.
 - **Notifikácie nechodia**: `/app.js?/api/health` musí mať v `notifications` hodnotu `true`; ak nemá, v `App_Data\.env` chýba `EMAILER_URL`, `EMAILER_ACCOUNT` alebo adresa. Ak ju má, dôvod je v logu iisnode pri `mail not sent`: `the emailer answered 400 Email Failed` znamená neznámy kód účtu alebo nedostupnú databázu emailera, `fetch failed`, že na adrese `EMAILER_URL` nikto neodpovedá. Keď log nehlási nič, mail prevzal emailer a treba hľadať v ňom.
+- **`deploy:tuke` hlási „Peer certificate rejected"**: FTP server má iný certifikát ako odtlačok v `tools/deploy-tuke.mjs` (certifikát Plesku, platný do 11. 2. 2024). Neprihlasuj sa, kým správcovia TUKE nepotvrdia nový odtlačok; potom ho v skripte vymeň. „Je zapnutá VPN TUKE?" znamená, že port 21 neodpovedá: mimo siete TUKE je zatvorený.
 - **Fotky**: hláška „Fotka je príliš veľká" (HTTP 413) znamená fotku nad 1,2 MB po zmenšení v telefóne (nemalo by nastať). Riadok `ExperimentalWarning: buffer.File` v logu iisnode je od Node.js 18 pri čítaní fotky a nevadí. Karta Fotky hostí v `/admin` hlási chybu, kým nie je spustená migrácia `0004_photos.sql`.
 
 ### Vercel (pôvodné nasadenie, ruší sa)

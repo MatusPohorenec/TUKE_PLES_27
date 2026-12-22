@@ -34,12 +34,14 @@ and „The wall").
 
 - Talk to the user in Slovak. UI texts are Slovak. Code, comments and commit messages are English.
 - Flow: implement → `npm run typecheck` → verify locally (dev server + local SQL Server, browser pane, `tools/api-smoke.mjs`)
-  → commit → push → `npm run build:tuke` → the user uploads the zip(s) in Plesk → check that
+  → commit → push → `npm run build:tuke` → `npm run deploy:tuke`, with the user's OK `-- --go` (WinSCP, since 2026-12-22;
+  without it the user uploads the zip(s) in Plesk) → check that
   https://api.srdcom.tuke.sk/app.js?/api/health (API) and https://srdcom.tuke.sk/build.txt (web) show the new commit →
-  verify on production → short report. **A push deploys nothing**; only the zips the user uploads do.
+  verify on production → short report. **A push deploys nothing**; only `deploy:tuke -- --go` or the zips in Plesk do.
 - Push over HTTPS without prompts: `GCM_INTERACTIVE=never GIT_TERMINAL_PROMPT=0 git push`.
 - Before big changes tag the current state (see the tags above).
-- Never type passwords/secrets into anything (the production admin password included: the user tests /admin himself).
+- Never type passwords/secrets into anything (the production admin password included: the user tests /admin himself; the
+  FTP accounts too: the user runs `deploy:tuke -- --accounts <file>`, Claude only uses the sites WinSCP then has).
   The user fills `App_Data\.env` on the server. Never print `MSSQL_PASSWORD`, `.env`, `.env.tuke` or `db_pass.txt`
   (repo root, excluded via .git/info/exclude); read them only from scripts.
 - Never develop or experiment against the TUKE database; it is written only by `db:migrate` / `db:seed` with
@@ -107,7 +109,8 @@ packages/shared  constants.ts (ORIGIN, TUKE_FOUNDED, MILESTONES, VENUES, CATEGOR
 data/            tuke_cooperation.json (+ .csv) = the versioned dataset (source of truth for hard facts), raw/, evidence/
                  otvaranie-texty.json (texts of the ceremony's sentences) + otvaranie-audio.lock.json (what was recorded)
 scripts/         Python pipeline that builds the dataset (order in data/README.md)
-tools/           dev.mjs (web + api), build-tuke.mjs (deploy/ + zips), iis/iisnode.yml + iis/env.example (template of
+tools/           dev.mjs (web + api), build-tuke.mjs (deploy/ + zips), deploy-tuke.mjs (deploy/ → TUKE over FTP with
+                 WinSCP; pure parts tested), iis/iisnode.yml + iis/env.example (template of
                  App_Data/.env), mssql-dev-setup.mjs (local SQL Server login/database + .env), api-smoke.mjs,
                  otvaranie-audio.mjs (ElevenLabs: narration + music of the ceremonial opening), platno/ (the hall
                  screen's USB launcher: Spustit-platno.cmd + platno-pomocnik.ps1, section „The ball night")
@@ -125,12 +128,14 @@ qr/              invitation QR codes for https://srdcom.tuke.sk/onboarding/ (SVG
 npm install
 npm run dev          # web http://localhost:5173 (proxies /api), api http://localhost:8787/api/health
 npm run typecheck
-npm test             # node:test unit tests (via tsx): src/**/*.test.ts of apps/api, apps/web, packages/db, packages/shared
+npm test             # node:test unit tests (via tsx): src/**/*.test.ts of apps/api, apps/web, packages/db, packages/shared;
+                     # tools/**/*.test.mjs
 npm run db:migrate   # local SQL Server; add -- --env .env.tuke for the TUKE database (only with the user's OK)
 npm run db:seed      # imports data/tuke_cooperation.json when it changed (--force re-imports, --if-needed, --env <file>)
                      # both take --venue vestibul: the lobby's database (MSSQL_VESTIBUL_*) instead of the ball's
 npm run db:dev-setup # once per machine: .data/mssql-dev-setup.sql (SSMS, or sqlcmd in the Docker container) + MSSQL_* in .env
 npm run build:tuke   # deploy/web, deploy/api, deploy/srdcom-web.zip, deploy/srdcom-api.zip (-- --api-url <url>)
+npm run deploy:tuke  # only looks at the server; -- --go uploads, -- --back the previous API, -- --accounts <file> (the user)
 node tools/api-smoke.mjs [api] [origin] [--venue vestibul]   # every API route against a LOCAL API (+ the lights stay in
                                           # their venue); with an origin also CORS everywhere; the ball's part
                                           # needs CEREMONY_SECONDS=3 in the env of the API and of the smoke; it
@@ -193,12 +198,23 @@ name=ples-mssql` (Docker PC) or `Get-Service MSSQLSERVER` (native PC); `git refl
 
 ## Production: TUKE hosting (Plesk for Windows)
 
-**Deploy** (README „Nasadenie na TUKE" has the user's steps): `npm run build:tuke`, then the user uploads in Plesk File
-Manager and extracts with overwrite: `deploy/srdcom-web.zip` → `httpdocs` of srdcom.tuke.sk, `deploy/srdcom-api.zip` →
-root of api.srdcom.tuke.sk (folder `/api.srdcom.tuke.sk`). iisnode restarts the API by itself when app.js, api.mjs,
+**Deploy** (README „Nasadenie na TUKE" has the user's steps): `npm run build:tuke`, then `npm run deploy:tuke` (looks
+only) and with the user's OK `-- --go`. Fallback: the user uploads in Plesk File Manager and extracts with overwrite
+`deploy/srdcom-web.zip` → `httpdocs` of srdcom.tuke.sk, `deploy/srdcom-api.zip` → root of api.srdcom.tuke.sk (folder
+`/api.srdcom.tuke.sk`). iisnode restarts the API by itself when app.js, api.mjs,
 iisnode.yml or App_Data\.env change (otherwise Plesk → Node.js → Restart App). Check the commit on /app.js?/api/health and
 /build.txt. Data changes: `npm run db:seed -- --env .env.tuke` (with OK; once the lobby's database exists also with
 `--venue vestibul`, each venue has its own copy), then also redeploy the API (it carries the snapshot).
+**deploy:tuke** (tools/deploy-tuke.mjs, 2026-12-22): WinSCP 6.7.2 scripting with the sites `ples-web` and `ples-api` in
+`.data/winscp-tuke.ini` (git-ignored, per PC; passwords only obfuscated), made from the user's file by `--accounts`, which
+tries both logins first. The two FTP accounts were made in Plesk (names not in the repo). The server is IIS FTP with
+explicit TLS 1.2 and Plesk's own certificate, expired 2024-02-11, hence pinned by its SHA-256 in the script. It refuses a
+build that is dirty or not of HEAD (commit first, then build), or holds web.config / .env. API: all files go up beside
+the running version (`api.mjs.new`, its size checked), then two renames (IIS refuses a rename onto an existing file),
+the previous one stays as `api.mjs.old`; no answer with the new commit within 60 s → the old one is put back. Web: the
+files that differ byte for byte from what the site serves, assets → pages → build.txt, then compared again. Nothing is
+downloaded over FTP, nothing deleted but its own .old/.new. Tested against a local stand-in for IIS FTP (TLS, DOS
+listing, refused renames and uploads, an API that does not start, wrong password/certificate/account, no network).
 **Migration 0006 first** (since the ceremonial opening): `db:migrate` must have applied 0006_show.sql on a database
 before `db:seed` runs on it (the seed's MERGE names `show_state`, so it fails without the column) and before the new
 web/API are used against it (the admin card's PATCH of `show` needs it). Both TUKE databases have it since 2026-12-09.
@@ -299,8 +315,8 @@ removes only deploy/web, deploy/api and the two zips, so a new download into dep
 - Reachable from the TUKE network: 80, 443, FTP 21, Web Deploy 8172, Plesk 8443 (FTPS 990 not); SQL Server 1433 answered
   the native PC on 2026-10-20 (migrate + seed of the TUKE DB). From outside the TUKE network only 443 answers (checked
   2026-10-20 from the Docker PC: 1433, 8443, 21 and 8172 time out), so Plesk and every `--env .env.tuke` run need the TUKE
-  network or the TUKE VPN (Check Point Endpoint). Manual zip upload is the deploy path; GitHub Actions + FTPS would be the
-  automation later. Plesk Git (build on the server) was rejected.
+  network or the TUKE VPN (Check Point Endpoint). Deploy path: deploy:tuke over FTP from a dev PC, or the zips in Plesk;
+  GitHub Actions + FTPS would need port 21 open from outside. Plesk Git (build on the server) was rejected.
 - DNS: TUKE's resolver rs1.tuke.sk cached NXDOMAIN for srdcom.tuke.sk on 2026-10-20 (cleared the same day). Before the ball
   open the site from the TUKE network.
 - The student lobby's TUKE database (since 2026-10-27; names only in `.env.tuke` as MSSQL_VESTIBUL_DATABASE/USER/PASSWORD –
@@ -1321,7 +1337,8 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
 
 - 2026-12-22 (Docker PC): the user asked for notification mails (section „Notification mails") through TUKE's emailer,
   tested locally first; then for the guests' names in them. On the way the API got a fix for a crash on a lost database
-  connection.
+  connection. Then the user installed WinSCP, made two FTP accounts and asked to deploy with them: deploy:tuke (section
+  „Production").
 
 ## Open questions / next
 
