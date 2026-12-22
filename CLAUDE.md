@@ -215,6 +215,8 @@ the previous one stays as `api.mjs.old`; no answer with the new commit within 60
 files that differ byte for byte from what the site serves, assets → pages → build.txt, then compared again. Nothing is
 downloaded over FTP, nothing deleted but its own .old/.new. Tested against a local stand-in for IIS FTP (TLS, DOS
 listing, refused renames and uploads, an API that does not start, wrong password/certificate/account, no network).
+First real use 2026-12-22 (0bc6866): 7 s in all; /health asked 3× a second meanwhile: 31 answers, all 200, the first one
+of the new process after 1.2 s. Both accounts land in the folder of their site and may write (App_Data too).
 **Migration 0006 first** (since the ceremonial opening): `db:migrate` must have applied 0006_show.sql on a database
 before `db:seed` runs on it (the seed's MERGE names `show_state`, so it fails without the column) and before the new
 web/API are used against it (the admin card's PATCH of `show` needs it). Both TUKE databases have it since 2026-12-09.
@@ -418,7 +420,7 @@ the phone (since 2026-12-09 evening „Začať deň plesu", section „The ball 
 - api-smoke walks the states (open: visitor light 409, admin light 201, attendance; live; closed: 409s) and puts the
   starting status back; a random device per run keeps the rate limits clear.
 
-## Notification mails (built 2026-12-22, not deployed yet)
+## Notification mails (built and deployed 2026-12-22; off until App_Data\.env has the settings)
 
 The user (2026-12-22, after the December outage): one address gets only errors („ked niekomu neprejde registracia a
 podobne"), an organiser's address the successful registrations, through TUKE's e-mail service (the „emailer", a REST API
@@ -1338,13 +1340,13 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
 - 2026-12-22 (Docker PC): the user asked for notification mails (section „Notification mails") through TUKE's emailer,
   tested locally first; then for the guests' names in them. On the way the API got a fix for a crash on a lost database
   connection. Then the user installed WinSCP, made two FTP accounts and asked to deploy with them: deploy:tuke (section
-  „Production").
+  „Production"). The user saved the accounts with it and 0bc6866 went up that way (section „Open questions").
 
 ## Open questions / next
 
-- Notification mails: before production the user gets the emailer's address and a sender account from its administrator
-  and adds the four lines to App_Data\.env (a careful edit, section „Production"); needs a new API zip, no migration, no
-  web zip. Then check `notifications` in /health and the next real confirmation (a test one is a real row: delete it in
+- Notification mails: the code is on production since 2026-12-22 (0bc6866), off. The user gets the emailer's address and a
+  sender account from its administrator and adds the four lines to App_Data\.env (a careful edit, section „Production").
+  Then check `notifications` in /health and the next real confirmation (a test one is a real row: delete it in
   /admin).
 - Night state machine (section above): the first machine deployed 2026-12-09 (web + API 79a851d; the web 43d1db9
   since that afternoon, the „Production" bullet below); its „Skúška otvorenia" / „Pripraviť znova" ran there that
@@ -1412,7 +1414,15 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   clips each once, the last sentence ended at 350.27 s; the QR and the guests' counter fade in at 353.9–354.7 s with
   the guests' finale; the fade ramp at 361.76 s (as in v3). (The first take stopped at +305 s: the recorder sent its
   whole growing camera log in one message once a minute and the connection closed; the wall ran smoothly.)
-- Production: web + API e31fb4c since 2026-12-20 (the API through `/app.js?/api`, section „Production"; built on the
+- Production: web + API 0bc6866 since 2026-12-22 08:01 UTC (the first upload with deploy:tuke, from the Docker PC; no
+  migration): the apology for the outage of 19–20 December on /onboarding, the fix of the crash on a lost database
+  connection, the notification mails (still off: `notifications` false/false in /health). Before the upload the exact
+  deploy/api passed api-smoke 170/170 on Node 18.20.6. Verified after it: health and /build.txt 0bc6866 with both
+  databases up; all 84 files of the web byte-identical to the build; /gate (`onboarding`) and /vestibul/gate (`off`) 200
+  with CORS and no-store; the event `night: before`, show waiting, 26 archive photos; the preflight for attendees 204;
+  /admin/me 401; api.mjs, api.mjs.old, iisnode.yml and App_Data/.env 404 from outside; the onboarding with the apology
+  in Chrome without console errors (form not sent).
+- Before: web + API e31fb4c since 2026-12-20 (the API through `/app.js?/api`, section „Production"; built on the
   Docker PC; no migration). Verified after the upload: /build.txt and health e31fb4c with both databases up; /gate,
   /vestibul/gate, the event (`night: before`, show waiting, photos auto, archive on) and /archive (26 photos) 200 with
   CORS and nosniff; a thumbnail 200 `public, max-age=604800, immutable`; /photos and /live 200; the preflight for
