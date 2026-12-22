@@ -188,13 +188,6 @@ export default function Onboarding() {
           <p className="muted small">
             Mená a príslušnosť uvidia len organizátori plesu a použijú ich len na evidenciu účasti. Po plese ich vymažeme.
           </p>
-          {/* Apology for the outage of 2026-12-19/20: a Plesk update blocked the API's old URL form (CLAUDE.md,
-              History 2026-12-20; the last confirmation before it 18. 12. 20:49). Remove when no longer needed. */}
-          <p className="onboarding-notice small" role="note">
-            Ospravedlňujeme sa za výpadok potvrdzovania účasti 19.&nbsp;a&nbsp;20.&nbsp;decembra 2026 (do 11:20).
-            Spôsobila ho aktualizácia u&nbsp;poskytovateľa hostingu. Ak sa Vám vtedy účasť nepodarilo potvrdiť,
-            skúste to, prosím, znova.
-          </p>
         </form>
       )}
 
