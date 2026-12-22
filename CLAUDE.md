@@ -241,8 +241,8 @@ removes only deploy/web, deploy/api and the two zips, so a new download into dep
   `api.mjs.map`, `.env.example`, the server-only **`.env`** (MSSQL_SERVER/DATABASE/USER/PASSWORD, MSSQL_ENCRYPT=true,
   MSSQL_TRUST_SERVER_CERTIFICATE=true, NODE_ENV=production, WEB_ORIGIN=https://srdcom.tuke.sk, ADMIN_PASSWORD, optional
   SESSION_SECRET – else generated into `app_settings`; MSSQL_VESTIBUL_DATABASE (+ _USER/_PASSWORD) once the lobby's
-  database exists; EMAILER_URL, EMAILER_ACCOUNT, NOTIFY_ERRORS_TO, NOTIFY_ATTENDEES_TO for the notification mails, not
-  set yet) and the iisnode logs (`App_Data\iisnode`). IIS never serves App_Data.
+  database exists; EMAILER_URL, EMAILER_ACCOUNT, NOTIFY_ERRORS_TO, NOTIFY_ATTENDEES_TO for the notification mails,
+  set since 2026-12-22) and the iisnode logs (`App_Data\iisnode`). IIS never serves App_Data.
 - Plesk Node.js settings of api.srdcom.tuke.sk: Application Root = Document Root = /api.srdcom.tuke.sk, startup file app.js,
   mode production. Never click NPM install or Auto-configure. Plesk Obsidian 18.0.83 (December 2026): the Node.js
   Toolkit page now shows Application Type „Server-side (Vanilla Node.js)", Run script and Auto-configure. The site's
@@ -420,15 +420,16 @@ the phone (since 2026-12-09 evening „Začať deň plesu", section „The ball 
 - api-smoke walks the states (open: visitor light 409, admin light 201, attendance; live; closed: 409s) and puts the
   starting status back; a random device per run keeps the rate limits clear.
 
-## Notification mails (built and deployed 2026-12-22; off until App_Data\.env has the settings)
+## Notification mails (built, deployed and switched on 2026-12-22)
 
 The user (2026-12-22, after the December outage): one address gets only errors („ked niekomu neprejde registracia a
 podobne"), an organiser's address the successful registrations, through TUKE's e-mail service (the „emailer", a REST API
 that queues a mail and sends it from an account of the university within about a minute). Both mails carry the guests'
-names (the user: „oni su organizatori", the texts on the form stay). The two addresses, the emailer's address and the
-account code are not in this repo.
+names (the user: „oni su organizatori", the texts on the form stay). The recipients (since that day more than one for the
+registrations), the emailer's address and the account code are not in this repo; they stand in App_Data\.env.
 - Settings in App_Data\.env: EMAILER_URL (without /api), EMAILER_ACCOUNT, NOTIFY_ERRORS_TO, NOTIFY_ATTENDEES_TO
-  (several addresses: semicolons). Unset = off, the API then behaves as before. `/health` → `notifications: { errors,
+  (several addresses: `;` between them, none at the end; one invalid address and the emailer refuses the whole mail
+  with 400). Unset = off, the API then behaves as before. `/health` → `notifications: { errors,
   attendees }` says what is on, never to whom. Locally keep them unset (`.env`), otherwise a test sends real mails.
 - What is mailed (lib/notify.ts): app.ts hands every answer it logs to `notifier.failure`: a refused POST attendees of
   the ball, whatever the status → „registrácia neprešla" with the guest's name from the request body (`guestsIn`), the
@@ -1345,10 +1346,12 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
 
 ## Open questions / next
 
-- Notification mails: the code is on production since 2026-12-22 (0bc6866), off. The user gets the emailer's address and a
-  sender account from its administrator and adds the four lines to App_Data\.env (a careful edit, section „Production").
-  Then check `notifications` in /health and the next real confirmation (a test one is a real row: delete it in
-  /admin).
+- Notification mails: on since 2026-12-22 08:16 UTC (the user added the four lines to App_Data\.env: the emailer's
+  production address and the account TUKE's other apps use, both confirmed by its author). Checked after the edit:
+  `notifications` true/true, both databases up, CORS in both venues, preflight 204, /admin/me 401. A mail from the
+  server itself is not proven yet: look at the first real confirmation, or with the user's OK send one invalid
+  registration (400, nothing stored, a mail about the error only). The local proof ran on the emailer's development
+  version; the production one takes the same request by its code.
 - Night state machine (section above): the first machine deployed 2026-12-09 (web + API 79a851d; the web 43d1db9
   since that afternoon, the „Production" bullet below); its „Skúška otvorenia" / „Pripraviť znova" ran there that
   day. The rebuilt night (Deň plesu, /stena, no rehearsal states; branch `den-plesu`) needs both zips (no migration),
