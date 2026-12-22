@@ -1364,7 +1364,8 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   Then the user had the notice about the outage taken off the onboarding again (e8a191b, deployed the same way), and
   switched the mails on (App_Data\.env); both kinds arrived.
   Then the organisers asked for the ball's logo in the mails and the user for the ball in the guests' calendars:
-  f492799, deployed the same way (sections „Notification mails" and „Before the ball").
+  f492799, deployed the same way (sections „Notification mails" and „Before the ball"). The entry ended at 23:59 until
+  the user gave the end of the ball, about 5 in the morning (04f167c, on production six minutes later).
 
 ## Open questions / next
 
@@ -1441,7 +1442,12 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   clips each once, the last sentence ended at 350.27 s; the QR and the guests' counter fade in at 353.9–354.7 s with
   the guests' finale; the fade ramp at 361.76 s (as in v3). (The first take stopped at +305 s: the recorder sent its
   whole growing camera log in one message once a minute and the connection closed; the wall ran smoothly.)
-- Production: web + API f492799 since 2026-12-22 10:54 UTC (deploy:tuke; no migration): „Pridať do kalendára" on the
+- Production: web + API 04f167c since 2026-12-22 11:00 UTC (deploy:tuke; no migration): the calendar entry ends at 5:00,
+  nothing else changed. npm test 117/117, api-smoke 170/170 on the exact deploy/api (Node 18.20.6). Verified after it:
+  health and /build.txt 04f167c with both databases up and both mails on; all 86 files of the web byte-identical to the
+  build; the .ics 200 text/calendar with the new end; /gate `onboarding` with CORS; the preflight for attendees 204;
+  /admin/me 401.
+- Before: web + API f492799 since 2026-12-22 10:54 UTC (deploy:tuke; no migration): „Pridať do kalendára" on the
   confirmation card and the picture over the registration mails. Before the upload npm test 117/117, the exact deploy/api
   passed api-smoke 170/170 on Node 18.20.6, and the .ics went up alone first to see which type IIS gives it. Verified
   after it: health and /build.txt f492799 with both databases up and both mails on; all 86 files of the web
