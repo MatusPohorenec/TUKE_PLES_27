@@ -81,6 +81,14 @@ test('attendeeMail: links the whole list in /admin when the address of the web i
   assert.doesNotMatch(attendeeMail([group(confirmed())]).html, /href/);
 });
 
+test('attendeeMail: the picture of the ball comes from the web, its text stays where a mail program hides pictures', () => {
+  const { html } = attendeeMail([group(confirmed())], 'https://ples.example.com');
+  assert.match(html, /<td bgcolor="#06103a"[^>]*><img src="https:\/\/ples\.example\.com\/mail\/hlavicka\.jpg" alt="Ples TUKE 2027" width="600" height="150"/);
+  assert.ok(html.indexOf('<img') < html.indexOf('Potvrdená účasť'), 'above the text');
+  assert.doesNotMatch(attendeeMail([group(confirmed())]).html, /<img/); // the address of the web is not known
+  assert.doesNotMatch(failureMail([group(refused())]).html, /<img/);
+});
+
 const settle = () => new Promise(resolve => { setImmediate(resolve); });
 const ENV = {
   EMAILER_URL: 'http://emailer.example.com', EMAILER_ACCOUNT: 'test',

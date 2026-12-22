@@ -9,4 +9,8 @@
 .ball-info dd { margin: 0; color: var(--silver); font-weight: 600; }
 .ball-info dd .muted { font-weight: 400; }
 .ball-info dd a { display: block; width: fit-content; margin-top: 4px; font-weight: 500; color: var(--silver); text-underline-offset: 3px; }
+/* the calendar of this device as the button, the other way as a link beside it (under it on a narrow phone) */
+.ball-calendar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 8px; }
+.ball-calendar .button { text-decoration: none; }
+.ball-calendar a:not(.button) { padding: 8px 0; font-weight: 500; color: var(--silver); text-underline-offset: 3px; }
 .onboarding-done { margin: 0; padding: 10px 14px; border-radius: 12px; border: 1px solid rgba(255, 181, 46, 0.35); color: var(--warm); background: rgba(255, 181, 46, 0.07); }

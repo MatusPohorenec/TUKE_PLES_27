@@ -50,6 +50,9 @@ export const BALL_INFO = {
   mapUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('DoubleTree by Hilton Košice, Hlavná 1, Košice')}`,
   dressCode: 'black tie',
   dressCodeHint: 'smoking, dlhé večerné šaty',
+  /** for the guests' calendars: the arrival to the end of the day (the organisers gave no end of the ball) */
+  starts: '2027-01-23T18:30:00+01:00',
+  ends: '2027-01-23T23:59:00+01:00',
 } as const;
 
 export type VenueKey = keyof typeof VENUES;

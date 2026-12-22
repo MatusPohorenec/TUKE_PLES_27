@@ -1,0 +1,17 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//TUKE//Ples TUKE 2027//SK
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:ples-2027@srdcom.tuke.sk
+DTSTAMP:20261222T110000Z
+DTSTART:20270123T173000Z
+DTEND:20270123T225900Z
+SUMMARY:Ples TUKE 2027
+LOCATION:DoubleTree by Hilton Košice\, Hlavná 1\, Košice
+DESCRIPTION:Príchod medzi 18:30 a 18:45\, DoubleTree by Hilton Košice\, H
+ lavná 1.\nDress code: black tie (smoking\, dlhé večerné šaty).
+URL:https://srdcom.tuke.sk/onboarding/
+END:VEVENT
+END:VCALENDAR

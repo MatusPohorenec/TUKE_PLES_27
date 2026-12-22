@@ -1,3 +1,5 @@
 # Windows scripts keep CRLF line endings in every checkout (cmd misreads labels in LF-only files)
 *.cmd text eol=crlf
 *.ps1 text eol=crlf
+# a calendar file has CRLF line endings by its standard: every checkout and build carries it byte for byte
+*.ics -text

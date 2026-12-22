@@ -58,6 +58,20 @@ const content = (subject: string, html: string): Content => ({
   html: `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5">${html}</div>`,
 });
 
+/**
+ * The picture of the ball over the mails to the organisers (they asked for it, 2026-12-22; made from tools/mail/hlavicka.html). The
+ * emailer sends files only as attachments, so the picture comes from the web; where a mail program hides it, the blue
+ * strip keeps its text (Outlook on a computer shows a white frame of its own). Outlook draws mails with Word, which
+ * knows no max-width: the table in its comments sets the width.
+ */
+const picture = (web: string) => [
+  '<!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->',
+  '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px"><tr>',
+  `<td bgcolor="#06103a" style="background-color:#06103a"><img src="${esc(web)}/mail/hlavicka.jpg" alt="${VENUES.ples.name}" width="600" height="150"`,
+  ' style="display:block;width:100%;height:auto;border:0;color:#dfe7ff;font:italic 28px Georgia,serif;text-align:center"></td>',
+  '</tr></table><!--[if mso]></td></tr></table><![endif]-->',
+].join('');
+
 /** Failures of one kind: either confirmations of attendance or errors of the server. */
 export function failureMail(groups: Group<Answer>[]): Content {
   const subject = `${groups[0]?.entry.registration ? 'registrácia neprešla' : 'chyba servera'}${times(sum(groups, g => g.count))}`;
@@ -77,6 +91,7 @@ export function attendeeMail(groups: Group<Confirmation>[], web?: string): Conte
   const total = groups.map(g => g.entry.total).filter(t => t !== null).at(-1);
   const list = web && `${esc(web)}/admin/`;
   return content(`${subject} (${people})`, [
+    web ? picture(web) : '',
     `<p>Potvrdená účasť na plese:</p><ul>${items.join('')}</ul>`,
     total ? `<p>Spolu: ${counted(total.registrations, 'registrácia', 'registrácie', 'registrácií')}, ${persons(total.persons)}.</p>` : '',
     list ? `<p>Celý zoznam: <a href="${list}">${list}</a></p>` : '',

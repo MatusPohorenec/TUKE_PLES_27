@@ -1,0 +1,33 @@
+<!doctype html><meta charset="utf-8">
+<!--
+  The picture over the mails about registrations (apps/api/src/lib/notify.ts), 600 x 150 at twice the size:
+    chrome --headless=new --disable-lcd-text --hide-scrollbars --force-device-scale-factor=2 --window-size=600,150
+      --virtual-time-budget=6000 --screenshot=hlavicka.png <the address of this file>
+  then as a JPEG (quality 88, 4:4:4, about 50 kB) to apps/web/public/mail/hlavicka.jpg. The emblem is TUKE's
+  (qr/zdroj/tuke-logo/logo2.svg), the title and the fonts are the wall's.
+-->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500;1,600&family=Manrope:wght@500;600;700&display=block">
+<style>
+  * { margin: 0; box-sizing: border-box; }
+  body { width: 600px; height: 150px; overflow: hidden; position: relative; background:
+      radial-gradient(420px 220px at 82% 0%, #2446b8 0%, rgba(36,70,184,0) 70%), radial-gradient(300px 200px at 8% 110%, #16308c 0%, rgba(22,48,140,0) 70%), #06103a; }
+  svg.sky { position: absolute; inset: 0; }
+  .mark { position: absolute; left: 34px; top: 41px; width: 68px; height: 68px; }
+  .text { position: absolute; left: 128px; top: 38px; color: #fff; }
+  small { display: block; font: 600 11px/1 Manrope, sans-serif; letter-spacing: .34em; text-transform: uppercase; color: rgba(223,231,255,.82); }
+  h1 { font: italic 500 45px/1 'Cormorant Garamond', Georgia, serif; margin-top: 12px; white-space: nowrap; text-shadow: 0 0 22px rgba(120,155,255,.75); }
+</style>
+<svg class="sky" width="600" height="150" viewBox="0 0 600 150" fill="none">
+  <defs>
+    <linearGradient id="a" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#dfe7ff" stop-opacity="0"/><stop offset="1" stop-color="#dfe7ff" stop-opacity=".6"/></linearGradient>
+    <radialGradient id="g"><stop offset="0" stop-color="#cfdcff" stop-opacity=".9"/><stop offset="1" stop-color="#7f9dff" stop-opacity="0"/></radialGradient>
+    <path id="s" d="M0-10 1.4-1.4 10 0 1.4 1.4 0 10-1.4 1.4-10 0-1.4-1.4Z"/>
+  </defs>
+  <g stroke="url(#a)" stroke-width="1"><path d="M104 118C210 150 360 146 548 116"/><path d="M104 40C220 2 400 0 508 22"/><path d="M104 36C260-22 470 0 574 62"/></g>
+  <g><circle cx="548" cy="116" r="13" fill="url(#g)"/><circle cx="508" cy="22" r="11" fill="url(#g)"/><circle cx="574" cy="62" r="15" fill="url(#g)"/></g>
+  <g fill="#fff"><use href="#s" transform="translate(548 116) scale(.72)"/><use href="#s" transform="translate(508 22) scale(.6)"/><use href="#s" transform="translate(574 62) scale(.95)"/></g>
+  <g fill="#dfe7ff"><circle cx="420" cy="20" r=".9" opacity=".6"/><circle cx="300" cy="132" r="1" opacity=".5"/><circle cx="468" cy="134" r="1.1" opacity=".6"/><circle cx="220" cy="16" r=".9" opacity=".5"/><circle cx="16" cy="22" r="1.1" opacity=".6"/><circle cx="118" cy="138" r=".9" opacity=".5"/><circle cx="586" cy="136" r="1" opacity=".5"/><circle cx="350" cy="12" r="1" opacity=".45"/></g>
+</svg>
+<svg class="mark" viewBox="0 0 134.7 134.7"><defs><linearGradient id="m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#ccd6f4"/></linearGradient></defs>
+  <path fill="url(#m)" d="M134.7,0H0v88.6C0,114,20.7,134.7,46.1,134.7h42.5c25.4,0,46.1-20.7,46.1-46.1V0ZM7.1,7.1h120.5v35.4h-42.5v42.5h-35.4v-42.5H7.2V7.1h0ZM127.6,88.6c0,21.5-17.5,39-39,39h-42.5c-21.5,0-39-17.5-39-39v-39h35.4v42.5h49.6v-42.5h35.4v39h.1Z"/></svg>
+<div class="text"><small>Ples TUKE 2027</small><h1>Rozsvieťme mapu sveta</h1></div>

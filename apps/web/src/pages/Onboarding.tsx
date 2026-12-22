@@ -3,13 +3,15 @@
  * only open page. A name and an affiliation, optionally a companion (doprovod), seen only by the organisers in /admin
  * (personal data, deleted after the ball). One phone may confirm a few people; the names confirmed here are
  * remembered in this browser. A confirmed guest gets the basics of the ball (BALL_INFO: date, arrival, place, dress
- * code), right after confirming and on every later visit from this browser; the form then opens on request.
+ * code) and may add it to a calendar (calendar.ts), right after confirming and on every later visit from this browser;
+ * the form then opens on request.
  */
 import { useEffect, useState, type FormEvent } from 'react';
 import { BALL_INFO, FACULTIES, LIMITS } from '@ples/shared/constants';
 import type { EventInfo } from '@ples/shared';
 import { Starfield } from '../components/Starfield.tsx';
 import { ApiError, api } from '../lib/api.ts';
+import { calendarLinks } from '../lib/calendar.ts';
 import { store } from '../lib/device.ts';
 import { useEventVersion } from '../lib/gate.ts';
 import { useVenue } from '../lib/router.tsx';
@@ -32,6 +34,7 @@ const glue = (text: string) => text.replace(/(^|\s)([aikosuvz])\s+/gi, '$1$2 ')
 
 /** The basics of the ball, shown only once attendance is confirmed. */
 function BallInfo() {
+  const [calendar, otherCalendar] = calendarLinks(navigator.userAgent);
   return (
     <section className="ball-info" aria-labelledby="ball-info-title">
       <h3 id="ball-info-title">Informácie k&nbsp;plesu</h3>
@@ -47,6 +50,11 @@ function BallInfo() {
         </div>
         <div><dt>Dress code</dt><dd>{BALL_INFO.dressCode} <span className="muted">({BALL_INFO.dressCodeHint})</span></dd></div>
       </dl>
+      {/* in this tab: a new one would stay behind empty once the phone's calendar has taken over */}
+      <div className="ball-calendar">
+        <a className="button" href={calendar.href}>{calendar.label}</a>
+        <a href={otherCalendar.href}>{otherCalendar.label}</a>
+      </div>
     </section>
   );
 }

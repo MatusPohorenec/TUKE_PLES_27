@@ -81,7 +81,8 @@ apps/web         Vite + React 19 + TypeScript; globe = globe.gl 2.46 + three r18
                    plural, number format), device.ts, photo.ts (resize + re-encode a guest's photo in the browser),
                    show.ts (pure logic of the ceremony: showPhase, wallView, manifest, photo slots; tested), showAudio.ts
                    (Web Audio: music, sentences, ducking, fade), useShow.ts (the wall's phase from the event), redirect.ts
-                   (redirectOf: / → /onboarding before the ball, /onboarding → /zapoj-sa from its start; tested), feed.ts
+                   (redirectOf: / → /onboarding before the ball, /onboarding → /zapoj-sa from its start; tested), calendar.ts
+                   (the ball as a calendar entry: public/ples-tuke-2027.ics + Google's link; tested), feed.ts
                    (eventFromSummary, switchedOff: a 404 of the feed is a switched-off event, no backoff; tested),
                    writes.ts (writeGuard: the admin's 10 s reload never undoes a step on screen; tested), kiosk.ts
                    (useKiosk: wake lock + hidden cursor; wantsSound: /stena unless ?zvuk=0, or ?zvuk=1), awake.ts
@@ -113,7 +114,8 @@ tools/           dev.mjs (web + api), build-tuke.mjs (deploy/ + zips), deploy-tu
                  WinSCP; pure parts tested), iis/iisnode.yml + iis/env.example (template of
                  App_Data/.env), mssql-dev-setup.mjs (local SQL Server login/database + .env), api-smoke.mjs,
                  otvaranie-audio.mjs (ElevenLabs: narration + music of the ceremonial opening), platno/ (the hall
-                 screen's USB launcher: Spustit-platno.cmd + platno-pomocnik.ps1, section „The ball night")
+                 screen's USB launcher: Spustit-platno.cmd + platno-pomocnik.ps1, section „The ball night"),
+                 mail/hlavicka.html (source of the picture over the registration mails)
 qr/              invitation QR codes for https://srdcom.tuke.sk/onboarding/ (SVG + PNG: plain, TUKE emblem in the
                  centre, shaped as the emblem), A6 mockups navrhy/1–13, foil plates navrhy/tlac/*.svg (black = foil);
                  qr/zdroj = generators, own QR encoder, readers, stress test (Slovak CITAJ-MA.md: fix its paths first);
@@ -399,6 +401,14 @@ the phone (since 2026-12-09 evening „Začať deň plesu", section „The ball 
   thank-you card; a browser with remembered names opens on „Účasť je potvrdená" (its names + the info), the form behind
   „Potvrdiť účasť ďalšej osoby"; hidden when closed, kept when the event cannot be loaded (fixed texts). Not secret
   (public repo and bundle), web only; a change of the texts = a new web zip. No start time given (only the arrival).
+  Into the calendar (the user, 2026-12-22: for iOS, Android and every phone): under the dress code the button „Pridať do
+  kalendára" and a link to the other way (calendar.ts, no library). Android: Google's link first (`render?action=
+  TEMPLATE`, opens the Google Calendar app), „Iný kalendár" = the file; everything else: the file first, „Google
+  Kalendár" beside it. The file is a static `/ples-tuke-2027.ics` on purpose: Safari offers to add it, and Chrome and
+  Firefox on an iPhone (read in their sources) hand only an http(s) address of the type `text/calendar` to Safari's
+  view, no blob: or data:, and no `download` attribute. Times are in UTC (`BALL_INFO.starts`/`ends`: 18:30 to 23:59,
+  because nobody gave an end of the ball). A change of BALL_INFO needs the same change in the .ics (npm test compares
+  them; CRLF, lines ≤ 75 bytes, `*.ics -text` in .gitattributes); an entry already added does not change.
   With it (review findings): the greeting skips titles („Ing. Ján Novák, PhD." → „Ďakujeme, Ján!"), remembered names
   get a non-breaking space after one-letter words („s doprovodom") and no second full stop after „PhD.", and the form
   no longer overflows 24 px at 375 px (the companion pill's hidden checkbox took the text inputs' width: 100%).
@@ -437,6 +447,11 @@ registrations), the emailer's address and the account code are not in this repo;
   time in Košice and the reason; any other 5xx, also the lobby's → „chyba servera"; refused lights, photos and logins
   stay in the log. routes/events.ts `announce`, after the insert and in the background → „nová registrácia (2 osoby)" with
   the names, the running total and a link to /admin/ (first WEB_ORIGIN). Names never go into a subject or the log.
+- The picture over the registration mails (the organisers asked for the ball's logo, 2026-12-22; there is no logo of its
+  own, so it is the TUKE emblem + the wall's title): apps/web/public/mail/hlavicka.jpg, 1200×300, made from
+  tools/mail/hlavicka.html. The emailer sends files only as attachments, so the mail loads it from the web (first
+  WEB_ORIGIN; without one there is no picture). A program that hides pictures shows a blue strip with „Ples TUKE 2027",
+  Outlook on a computer its own white frame (drawn with Word, the engine it uses). The error mails have none.
 - How often (lib/emailer.ts `collector`, three queues in memory): failed registrations and server errors each 10 s after
   the first one, then at most one mail per 10 min with counts (equal answers are one entry, ≤ 50 names); registrations at
   once, then at most one mail per minute. A mail that was not taken is tried again after 1, 2, 4 and then every 8 min
