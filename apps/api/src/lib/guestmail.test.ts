@@ -30,7 +30,12 @@ test('guestMail: carries the basics of the ball that the page shows', () => {
 
 test('guestMail: the picture and the calendar file come from the web, Google\'s link works without it', () => {
   const { html } = guestMail(guest(), WEB);
-  assert.match(html, /<img src="https:\/\/ples\.example\.com\/mail\/hlavicka\.jpg"/);
+  // Outlook on a computer keeps a frame as high as the picture while it hides it, so there the letter comes first
+  const outlook = html.replace(/<!--\[if !mso\]>.*?<!--<!\[endif\]-->/, '');
+  assert.match(outlook, /Dobrý deň.*<img src="https:\/\/ples\.example\.com\/mail\/potvrdenie\.jpg" [^>]*width="600" height="932"/);
+  const others = html.replaceAll(/<!--\[if mso\]>.*?<!\[endif\]-->/g, '');
+  assert.match(others, /<img src="https:\/\/ples\.example\.com\/mail\/potvrdenie\.jpg" [^>]*width="600" style=.*Dobrý deň/);
+  for (const seen of [outlook, others]) assert.equal(seen.match(/<img /g)?.length, 1);
   assert.match(html, /href="https:\/\/ples\.example\.com\/ples-tuke-2027\.ics"/);
   assert.match(html, /href="https:\/\/calendar\.google\.com\/calendar\/render\?action=TEMPLATE&amp;/);
   const bare = guestMail(guest()).html;

@@ -40,18 +40,19 @@ export const VENUES = {
 /**
  * What a guest sees on /onboarding once their attendance is confirmed (the organisers, 2026-12-01: confirm first,
  * then the basics). „Hilton Košice" = DoubleTree by Hilton Košice, Hlavná 1 (hilton.com, booking.com). Non-breaking
- * spaces after one-letter words and inside the house number.
+ * spaces after one-letter words and inside the house number. The same facts stand in public/ples-tuke-2027.ics (npm test
+ * compares them) and in the picture of the guests' mail (public/mail/potvrdenie.jpg, made from tools/mail/potvrdenie.html).
  */
 export const BALL_INFO = {
   date: 'sobota 23. januára 2027',
-  arrival: 'medzi 18:30 a 18:45',
+  arrival: 'od 18:15',
   place: 'DoubleTree by Hilton Košice',
   address: 'Hlavná 1',
   mapUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('DoubleTree by Hilton Košice, Hlavná 1, Košice')}`,
   dressCode: 'black tie',
   dressCodeHint: 'smoking, dlhé večerné šaty',
   /** for the guests' calendars: the arrival to about the end of the ball, the next morning */
-  starts: '2027-01-23T18:30:00+01:00',
+  starts: '2027-01-23T18:15:00+01:00',
   ends: '2027-01-24T05:00:00+01:00',
 } as const;
 

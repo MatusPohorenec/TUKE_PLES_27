@@ -2,7 +2,7 @@
 import { BALL_INFO, VENUES } from './constants.ts';
 
 const plain = (text: string) => text.replaceAll('\u00a0', ' ');
-/** 2027-01-23T18:30:00+01:00 → 20270123T173000Z; in UTC no calendar can take it for another time zone */
+/** 2027-01-23T18:15:00+01:00 → 20270123T171500Z; in UTC no calendar can take it for another time zone */
 const utc = (time: string) => new Date(time).toISOString().replace(/[-:]|\.\d+/g, '');
 
 export const BALL_ENTRY = {

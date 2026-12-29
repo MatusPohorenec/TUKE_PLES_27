@@ -15,7 +15,7 @@ const properties = Object.fromEntries(file.toString('utf8').replace(/\r\n[ \t]/g
 }));
 
 test('BALL_ENTRY: from the arrival to 5 in the morning in Košice, in UTC', () => {
-  assert.equal(BALL_ENTRY.start, '20270123T173000Z');
+  assert.equal(BALL_ENTRY.start, '20270123T171500Z');
   assert.equal(BALL_ENTRY.end, '20270124T040000Z');
 });
 

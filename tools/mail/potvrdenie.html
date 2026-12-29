@@ -1,0 +1,56 @@
+<!doctype html><html lang="sk"><meta charset="utf-8"><title>Ples TUKE 2027</title>
+<!--
+  The picture of the guests' confirmation mail (apps/api/src/lib/guestmail.ts), 600 x 932 drawn at 1.8 times the size: its
+  1678 px stay under the 1728 px at which Outlook on a computer cuts pictures.
+    chrome --headless=new --disable-lcd-text --hide-scrollbars --force-device-scale-factor=1.8 --window-size=600,932
+      --virtual-time-budget=6000 --screenshot=potvrdenie.png <the address of this file>
+  then as a JPEG (quality 86, 4:4:4, about 210 kB) to apps/web/public/mail/potvrdenie.jpg. With ?pozvanka it is the
+  invitation. The date, the arrival, the place and the dress code are those of BALL_INFO (packages/shared/src/constants.ts).
+-->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500&family=Manrope:wght@400;700&display=block">
+<style>
+* { margin: 0; box-sizing: border-box; }
+body { width: 600px; height: 932px; overflow: hidden; position: relative; background: #02060f; color: #fff; font-family: Manrope, sans-serif; -webkit-font-smoothing: antialiased; }
+.art { position: absolute; left: 0; top: 0; width: 600px; height: 932px; display: block; }
+.brand { position: absolute; left: 44px; top: 40px; display: flex; align-items: center; gap: 13px; }
+.brand svg { width: 44px; height: 44px; display: block; }
+.brand p { font: 700 12px/16px Manrope; letter-spacing: .09em; text-transform: uppercase; color: #f1f4ff; }
+.theme { position: absolute; left: 44px; top: 117px; }
+.gold { color: #ffcf7d; font: 700 13px/1 Manrope; letter-spacing: .17em; text-transform: uppercase; }
+.theme q { quotes: none; display: block; margin-top: 12px; font: italic 500 40px/40px 'Cormorant Garamond'; color: #dfe7ff; }
+.text { position: absolute; left: 44px; right: 44px; top: 466px; }
+.who { font: 700 20px/26px Manrope; letter-spacing: -.003em; }
+.verb { font: 400 18px/26px Manrope; color: #b3bee0; }
+.text .gold { margin-top: 26px; }
+h1 { font: italic 500 77.5px/68px 'Cormorant Garamond'; margin: 8px 0 0; white-space: nowrap; letter-spacing: -.006em; }
+.date { font: 700 23px/30px Manrope; margin-top: 21px; }
+dl { position: absolute; left: 44px; right: 44px; top: 714px; padding-top: 22px; border-top: 1px solid rgba(190,205,255,.30); display: grid; grid-template-columns: 1fr 1fr; gap: 19px 24px; }
+dt { font: 700 12px/17px Manrope; letter-spacing: .12em; text-transform: uppercase; color: #97a5d1; }
+dd { font: 700 19px/26px Manrope; }
+dd small { display: block; font: 400 15.5px/22px Manrope; color: #b3bee0; }
+</style>
+<body>
+<img class="art" src="potvrdenie-pozadie.jpg" alt="">
+<div class="brand"><svg viewBox="0 0 134.7 134.7"><path fill="#fff" d="M134.7,0H0v88.6C0,114,20.7,134.7,46.1,134.7h42.5c25.4,0,46.1-20.7,46.1-46.1V0ZM7.1,7.1h120.5v35.4h-42.5v42.5h-35.4v-42.5H7.2V7.1h0ZM127.6,88.6c0,21.5-17.5,39-39,39h-42.5c-21.5,0-39-17.5-39-39v-39h35.4v42.5h49.6v-42.5h35.4v39h.1Z"/></svg><p>Technická univerzita<br>v Košiciach</p></div>
+<div class="theme"><p class="gold">75 rokov TUKE</p><q>Rozsvieťme<br>mapu sveta</q></div>
+<div class="text">
+  <p class="who">Ďakujeme za potvrdenie účasti</p>
+  <p class="verb">Tešíme sa s Vami na</p>
+  <p class="gold">XXIV. ročník</p>
+  <h1>Reprezentačný ples</h1>
+  <p class="date">Sobota 23. januára 2027</p>
+</div>
+<dl>
+  <div><dt>Miesto</dt><dd>DoubleTree by Hilton<small>Hlavná 1, Košice</small></dd></div>
+  <div><dt>Príchod hostí</dt><dd>od 18:15</dd></div>
+  <div><dt>Dress code</dt><dd>Black tie<small>smoking, dlhé večerné šaty</small></dd></div>
+  <div><dt>Vaša účasť</dt><dd>Potvrdená</dd></div>
+</dl>
+<script>
+if (location.search.includes('pozvanka')) {
+  document.querySelector('.who').textContent = 'Rektor Technickej univerzity v Košiciach';
+  document.querySelector('.verb').textContent = 'Vás srdečne pozýva na';
+  document.querySelector('dl div:last-child').innerHTML = '<dt>Potvrdenie účasti</dt><dd>do 13. januára 2027<small>srdcom.tuke.sk</small></dd>';
+}
+</script>
+</body></html>
