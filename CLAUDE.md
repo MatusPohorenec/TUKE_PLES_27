@@ -232,7 +232,8 @@ guests register: 04f167c runs on the migrated database (tested), and the new API
 before, without the address, and starts to keep addresses by itself once the columns are there (`keepsEmails`).
 Rehearsed 2026-12-29 on a local copy (40 registrations made by 04f167c on 0001–0006, then ten a second while 0007 ran and
 the new API took over): 131 of 131 accepted, the slowest in 66 ms, the 40 the same in every column, mails only to those
-who gave an address.
+who gave an address. On the ball's TUKE database since 2026-12-29 (all 35 registrations the same in every old column, the
+live API answering meanwhile); the lobby's does not have it yet.
 Backups: before the 2026-11-04 upload the user downloaded the running sites from Plesk into `deploy/backups`
 (git-ignored, native PC): `backup-411_http.zip` (httpdocs incl. Plesk's web.config) and `backup-411-api.zip` (the API
 site incl. App_Data with the production **`.env`** and iisnode logs), both acc353b. A rollback = upload a backup zip the
@@ -496,7 +497,7 @@ registrations), the emailer's address and the account code are not in this repo;
   Deferred minor: during a database outage Kysely logs every failed connection attempt (~20 lines each, up to 5 per
   second while requests wait), which can push older lines out of the 10 MB of iisnode logs.
 
-**The guests' confirmation** (lib/guestmail.ts, built 2026-12-22). The user: the bursar heard complaints that guests got
+**The guests' confirmation** (lib/guestmail.ts, built 2026-12-22, on production since 2026-12-29). The user: the bursar heard complaints that guests got
 nothing official by e-mail, and „nie vsetci su z tuke pozyvame aj rektorov z Bratislavy"; the app is live, guests may
 register at any moment. So nothing about the mail may stop or slow a registration.
 - On whenever EMAILER_URL and EMAILER_ACCOUNT are set. One mail per guest from the same sender account: the ball's visual,
@@ -1432,35 +1433,37 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
 - 2026-12-29 (Docker PC): the bursar wrote that the calendar does not work on their iPhone. Production served the file
   correctly; on the user's iPhone the view showed only „Delete Event", because the ball was already in that calendar
   (confirmed by the user, adding it works in Safari). Hence the hint (section „Before the ball"). What the bursar saw
-  is not known. The bursar also wants the guests to come from about 18:15 (not final, see „Open questions").
+  is not known. The bursar also wants the guests to come from about 18:15 (see „Open questions").
   Then the user got two test mails of the guests' confirmation, the second one with a page between the mail and the
   calendar, which the user did not like: the calendar link leads to the file again (section „Before the ball"). A third
   one carried the ball as an attachment: Outlook opened it in its own calendar. So the mail has one way for each: Google's
   link, the .ics link for an iPhone, the attachment for Outlook. npm test 144/144; api-smoke on the Node 18.20.6 bundle 189
   with the mails, 175 without; the letter in Chrome (760 and 375 px) and in Word.
+  Then one calendar button on phones (the user: recognise the device; the page always had, the small link to the other
+  way went), and with the user's OK everything to production: migration 0007 and eb4b686 (section „Open questions"). At
+  the user's request their test registration of 22 December was deleted there and made anew through the production form,
+  to try the whole flow.
 
 ## Open questions / next
 
-- Arrival (the bursar, 2026-12-29): guests probably from 18:15 instead of 18:30, still to be agreed with the organisers.
-  Everything for it is ready on the branch `mail-vizual`: the time on the page, in the .ics (SEQUENCE 2) and in the
-  guests' mail, the approved visual in that mail (its picture says 18:15 too) and the ball attached to it for Outlook (the
-  user's decision, 2026-12-29). Once the time is final: merge the branch, then deploy; another time needs a new picture
-  (tools/mail/potvrdenie.html there). Until then the .ics on the web says 18:30, also to the link in a test mail (the
-  user noticed, 2026-12-29); a subscription then follows, but guests who have added the ball itself keep 18:30 in their
-  calendar. Test mails built from the branch went to the user on 2026-12-29 through TUKE's emailer, their picture from
-  the branch on GitHub.
-- The guests' confirmation (section „Notification mails"): built, **not on production yet**. With the user's OK: migration
-  0007 on the ball's TUKE database, then deploy:tuke. Then /health must say `guests: true`, and the first real mail to a
-  mailbox outside TUKE shows whether it arrives (inbox or spam). The ~30 who registered before have no address: „Doplniť
-  e-mail" in /admin sends theirs. Open: whose address goes into NOTIFY_GUESTS_REPLY_TO. The lobby's TUKE database gets 0007
-  from the native PC (this PC's .env.tuke has no MSSQL_VESTIBUL_*); it has no onboarding and runs without it.
+- Arrival: from 18:15 everywhere on production since 2026-12-29 (the bursar's time, the user's go; the bursar still
+  wanted to agree it with the organisers). Another time: BALL_INFO, SEQUENCE + DTSTAMP and the .ics (section „Before the
+  ball"), a new picture for the mail (tools/mail/potvrdenie.html), then deploy. A calendar subscribed through the mail's
+  „iOS" link follows the file; guests who added the ball itself before keep 18:30. The user's three test mails of that
+  day load their picture from the branch `mail-vizual` on GitHub (merged; deleting it empties them).
+- The guests' confirmation (section „Notification mails"): on production since 2026-12-29, /health says `guests: true`. The
+  first real one belongs to the registration the user asked for (through the production form, to a tuke.sk address): 201,
+  taken by the emailer 0.4 s after the row, nothing about mails in the API's log. Still to see: whether one arrives in a
+  mailbox outside TUKE (inbox or spam). The 34 who registered before have no address: „Doplniť e-mail" in /admin sends
+  theirs. Open: whose address goes into NOTIFY_GUESTS_REPLY_TO. The lobby's TUKE database gets 0007 from the native PC
+  (this PC's .env.tuke has no MSSQL_VESTIBUL_*); it has no onboarding and runs without it.
 - Notification mails: on since 2026-12-22 08:16 UTC (the user added the four lines to App_Data\.env: the emailer's
   production address and the account TUKE's other apps use, both confirmed by its author). Checked after the edit:
   `notifications` true/true, both databases up, CORS in both venues, preflight 204, /admin/me 401. Proven on
   production the same day with two registrations the user asked for: a valid one with a companion (201) and one without
   an affiliation (400, nothing stored); both mails came to the user's mailbox, no „mail not sent" in the API's log
-  (whether the other recipients got theirs was not asked). The valid one (id 34) counts in the guest list until the
-  user deletes it in /admin.
+  (whether the other recipients got theirs was not asked). The valid one (id 34) was deleted on 2026-12-29 at the user's
+  request (by id in one transaction, audit `attendee_delete`).
 - Night state machine (section above): the first machine deployed 2026-12-09 (web + API 79a851d; the web 43d1db9
   since that afternoon, the „Production" bullet below); its „Skúška otvorenia" / „Pripraviť znova" ran there that
   day. The rebuilt night (Deň plesu, /stena, no rehearsal states; branch `den-plesu`) needs both zips (no migration),
@@ -1527,7 +1530,16 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   clips each once, the last sentence ended at 350.27 s; the QR and the guests' counter fade in at 353.9–354.7 s with
   the guests' finale; the fade ramp at 361.76 s (as in v3). (The first take stopped at +305 s: the recorder sent its
   whole growing camera log in one message once a minute and the connection closed; the wall ran smoothly.)
-- Production: web + API 04f167c since 2026-12-22 11:00 UTC (deploy:tuke; no migration): the calendar entry ends at 5:00,
+- Production: web + API eb4b686 since 2026-12-29 13:09 UTC (migration 0007, then deploy:tuke, 7 s): the e-mail address in
+  the form, the confirmation to every guest with the visual and the ball for their calendar, arrival from 18:15, one
+  calendar button on phones with the hint on an iPhone. Before the upload npm test 145/145 and api-smoke on the exact
+  deploy/api (Node 18.20.6) 189 with the mails, 175 without. Asked four times a second meanwhile, /health answered 200
+  every time (28×, the slowest in 1.1 s). Verified after it: health and /build.txt eb4b686 with both databases up and all
+  three kinds of mail on; all 87 files of the web byte-identical to the build; /gate `onboarding` with CORS and no-store,
+  the lobby `off`; the preflight for attendees 204; /admin/me 401; 26 archive photos; the .ics 200 text/calendar from
+  18:15; both pictures of the mails 200 image/jpeg. Then the user's own registration with a companion through the form in
+  Chrome: 201, the card with the address and 18:15, no console errors; the other 34 rows the same as before.
+- Before: web + API 04f167c since 2026-12-22 11:00 UTC (deploy:tuke; no migration): the calendar entry ends at 5:00,
   nothing else changed. npm test 117/117, api-smoke 170/170 on the exact deploy/api (Node 18.20.6). Verified after it:
   health and /build.txt 04f167c with both databases up and both mails on; all 86 files of the web byte-identical to the
   build; the .ics 200 text/calendar with the new end; /gate `onboarding` with CORS; the preflight for attendees 204;
@@ -1696,7 +1708,7 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   068c935 (the kiosk wall), API 62362ab.
 - Real data since 2026-11-27: the invitations went out and guests confirm attendance on production (2026-12-08: 6
   confirmations, all with a companion = 12 persons, from 6 devices and addresses, no duplicates, diacritics fine;
-  2026-12-09: 7).
+  2026-12-09: 7; 2026-12-29: 35 = 69 persons).
   Never delete or purge attendees without the user's explicit OK. Status then: „Pred plesom" (since 2026-11-16 20:25
   CET, after a live/open toggle), photos „Hneď na stenu", no lights, no photos; the lobby „Vypnutý" and empty.
 - Ball status (2026-11-16 evening): „Pred plesom", database empty (until the first confirmations on 2026-11-27),
