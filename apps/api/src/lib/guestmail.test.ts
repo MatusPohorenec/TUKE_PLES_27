@@ -28,13 +28,15 @@ test('guestMail: carries the basics of the ball that the page shows', () => {
   assert.ok(html.includes(`href="${BALL_INFO.mapUrl.replaceAll('&', '&amp;')}"`), 'the map');
 });
 
-test('guestMail: the picture and the calendar file come from the web, Google\'s link works without it', () => {
+test('guestMail: the picture and the page with the calendar are on the web, Google\'s link works without it', () => {
   const { html } = guestMail(guest(), WEB);
   assert.match(html, /<img src="https:\/\/ples\.example\.com\/mail\/hlavicka\.jpg"/);
-  assert.match(html, /href="https:\/\/ples\.example\.com\/ples-tuke-2027\.ics"/);
+  // never the file itself: an address ending in .ics, tapped in an app of an iPhone, is offered as a subscription
+  assert.match(html, /href="https:\/\/ples\.example\.com\/onboarding\/\?kalendar"/);
+  assert.doesNotMatch(html, /\.ics/);
   assert.match(html, /href="https:\/\/calendar\.google\.com\/calendar\/render\?action=TEMPLATE&amp;/);
   const bare = guestMail(guest()).html;
-  assert.doesNotMatch(bare, /<img|\.ics/);
+  assert.doesNotMatch(bare, /<img|onboarding/);
   assert.match(bare, /href="https:\/\/calendar\.google\.com/);
 });
 

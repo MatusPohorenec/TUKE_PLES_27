@@ -17,6 +17,13 @@ export const BALL_ENTRY = {
 /** The entry as a file of the web (apps/web/public). It says the same as BALL_ENTRY (apps/web/src/lib/calendar.test.ts). */
 export const BALL_FILE = '/ples-tuke-2027.ics';
 
+/**
+ * Where a mail sends the guest for that file: a page with the button, never the file itself. An iPhone hands an address
+ * ending in .ics straight from an app (Outlook, a mail program) to its Calendar, which offers a subscription instead of
+ * the ball (the user, 2026-12-29); opened from a page in Safari the same file is an event to add.
+ */
+export const BALL_PAGE = '/onboarding/?kalendar';
+
 /** The entry as a link that opens Google Calendar with everything filled in. */
 export const GOOGLE_LINK = `https://calendar.google.com/calendar/render?${Object.entries({
   action: 'TEMPLATE', text: BALL_ENTRY.title, dates: `${BALL_ENTRY.start}/${BALL_ENTRY.end}`, ctz: 'Europe/Bratislava',
