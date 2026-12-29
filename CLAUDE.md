@@ -230,6 +230,9 @@ web/API are used against it (the admin card's PATCH of `show` needs it). Both TU
 **Migration 0007** (the guests' addresses, two empty columns) before the API that mails the guests. Any time, also while
 guests register: 04f167c runs on the migrated database (tested), and the new API without it takes registrations as
 before, without the address, and starts to keep addresses by itself once the columns are there (`keepsEmails`).
+Rehearsed 2026-12-29 on a local copy (40 registrations made by 04f167c on 0001–0006, then ten a second while 0007 ran and
+the new API took over): 131 of 131 accepted, the slowest in 66 ms, the 40 the same in every column, mails only to those
+who gave an address.
 Backups: before the 2026-11-04 upload the user downloaded the running sites from Plesk into `deploy/backups`
 (git-ignored, native PC): `backup-411_http.zip` (httpdocs incl. Plesk's web.config) and `backup-411-api.zip` (the API
 site incl. App_Data with the production **`.env`** and iisnode logs), both acc353b. A rollback = upload a backup zip the
