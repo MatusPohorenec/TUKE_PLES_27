@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { BALL_INFO } from '@ples/shared/constants';
-import { BALL_ENTRY, BALL_FILE } from '@ples/shared/calendar';
+import { BALL_ENTRY, BALL_FILE, BALL_ICS } from '@ples/shared/calendar';
 import { calendarLinks, savedHint } from './calendar.ts';
 
 const file = readFileSync(new URL(`../../public${BALL_FILE}`, import.meta.url));
@@ -26,6 +26,10 @@ test('BALL_ENTRY: says what the card on the page says, with plain spaces', () =>
   }
   assert.equal(BALL_ENTRY.place, 'DoubleTree by Hilton Košice, Hlavná 1, Košice');
   assert.doesNotMatch(Object.values(BALL_ENTRY).join(), /\u00a0/);
+});
+
+test('the calendar file on the web is the one in the guests\' mail, byte for byte', () => {
+  assert.equal(file.toString('utf8'), BALL_ICS);
 });
 
 test('the calendar file says the same as BALL_ENTRY', () => {

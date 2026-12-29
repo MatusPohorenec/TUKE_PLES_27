@@ -416,16 +416,19 @@ the phone (since 2026-12-09 evening „Začať deň plesu", section „The ball 
   Kalendár" beside it. The file is a static `/ples-tuke-2027.ics` on purpose: Safari offers to add it, and Chrome and
   Firefox on an iPhone (read in their sources) hand only an http(s) address of the type `text/calendar` to Safari's
   view, no blob: or data:, and no `download` attribute. Times are in UTC (`BALL_INFO.starts`/`ends`: 18:15 to 5:00
-  the next morning, the end from the user, 2026-12-22). A change of BALL_INFO needs the same change in the .ics (npm test
-  compares them; CRLF, lines ≤ 75 bytes, `*.ics -text` in .gitattributes) with a new DTSTAMP and SEQUENCE + 1; an entry
-  already added does not change by itself, only when the guest adds the file again (same UID). TUKE's IIS
+  the next morning, the end from the user, 2026-12-22). The file is `BALL_ICS` (packages/shared/src/calendar.ts, made from
+  BALL_INFO) byte for byte (npm test; CRLF, lines ≤ 75 bytes, `*.ics -text` in .gitattributes). After a change of BALL_INFO
+  raise SEQUENCE and DTSTAMP there and write the file anew, from the repo root:
+  `node --import tsx -e "import('@ples/shared').then(s => fs.writeFileSync('apps/web/public' + s.BALL_FILE, s.BALL_ICS))"`.
+  An entry already added does not change by itself, only when the guest adds the file again (same UID). TUKE's IIS
   serves the file as `text/calendar` by itself. Google's link checked in Chrome on a computer (title, time, place and
   text filled in). On the user's iPhone the file works in Safari (2026-12-29). An iPhone that already has the ball
   shows the same view with „Delete Event" and no „Add to Calendar", which reads as a page that does not work: after the
   tap an iPhone or iPad says „Ponúka iPhone len vymazanie udalosti? Ples už v kalendári máš." (`savedHint`, tested).
   Tapped in an app instead of on a page in Safari (the guests' mail in Outlook on the user's iPhone, 2026-12-29), iOS
-  hands the address, which ends in .ics, to its Calendar: „Add Subscription Calendar" (documented by Apple, read-only).
-  A page in between (f9bb64b) was tried the same day and taken back: the user wants the calendar at once, not a page.
+  hands the address, which ends in .ics, to its Calendar: „Add Subscription Calendar" (documented by Apple, read-only, it
+  follows the file on the web). The user likes it, so it is the mail's way for an iPhone. A page in between (f9bb64b) was
+  tried the same day and taken back: the user wants the calendar at once, not a page.
   Not tried on a real Android phone yet.
   With it (review findings): the greeting skips titles („Ing. Ján Novák, PhD." → „Ďakujeme, Ján!"), remembered names
   get a non-breaking space after one-letter words („s doprovodom") and no second full stop after „PhD.", and the form
@@ -493,10 +496,14 @@ registrations), the emailer's address and the account code are not in this repo;
 nothing official by e-mail, and „nie vsetci su z tuke pozyvame aj rektorov z Bratislavy"; the app is live, guests may
 register at any moment. So nothing about the mail may stop or slow a registration.
 - On whenever EMAILER_URL and EMAILER_ACCOUNT are set. One mail per guest from the same sender account: the ball's visual,
-  „Potvrdzujeme účasť: …" with the companion, date, arrival, place + map, dress code, both ways into a calendar, signed by
-  the organisers, formal („Vás") because rectors get it. NOTIFY_GUESTS_REPLY_TO set → the mail asks for an answer when
+  „Potvrdzujeme účasť: …" with the companion, date, arrival, place + map, dress code, three ways into a calendar, signed
+  by the organisers, formal („Vás") because rectors get it. NOTIFY_GUESTS_REPLY_TO set → the mail asks for an answer when
   something changes and the answers go there; unset → it says that it is automatic. The emailer knows no sender name and
   sends HTML only.
+- Into a calendar (the user, 2026-12-29, after trying all of them on an iPhone): the link „Google"; the link „iPhone" to
+  the .ics on the web (from an app a subscription, section „Before the ball"); for Outlook the same file as an attachment,
+  „Ples TUKE 2027.ics", which its app on an iPhone opens in its own calendar. A mail with a file goes to the emailer as a
+  form (`create-including-attachment`, one file per mail); the organisers' mails have none and stay JSON.
 - The visual (approved by the bursar, 2026-12-29): apps/web/public/mail/potvrdenie.jpg, 1080×1678, made from
   tools/mail/potvrdenie.html (its comment says how). It carries the date, the arrival, the place and the dress code: redo
   it whenever BALL_INFO changes. Outlook on a computer hides pictures until asked and keeps a frame as high as the
@@ -1422,18 +1429,21 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   (confirmed by the user, adding it works in Safari). Hence the hint (section „Before the ball"). What the bursar saw
   is not known. The bursar also wants the guests to come from about 18:15 (not final, see „Open questions").
   Then the user got two test mails of the guests' confirmation, the second one with a page between the mail and the
-  calendar, which the user did not like: the calendar link leads to the file again (section „Before the ball").
+  calendar, which the user did not like: the calendar link leads to the file again (section „Before the ball"). A third
+  one carried the ball as an attachment: Outlook opened it in its own calendar. So the mail has one way for each: Google's
+  link, the .ics link for an iPhone, the attachment for Outlook. npm test 144/144; api-smoke on the Node 18.20.6 bundle 189
+  with the mails, 175 without; the letter in Chrome (760 and 375 px) and in Word.
 
 ## Open questions / next
 
 - Arrival (the bursar, 2026-12-29): guests probably from 18:15 instead of 18:30, still to be agreed with the organisers.
   Everything for it is ready on the branch `mail-vizual`: the time on the page, in the .ics (SEQUENCE 2) and in the
-  guests' mail, and the approved visual in that mail (its picture says 18:15 too). Once the time is final: merge the
-  branch, then deploy; another time needs a new picture (tools/mail/potvrdenie.html there). Guests who have already added
-  the ball keep 18:30 in their calendar. Test mails built from the branch went to the user on 2026-12-29 through TUKE's
-  emailer, their picture from the branch on GitHub. Idea against the subscription, not tried yet: the ball as an .ics
-  attached to the mail (the emailer can send one file, an .ics as text/calendar); whether Outlook on an iPhone adds it
-  from there is reported both ways.
+  guests' mail, the approved visual in that mail (its picture says 18:15 too) and the ball attached to it for Outlook (the
+  user's decision, 2026-12-29). Once the time is final: merge the branch, then deploy; another time needs a new picture
+  (tools/mail/potvrdenie.html there). Until then the .ics on the web says 18:30, also to a test mail's link „iPhone" (the
+  user noticed, 2026-12-29); a subscription then follows, but guests who have added the ball itself keep 18:30 in their
+  calendar. Test mails built from the branch went to the user on 2026-12-29 through TUKE's emailer, their picture from
+  the branch on GitHub.
 - The guests' confirmation (section „Notification mails"): built, **not on production yet**. With the user's OK: migration
   0007 on the ball's TUKE database, then deploy:tuke. Then /health must say `guests: true`, and the first real mail to a
   mailbox outside TUKE shows whether it arrives (inbox or spam). The ~30 who registered before have no address: „Doplniť

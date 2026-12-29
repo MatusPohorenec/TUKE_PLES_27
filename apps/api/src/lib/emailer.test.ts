@@ -9,14 +9,24 @@ import { NotTaken, collector, emailerConfig, sendMail, type Group } from './emai
 const MIN = 60_000;
 const MAIL = { to: 'errors@example.com', subject: 'Skúška ľščťž', html: '<p>áéí</p>' };
 
+/** What a request carries: JSON, or a form with its file as { name, type, content }. */
+async function bodyOf(type: string | undefined, bytes: Buffer): Promise<unknown> {
+  if (!bytes.length) return null;
+  if (!type?.startsWith('multipart/form-data')) return JSON.parse(bytes.toString('utf8'));
+  const form = await new Response(bytes, { headers: { 'content-type': type } }).formData();
+  return Object.fromEntries(await Promise.all([...form].map(async ([name, value]) => [
+    name, typeof value === 'string' ? value : { name: value.name, type: value.type, content: await value.text() },
+  ])));
+}
+
 /** An emailer of our own on a free port: answers as told and keeps what it was sent. */
 async function fakeEmailer(t: TestContext, answer: (res: ServerResponse) => void) {
   const got: { method?: string; url?: string; type?: string; body: unknown }[] = [];
   const server = createServer((req, res) => {
     const chunks: Buffer[] = [];
-    req.on('data', (chunk: Buffer) => chunks.push(chunk)).on('end', () => {
-      const text = Buffer.concat(chunks).toString('utf8');
-      got.push({ method: req.method, url: req.url, type: req.headers['content-type'], body: text ? JSON.parse(text) : null });
+    req.on('data', (chunk: Buffer) => chunks.push(chunk)).on('end', async () => {
+      const type = req.headers['content-type'];
+      got.push({ method: req.method, url: req.url, type, body: await bodyOf(type, Buffer.concat(chunks)) });
       answer(res);
     });
   });
@@ -52,6 +62,21 @@ test('sendMail: an address for the answers goes along only when there is one', a
   const [withOne, without] = emailer.got.map(got => got.body as Record<string, unknown>);
   assert.equal(withOne!.replyTo, 'organisers@example.com');
   assert.ok(!('replyTo' in without!));
+});
+
+test('sendMail: a mail with a file goes as the form the emailer takes files in (EmailQueueWithAttachmentRequest)', async t => {
+  const emailer = await fakeEmailer(t, res => res.end());
+  const file = { name: 'Skuska 1.ics', type: 'text/calendar', content: 'BEGIN:VCALENDAR\r\nSUMMARY:Košice\r\n' };
+  await sendMail(emailer.config, { ...MAIL, file });
+  await sendMail(emailer.config, { ...MAIL, file, replyTo: 'organisers@example.com' });
+  const [silent, answered] = emailer.got;
+  assert.equal(silent!.method, 'POST');
+  assert.equal(silent!.url, '/api/Email/create-including-attachment');
+  assert.deepEqual(silent!.body, {
+    To: 'errors@example.com', Subject: 'Skúška ľščťž', Body: '<p>áéí</p>', IsBodyHtml: 'true', IsHighPriority: 'false',
+    EmailAccountCode: 'test', AppCode: 'PLES-2027', OriginalFileName: 'Skuska 1.ics', File: file,
+  });
+  assert.equal((answered!.body as Record<string, unknown>).ReplyTo, 'organisers@example.com');
 });
 
 test('sendMail: a refused mail is an error with the emailer\'s own words and its status', async t => {

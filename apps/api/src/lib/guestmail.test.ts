@@ -2,14 +2,14 @@
 // waits in the database (guestmail.ts).
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
-import { BALL_INFO } from '@ples/shared';
+import { BALL_ENTRY, BALL_ICS, BALL_INFO } from '@ples/shared';
 import { NotTaken } from './emailer.ts';
 import { createGuestMails, guestMail, outbox, within, type Guest } from './guestmail.ts';
 
 const WEB = 'https://ples.example.com';
 const guest = (over: Partial<Guest> = {}): Guest => ({ id: 1, name: 'Skúšobný Hosť', companion: null, email: 'guest@example.com', ...over });
 /** The mail as a person reads it: no tags, plain spaces. */
-const text = (html: string) => html.replace(/<!--.*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/[\s\u00a0]+/g, ' ');
+const text = (html: string) => html.replace(/<!--.*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/(?:\s|&nbsp;)+/g, ' ');
 
 test('guestMail: goes to the guest and confirms who is coming, the name only in the text', () => {
   const alone = guestMail(guest({ name: 'prof. Ing. Skúšobný Hosť, PhD.' }), WEB);
@@ -28,7 +28,23 @@ test('guestMail: carries the basics of the ball that the page shows', () => {
   assert.ok(html.includes(`href="${BALL_INFO.mapUrl.replaceAll('&', '&amp;')}"`), 'the map');
 });
 
-test('guestMail: the picture and the calendar file come from the web, Google\'s link works without it', () => {
+test('guestMail: three ways into a calendar: Google\'s link, the file on the web for an iPhone, the file in the mail for Outlook', () => {
+  const { html, file } = guestMail(guest(), WEB);
+  assert.match(html, /<a href="https:\/\/calendar\.google\.com\/calendar\/render\?action=TEMPLATE&amp;[^"]*"[^>]*>Google<\/a>/);
+  assert.match(html, /<a href="https:\/\/ples\.example\.com\/ples-tuke-2027\.ics"[^>]*>iPhone<\/a>/);
+  assert.match(text(html), /V Outlooku otvorte prílohu Ples TUKE 2027\.ics\./);
+  assert.deepEqual(file, { name: 'Ples TUKE 2027.ics', type: 'text/calendar', content: BALL_ICS });
+  // the same evening in both that the mail itself carries (npm test compares the file on the web with BALL_ICS)
+  assert.ok(html.includes(encodeURIComponent(`${BALL_ENTRY.start}/${BALL_ENTRY.end}`)), 'Google');
+  assert.ok(file!.content.includes(`\r\nDTSTART:${BALL_ENTRY.start}\r\nDTEND:${BALL_ENTRY.end}\r\n`), 'the file');
+  // the address of the web is not known: Google and the file in the mail work without it
+  const bare = guestMail(guest());
+  assert.match(bare.html, /href="https:\/\/calendar\.google\.com/);
+  assert.doesNotMatch(bare.html, /iPhone/);
+  assert.deepEqual(bare.file, file);
+});
+
+test('guestMail: the picture comes from the web', () => {
   const { html } = guestMail(guest(), WEB);
   // Outlook on a computer keeps a frame as high as the picture while it hides it, so there the letter comes first
   const outlook = html.replace(/<!--\[if !mso\]>.*?<!--<!\[endif\]-->/, '');
@@ -36,11 +52,7 @@ test('guestMail: the picture and the calendar file come from the web, Google\'s 
   const others = html.replaceAll(/<!--\[if mso\]>.*?<!\[endif\]-->/g, '');
   assert.match(others, /<img src="https:\/\/ples\.example\.com\/mail\/potvrdenie\.jpg" [^>]*width="600" style=.*Dobrý deň/);
   for (const seen of [outlook, others]) assert.equal(seen.match(/<img /g)?.length, 1);
-  assert.match(html, /href="https:\/\/ples\.example\.com\/ples-tuke-2027\.ics"/);
-  assert.match(html, /href="https:\/\/calendar\.google\.com\/calendar\/render\?action=TEMPLATE&amp;/);
-  const bare = guestMail(guest()).html;
-  assert.doesNotMatch(bare, /<img|\.ics/);
-  assert.match(bare, /href="https:\/\/calendar\.google\.com/);
+  assert.doesNotMatch(guestMail(guest()).html, /<img/);
 });
 
 test('guestMail: asks for an answer only where somebody reads it', () => {
