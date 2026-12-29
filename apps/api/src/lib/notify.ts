@@ -77,8 +77,8 @@ export const sheet = (rows: string) => [
  * emailer sends files only as attachments, so the picture comes from the web; where a mail program hides it, the blue
  * strip keeps its text (Outlook on a computer shows a white frame of its own).
  */
-export const pictureRow = (web: string) => [
-  `<tr><td bgcolor="#06103a" style="background-color:#06103a"><img src="${esc(web)}/mail/hlavicka.jpg" alt="${VENUES.ples.name}" width="600" height="150"`,
+export const pictureRow = (web: string, file = 'hlavicka.jpg', size = 'width="600" height="150"') => [
+  `<tr><td bgcolor="#06103a" style="background-color:#06103a"><img src="${esc(web)}/mail/${file}" alt="${VENUES.ples.name}" ${size}`,
   ' style="display:block;width:100%;height:auto;border:0;color:#dfe7ff;font:italic 28px Georgia,serif;text-align:center"></td></tr>',
 ].join('');
 

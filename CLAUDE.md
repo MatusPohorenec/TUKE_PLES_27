@@ -119,7 +119,8 @@ tools/           dev.mjs (web + api), build-tuke.mjs (deploy/ + zips), deploy-tu
                  App_Data/.env), mssql-dev-setup.mjs (local SQL Server login/database + .env), api-smoke.mjs,
                  otvaranie-audio.mjs (ElevenLabs: narration + music of the ceremonial opening), platno/ (the hall
                  screen's USB launcher: Spustit-platno.cmd + platno-pomocnik.ps1, section „The ball night"),
-                 mail/hlavicka.html (source of the picture over the registration mails)
+                 mail/hlavicka.html (source of the picture over the organisers' mails) + mail/potvrdenie.html (the
+                 visual in the guests' mail)
 qr/              invitation QR codes for https://srdcom.tuke.sk/onboarding/ (SVG + PNG: plain, TUKE emblem in the
                  centre, shaped as the emblem), A6 mockups navrhy/1–13, foil plates navrhy/tlac/*.svg (black = foil);
                  qr/zdroj = generators, own QR encoder, readers, stress test (Slovak CITAJ-MA.md: fix its paths first);
@@ -229,6 +230,9 @@ web/API are used against it (the admin card's PATCH of `show` needs it). Both TU
 **Migration 0007** (the guests' addresses, two empty columns) before the API that mails the guests. Any time, also while
 guests register: 04f167c runs on the migrated database (tested), and the new API without it takes registrations as
 before, without the address, and starts to keep addresses by itself once the columns are there (`keepsEmails`).
+Rehearsed 2026-12-29 on a local copy (40 registrations made by 04f167c on 0001–0006, then ten a second while 0007 ran and
+the new API took over): 131 of 131 accepted, the slowest in 66 ms, the 40 the same in every column, mails only to those
+who gave an address.
 Backups: before the 2026-11-04 upload the user downloaded the running sites from Plesk into `deploy/backups`
 (git-ignored, native PC): `backup-411_http.zip` (httpdocs incl. Plesk's web.config) and `backup-411-api.zip` (the API
 site incl. App_Data with the production **`.env`** and iisnode logs), both acc353b. A rollback = upload a backup zip the
@@ -403,28 +407,32 @@ the phone (since 2026-12-09 evening „Začať deň plesu", section „The ball 
   osoby"; names confirmed from the browser are remembered (localStorage). From the start of the ball (gate open: live
   or closed) the web sends /onboarding to /zapoj-sa (next section); until 2026-12-09 it showed the form and a link.
   Ball info after confirming (the organisers via the user, 2026-12-01: confirm first, then the basics; spec and plan in
-  docs/superpowers): `BALL_INFO` in constants.ts = Kedy „sobota 23. januára 2027", Príchod „medzi 18:30 a 18:45", Kde
+  docs/superpowers): `BALL_INFO` in constants.ts = Kedy „sobota 23. januára 2027", Príchod „od 18:15" (since 2026-12-29, before „medzi 18:30 a 18:45"), Kde
   „DoubleTree by Hilton Košice, Hlavná 1" (the user: „Hilton Košice"; address from hilton.com) + „Ukázať na mape →"
   (Google Maps), Dress code „black tie (smoking, dlhé večerné šaty)" (the hint is Claude's, accepted). Shown in the
   thank-you card; a browser with remembered names opens on „Účasť je potvrdená" (its names + the info), the form behind
   „Potvrdiť účasť ďalšej osoby"; hidden when closed, kept when the event cannot be loaded (fixed texts). Not secret
   (public repo and bundle), web only; a change of the texts = a new web zip. No start time given (only the arrival).
   Into the calendar (the user, 2026-12-22: for iOS, Android and every phone): under the dress code the button „Pridať do
-  kalendára" and a link to the other way (calendar.ts, no library). Android: Google's link first (`render?action=
-  TEMPLATE`, opens the Google Calendar app), „Iný kalendár" = the file; everything else: the file first, „Google
-  Kalendár" beside it. The file is a static `/ples-tuke-2027.ics` on purpose: Safari offers to add it, and Chrome and
+  kalendára" (calendar.ts, no library): on Android Google's link (`render?action=TEMPLATE`, opens the Google Calendar
+  app), on an iPhone or iPad the file. Only one button there since 2026-12-29 (the user; before, with a small link to the
+  other way); a computer does not tell which calendar its owner uses, so it shows the file and „Google Kalendár" beside
+  it. The file is a static `/ples-tuke-2027.ics` on purpose: Safari offers to add it, and Chrome and
   Firefox on an iPhone (read in their sources) hand only an http(s) address of the type `text/calendar` to Safari's
-  view, no blob: or data:, and no `download` attribute. Times are in UTC (`BALL_INFO.starts`/`ends`: 18:30 to 5:00
-  the next morning, the end from the user, 2026-12-22). A change of BALL_INFO needs the same change in the .ics (npm test
-  compares them; CRLF, lines ≤ 75 bytes, `*.ics -text` in .gitattributes) with a new DTSTAMP and SEQUENCE + 1; an entry
-  already added does not change by itself, only when the guest adds the file again (same UID). TUKE's IIS
+  view, no blob: or data:, and no `download` attribute. Times are in UTC (`BALL_INFO.starts`/`ends`: 18:15 to 5:00
+  the next morning, the end from the user, 2026-12-22). The file is `BALL_ICS` (packages/shared/src/calendar.ts, made from
+  BALL_INFO) byte for byte (npm test; CRLF, lines ≤ 75 bytes, `*.ics -text` in .gitattributes). After a change of BALL_INFO
+  raise SEQUENCE and DTSTAMP there and write the file anew, from the repo root:
+  `node --import tsx -e "import('@ples/shared').then(s => fs.writeFileSync('apps/web/public' + s.BALL_FILE, s.BALL_ICS))"`.
+  An entry already added does not change by itself, only when the guest adds the file again (same UID). TUKE's IIS
   serves the file as `text/calendar` by itself. Google's link checked in Chrome on a computer (title, time, place and
   text filled in). On the user's iPhone the file works in Safari (2026-12-29). An iPhone that already has the ball
   shows the same view with „Delete Event" and no „Add to Calendar", which reads as a page that does not work: after the
   tap an iPhone or iPad says „Ponúka iPhone len vymazanie udalosti? Ples už v kalendári máš." (`savedHint`, tested).
   Tapped in an app instead of on a page in Safari (the guests' mail in Outlook on the user's iPhone, 2026-12-29), iOS
-  hands the address, which ends in .ics, to its Calendar: „Add Subscription Calendar" (documented by Apple, read-only).
-  A page in between (f9bb64b) was tried the same day and taken back: the user wants the calendar at once, not a page.
+  hands the address, which ends in .ics, to its Calendar: „Add Subscription Calendar" (documented by Apple, read-only, it
+  follows the file on the web). The user likes it, so it is the mail's way for an iPhone. A page in between (f9bb64b) was
+  tried the same day and taken back: the user wants the calendar at once, not a page.
   Not tried on a real Android phone yet.
   With it (review findings): the greeting skips titles („Ing. Ján Novák, PhD." → „Ďakujeme, Ján!"), remembered names
   get a non-breaking space after one-letter words („s doprovodom") and no second full stop after „PhD.", and the form
@@ -491,11 +499,22 @@ registrations), the emailer's address and the account code are not in this repo;
 **The guests' confirmation** (lib/guestmail.ts, built 2026-12-22). The user: the bursar heard complaints that guests got
 nothing official by e-mail, and „nie vsetci su z tuke pozyvame aj rektorov z Bratislavy"; the app is live, guests may
 register at any moment. So nothing about the mail may stop or slow a registration.
-- On whenever EMAILER_URL and EMAILER_ACCOUNT are set. One mail per guest from the same sender account: the ball's picture,
-  „Potvrdzujeme účasť: …" with the companion, date, arrival, place + map, dress code, both ways into a calendar, signed by
-  the organisers, formal („Vás") because rectors get it. NOTIFY_GUESTS_REPLY_TO set → the mail asks for an answer when
+- On whenever EMAILER_URL and EMAILER_ACCOUNT are set. One mail per guest from the same sender account: the ball's visual,
+  „Potvrdzujeme účasť: …" with the companion, date, arrival, place + map, dress code, three ways into a calendar, signed
+  by the organisers, formal („Vás") because rectors get it. NOTIFY_GUESTS_REPLY_TO set → the mail asks for an answer when
   something changes and the answers go there; unset → it says that it is automatic. The emailer knows no sender name and
   sends HTML only.
+- Into a calendar (the user, 2026-12-29, after trying all of them on an iPhone; the labels are the user's): „Android" =
+  Google Calendar's link; „iOS" = the .ics on the web (from an app a subscription, section „Before the ball"); for Outlook
+  the same file as an attachment, „Ples TUKE 2027.ics", which its app on an iPhone opens in its own calendar. A mail with
+  a file goes to the emailer as a form (`create-including-attachment`, one file per mail); the organisers' mails have none
+  and stay JSON.
+- The visual (approved by the bursar, 2026-12-29): apps/web/public/mail/potvrdenie.jpg, 1080×1678, made from
+  tools/mail/potvrdenie.html (its comment says how). It carries the date, the arrival, the place and the dress code: redo
+  it whenever BALL_INFO changes. Outlook on a computer hides pictures until asked and keeps a frame as high as the
+  picture, so there (`[if mso]`) the letter comes first; it also needs the height (Word stretched the picture without
+  one) and cuts pictures over 1728 px. The others get no height: where pictures are hidden, only a strip with the ball's
+  name is left. Checked in Chrome (760 and 375 px, hidden pictures) and in Word (Outlook's engine).
 - Queue = the table: a row with `email` and without `mailed_at` waits. The API looks after every registration, after a
   change in /admin and at its start; one mail at a time, the oldest first; after a problem again in 1, 2, 4 … 60 min
   (log: `guest mail not sent: …`). A refused address (4xx) does not hold the others up. A restart loses nothing; a guest may
@@ -1415,7 +1434,10 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   (confirmed by the user, adding it works in Safari). Hence the hint (section „Before the ball"). What the bursar saw
   is not known. The bursar also wants the guests to come from about 18:15 (not final, see „Open questions").
   Then the user got two test mails of the guests' confirmation, the second one with a page between the mail and the
-  calendar, which the user did not like: the calendar link leads to the file again (section „Before the ball").
+  calendar, which the user did not like: the calendar link leads to the file again (section „Before the ball"). A third
+  one carried the ball as an attachment: Outlook opened it in its own calendar. So the mail has one way for each: Google's
+  link, the .ics link for an iPhone, the attachment for Outlook. npm test 144/144; api-smoke on the Node 18.20.6 bundle 189
+  with the mails, 175 without; the letter in Chrome (760 and 375 px) and in Word.
 
 ## Open questions / next
 

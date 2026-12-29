@@ -49,13 +49,16 @@ const mails = [];
 const refusing = new Set();
 const { EMAILER_URL, NOTIFY_ERRORS_TO, NOTIFY_ATTENDEES_TO } = process.env;
 if (EMAILER_URL) {
-  createServer((req, res) => {
-    let text = '';
-    req.setEncoding('utf8').on('data', chunk => { text += chunk; }).on('end', () => {
-      const mail = JSON.parse(text);
-      if (refusing.has(mail.to)) res.statusCode = 503; else mails.push(mail);
-      res.end();
-    });
+  createServer(async (req, res) => {
+    const sent = new Response(await new Response(req).arrayBuffer(), { headers: { 'content-type': req.headers['content-type'] } });
+    let mail;
+    if (req.url === '/api/Email/create-including-attachment') {
+      const { File: file, ...fields } = Object.fromEntries(await sent.formData());
+      mail = Object.fromEntries(Object.entries(fields).map(([name, value]) => [name[0].toLowerCase() + name.slice(1), value]));
+      mail.file = { name: file.name, type: file.type, content: await file.text() };
+    } else mail = await sent.json();
+    if (refusing.has(mail.to)) res.statusCode = 503; else mails.push(mail);
+    res.end();
   }).listen(Number(new URL(EMAILER_URL).port), '127.0.0.1');
 }
 /** The first value of `find` that is something, waited for at most `seconds`. */
@@ -296,7 +299,7 @@ const attendees = await call('GET', '/admin/attendees');
 check('admin attendance list', attendees.status === 200 && attendees.json.attendees.some(a => a.id === attendee.json.id && a.affiliation === 'FEI TUKE' && a.companion === 'Skúšobný Doprovod') && attendees.json.attendees.some(a => a.id === alone.json.id && a.companion === null), `${attendees.json.attendees?.length} confirmed`);
 if (EMAILER_URL && venueKey === 'ples') {
   const mail = await mailAbout('nová registrácia', 5);
-  check('mail about a confirmed attendance', mail?.to === NOTIFY_ATTENDEES_TO && mail.subject === 'Ples TUKE 2027: nová registrácia (2 osoby)', `${mail?.subject} -> ${mail?.to}`);
+  check('mail about a confirmed attendance', mail?.to === NOTIFY_ATTENDEES_TO && mail.subject === 'Ples TUKE 2027: nová registrácia (2 osoby)' && !mail.file, `${mail?.subject} -> ${mail?.to}`);
   check('… with the names, only in the text', mail?.body.includes('Skúšobný Hosť Ľščťžý s doprovodom (Skúšobný Doprovod)') && !mail.subject.includes('Hosť'), mail?.body.replace(/<[^>]+>/g, ' '));
 }
 const listed = async id => (await call('GET', '/admin/attendees')).json.attendees.find(a => a.id === id);
@@ -311,6 +314,8 @@ if (guestMails) {
   const [mail] = await soon(() => mailsTo('Guest@example.com').length && mailsTo('Guest@example.com'), 5) || [];
   check('mail to the guest', mail?.subject === 'Ples TUKE 2027: potvrdenie účasti' && !('replyTo' in mail), `${mail?.subject} -> ${mail?.to}`);
   check('… with the names, only in the text', mail?.body.includes('Skúšobný Hosť Ľščťžý s doprovodom (Skúšobný Doprovod)'), mail?.body.replace(/<[^>]+>/g, ' '));
+  const calendar = readFileSync(new URL('../apps/web/public/ples-tuke-2027.ics', import.meta.url), 'utf8');
+  check('… with the ball for a calendar, the same file as on the web', mail?.file?.name === 'Ples TUKE 2027.ics' && mail.originalFileName === mail.file.name && mail.file.type === 'text/calendar' && mail.file.content === calendar, `${mail?.file?.name} ${mail?.file?.type} ${mail?.file?.content.match(/DTSTART:.*/)?.[0]}`);
   check('… recorded', Boolean(await soon(async () => (await listed(attendee.json.id)).mailedAt, 5)));
 }
 const attendeesVisitor = await anonymous(() => call('GET', '/admin/attendees'));

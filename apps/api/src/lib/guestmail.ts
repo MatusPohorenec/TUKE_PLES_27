@@ -7,9 +7,9 @@
  * On with EMAILER_URL and EMAILER_ACCOUNT. NOTIFY_GUESTS_REPLY_TO: who reads the guests' answers; without it the mail
  * says that nobody does.
  */
-import { BALL_FILE, BALL_INFO, GOOGLE_LINK, LIMITS, VENUES, type VenueKey } from '@ples/shared';
+import { BALL_FILE, BALL_ICS, BALL_INFO, GOOGLE_LINK, LIMITS, VENUES, type VenueKey } from '@ples/shared';
 import { getDb, isDatabaseConfigured, sql, type Db } from '@ples/db';
-import { NotTaken, emailerConfig, reasonOf, sendMail, type Mail } from './emailer.ts';
+import { NotTaken, emailerConfig, reasonOf, sendMail, type Mail, type MailFile } from './emailer.ts';
 import { esc, pictureRow, sheet, webOf, withCompanion } from './notify.ts';
 
 /** A confirmed attendance whose mail is still to come. */
@@ -26,6 +26,21 @@ const LINK = 'color:#1d3fbf';
 const link = (href: string, label: string) => `<a href="${esc(href)}" style="${LINK}">${label}</a>`;
 const fact = (label: string, value: string) => `<tr><td valign="top" style="padding:5px 18px 5px 0;color:#5a6580;white-space:nowrap">${label}</td>`
   + `<td valign="top" style="padding:5px 0">${value}</td></tr>`;
+/**
+ * The letter under the ball's visual (approved by the bursar, made from tools/mail/potvrdenie.html). The picture has no
+ * height, so that only a strip is left of it where a mail program hides pictures. Outlook on a computer (mso) hides them
+ * until the reader asks for them, keeps a frame as high as the picture meanwhile and stretches one without a height: there
+ * the letter comes first. It also cuts pictures over 1728 px, hence the size of the file.
+ */
+const withVisual = (letter: string, web: string) => {
+  const visual = (size: string) => pictureRow(web, 'potvrdenie.jpg', size);
+  return `<!--[if !mso]><!-->${visual('width="600"')}<!--<![endif]-->${letter}<!--[if mso]>${visual('width="600" height="932"')}<![endif]-->`;
+};
+/**
+ * For Outlook, whose app on an iPhone opens it in its own calendar. The same file as a link goes from there to the
+ * iPhone's calendar as a subscription, so the link is the iPhone's way (the user, who tried both, 2026-12-29).
+ */
+const CALENDAR: MailFile = { name: `${VENUES.ples.name}.ics`, type: 'text/calendar', content: BALL_ICS };
 /** On every cell with text: Outlook does not pass the font of the page on into a table. */
 const FONT = 'font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#1b2340';
 
@@ -45,18 +60,19 @@ export function guestMail({ email, name, companion }: Guest, web?: string, reply
     fact('Dress code', `${BALL_INFO.dressCode} (${BALL_INFO.dressCodeHint})`),
     '</table>',
     `<p style="margin:0 0 14px">Pridať do kalendára: ${[
-      link(GOOGLE_LINK, 'Google'), ...(web ? [link(web + BALL_FILE, 'Apple, Outlook a iné')] : []),
-    ].join(' &nbsp;·&nbsp; ')}</p>`,
+      link(GOOGLE_LINK, 'Android'), ...(web ? [link(web + BALL_FILE, 'iOS')] : []),
+    ].join(' &nbsp;·&nbsp; ')}<br>V&nbsp;Outlooku otvorte prílohu ${CALENDAR.name}.</p>`,
     replyTo ? '<p style="margin:0 0 14px">Ak by ste nemohli prísť alebo potrebujete niečo zmeniť, odpovedzte na tento e-mail.</p>' : '',
     '<p style="margin:0 0 14px">Tešíme sa na Vás.</p>',
     `<p style="margin:0 0 22px">Organizátori plesu TUKE 2027<br>Technická univerzita v Košiciach</p>`,
     `<p style="margin:0;font-size:12px;color:#5a6580">E-mail prišiel na adresu zadanú pri registrácii na ples. Ak ste sa neregistrovali, správu ignorujte.${
       replyTo ? '' : ' Posiela sa automaticky, prosíme, neodpovedajte naň.'}</p>`,
   ].join('');
+  const row = `<tr><td style="padding:22px 6px;${FONT}">${letter}</td></tr>`;
   return {
-    to: email, replyTo,
+    to: email, replyTo, file: CALENDAR,
     subject: `${VENUES.ples.name}: potvrdenie účasti`,
-    html: sheet(`${web ? pictureRow(web) : ''}<tr><td style="padding:22px 6px;${FONT}">${letter}</td></tr>`),
+    html: sheet(web ? withVisual(row, web) : row),
   };
 }
 
