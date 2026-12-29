@@ -423,6 +423,10 @@ the phone (since 2026-12-09 evening „Začať deň plesu", section „The ball 
   text filled in). On the user's iPhone the file works in Safari (2026-12-29). An iPhone that already has the ball
   shows the same view with „Delete Event" and no „Add to Calendar", which reads as a page that does not work: after the
   tap an iPhone or iPad says „Ponúka iPhone len vymazanie udalosti? Ples už v kalendári máš." (`savedHint`, tested).
+  A mail never links to the file: an iPhone hands an address ending in .ics straight from an app (seen in Outlook, the
+  user's test mail of 2026-12-29) to its Calendar, which offers „Add Subscription Calendar" instead of the ball. Hence
+  `/onboarding/?kalendar` (`BALL_PAGE`): only the ball's basics with that button, no form, on any device, also while the
+  API is down; from the day of the ball it leads to /zapoj-sa like /onboarding.
   Not tried on a real Android phone yet.
   With it (review findings): the greeting skips titles („Ing. Ján Novák, PhD." → „Ďakujeme, Ján!"), remembered names
   get a non-breaking space after one-letter words („s doprovodom") and no second full stop after „PhD.", and the form
@@ -490,10 +494,10 @@ registrations), the emailer's address and the account code are not in this repo;
 nothing official by e-mail, and „nie vsetci su z tuke pozyvame aj rektorov z Bratislavy"; the app is live, guests may
 register at any moment. So nothing about the mail may stop or slow a registration.
 - On whenever EMAILER_URL and EMAILER_ACCOUNT are set. One mail per guest from the same sender account: the ball's visual,
-  „Potvrdzujeme účasť: …" with the companion, date, arrival, place + map, dress code, both ways into a calendar, signed by
-  the organisers, formal („Vás") because rectors get it. NOTIFY_GUESTS_REPLY_TO set → the mail asks for an answer when
-  something changes and the answers go there; unset → it says that it is automatic. The emailer knows no sender name and
-  sends HTML only.
+  „Potvrdzujeme účasť: …" with the companion, date, arrival, place + map, dress code, both ways into a calendar (Google's
+  link and the page `/onboarding/?kalendar`, never the .ics itself: section „Before the ball"), signed by the organisers,
+  formal („Vás") because rectors get it. NOTIFY_GUESTS_REPLY_TO set → the mail asks for an answer when something changes
+  and the answers go there; unset → it says that it is automatic. The emailer knows no sender name and sends HTML only.
 - The visual (approved by the bursar, 2026-12-29): apps/web/public/mail/potvrdenie.jpg, 1080×1678, made from
   tools/mail/potvrdenie.html (its comment says how). It carries the date, the arrival, the place and the dress code: redo
   it whenever BALL_INFO changes. Outlook on a computer hides pictures until asked and keeps a frame as high as the
@@ -1418,13 +1422,17 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   correctly; on the user's iPhone the view showed only „Delete Event", because the ball was already in that calendar
   (confirmed by the user, adding it works in Safari). Hence the hint (section „Before the ball"). What the bursar saw
   is not known. The bursar also wants the guests to come from about 18:15 (not final, see „Open questions").
+  Then the user got a test mail of the guests' confirmation; from Outlook on the iPhone its calendar link offered a
+  subscription, so the mail now links to a page with the button (section „Before the ball").
 
 ## Open questions / next
 
 - Arrival (the bursar, 2026-12-29): guests probably from 18:15 instead of 18:30, still to be agreed with the organisers.
-  Once it is final: `BALL_INFO` (arrival, starts), the .ics (new DTSTAMP, SEQUENCE 2) and the start time in
-  calendar.test.ts, then deploy. The page, the calendar and the guests' mail then say the same; guests who have already
-  added the ball keep 18:30 in their calendar.
+  Everything for it is ready on the branch `mail-vizual`: the time on the page, in the .ics (SEQUENCE 2) and in the
+  guests' mail, and the approved visual in that mail (its picture says 18:15 too). Once the time is final: merge the
+  branch, then deploy; another time needs a new picture (tools/mail/potvrdenie.html there). Guests who have already added
+  the ball keep 18:30 in their calendar. A test mail built from the branch went to the user on 2026-12-29 through TUKE's
+  emailer, its picture from the branch on GitHub.
 - The guests' confirmation (section „Notification mails"): built, **not on production yet**. With the user's OK: migration
   0007 on the ball's TUKE database, then deploy:tuke. Then /health must say `guests: true`, and the first real mail to a
   mailbox outside TUKE shows whether it arrives (inbox or spam). The ~30 who registered before have no address: „Doplniť

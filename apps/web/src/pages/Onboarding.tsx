@@ -5,14 +5,14 @@
  * (guestmail.ts). One phone may confirm a few people; the names confirmed here are remembered in this browser. A
  * confirmed guest gets the basics of the ball (BALL_INFO: date, arrival, place, dress
  * code) and may add it to a calendar (calendar.ts), right after confirming and on every later visit from this browser;
- * the form then opens on request.
+ * the form then opens on request. The calendar link in the guest's mail opens only those basics (BallPage), on any device.
  */
 import { useEffect, useState, type FormEvent } from 'react';
 import { BALL_INFO, EMAIL_PATTERN, FACULTIES, LIMITS } from '@ples/shared/constants';
 import type { EventInfo } from '@ples/shared';
 import { Starfield } from '../components/Starfield.tsx';
 import { ApiError, api } from '../lib/api.ts';
-import { calendarLinks, savedHint } from '../lib/calendar.ts';
+import { calendarLinks, fromMail, savedHint } from '../lib/calendar.ts';
 import { store } from '../lib/device.ts';
 import { useEventVersion } from '../lib/gate.ts';
 import { useVenue } from '../lib/router.tsx';
@@ -63,7 +63,29 @@ function BallInfo() {
   );
 }
 
+/** The link in the guest's mail (BALL_PAGE): fixed texts, so it needs neither the API nor what this browser remembers. */
+function BallPage() {
+  const venue = useVenue();
+  return (
+    <>
+    <div className="stage-light" />
+    <Starfield count={300} />
+    <main className="join onboarding">
+      <header className="join-head">
+        <span className="join-brand">{venue.brand}</span>
+        <h1>Pridaj si ples do kalendára</h1>
+      </header>
+      <section className="join-card"><BallInfo /></section>
+    </main>
+    </>
+  );
+}
+
 export default function Onboarding() {
+  return useVenue().onboarding && fromMail(location.search) ? <BallPage /> : <Confirmation />;
+}
+
+function Confirmation() {
   const venue = useVenue();
   const [event, setEvent] = useState<EventInfo | null>(null);
   const [eventError, setEventError] = useState('');

@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { BALL_INFO } from '@ples/shared/constants';
-import { BALL_ENTRY, BALL_FILE } from '@ples/shared/calendar';
-import { calendarLinks, savedHint } from './calendar.ts';
+import { BALL_ENTRY, BALL_FILE, BALL_PAGE } from '@ples/shared/calendar';
+import { calendarLinks, fromMail, savedHint } from './calendar.ts';
 
 const file = readFileSync(new URL(`../../public${BALL_FILE}`, import.meta.url));
 const lines = file.toString('utf8').split('\r\n');
@@ -74,6 +74,13 @@ test('calendarLinks: Google gets the same entry, spaces as %20 (its iPhone app s
     action: 'TEMPLATE', text: BALL_ENTRY.title, dates: `${BALL_ENTRY.start}/${BALL_ENTRY.end}`, ctz: 'Europe/Bratislava',
     location: BALL_ENTRY.place, details: BALL_ENTRY.text,
   });
+});
+
+test('fromMail: the link in the guest\'s mail opens the ball with its calendar, the invitation the form', () => {
+  const { pathname, search } = new URL(BALL_PAGE, 'https://ples.example.com');
+  assert.equal(pathname, '/onboarding/'); // the only page open before the ball
+  assert.equal(fromMail(search), true);
+  for (const other of ['', '?k=CODE', '?nahlad=1']) assert.equal(fromMail(other), false, other);
 });
 
 test('savedHint: an iPhone or iPad that already has the ball offers only to delete it, the page says why', () => {
