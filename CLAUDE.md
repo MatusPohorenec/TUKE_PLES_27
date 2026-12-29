@@ -1446,7 +1446,8 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   Then one calendar button on phones (the user: recognise the device; the page always had, the small link to the other
   way went), and with the user's OK everything to production: migration 0007 and eb4b686 (section „Open questions"). At
   the user's request their test registration of 22 December was deleted there and made anew through the production form,
-  to try the whole flow.
+  to try the whole flow. Then the same for the bursar (id 38), whose phone was to forget its confirmation too: ebe22d9,
+  a browser forgets what the organisers have deleted (section „Before the ball").
 
 ## Open questions / next
 
@@ -1534,7 +1535,17 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   clips each once, the last sentence ended at 350.27 s; the QR and the guests' counter fade in at 353.9–354.7 s with
   the guests' finale; the fade ramp at 361.76 s (as in v3). (The first take stopped at +305 s: the recorder sent its
   whole growing camera log in one message once a minute and the connection closed; the wall ran smoothly.)
-- Production: web + API eb4b686 since 2026-12-29 13:09 UTC (migration 0007, then deploy:tuke, 7 s): the e-mail address in
+- Production: web + API ebe22d9 since 2026-12-29 13:27 UTC (deploy:tuke; no migration): a browser forgets a confirmation
+  the organisers have deleted (GET …/attendees/mine). Before the upload npm test 145/145, the page against the local API
+  in headless Chrome (register, delete in /admin, open again: the empty form; no answer from the API: the card stays), and
+  api-smoke on the exact deploy/api (Node 18.20.6) 194 with the mails, without them 176 and 4 skipped (a light left in the
+  local database; they passed in the other run). /health answered 200 throughout (21×, the slowest in 1.2 s). Verified
+  after it: health ebe22d9 with both databases up and all three kinds of mail on; all 87 files of the web byte-identical
+  to the build; the preflight of the new GET 204, an unknown browser `deleted: false`, no x-device-id 400; /gate with
+  CORS; /admin/me 401; a browser with a confirmation nobody deleted keeps its card (headless and the user's Chrome).
+  Then the bursar's registration (id 38, two persons) was deleted at the user's request, its audit row with the device,
+  so their phone gets the empty form; 34 registrations = 67 persons until they register again.
+- Before: web + API eb4b686 since 2026-12-29 13:09 UTC (migration 0007, then deploy:tuke, 7 s): the e-mail address in
   the form, the confirmation to every guest with the visual and the ball for their calendar, arrival from 18:15, one
   calendar button on phones with the hint on an iPhone. Before the upload npm test 145/145 and api-smoke on the exact
   deploy/api (Node 18.20.6) 189 with the mails, 175 without. Asked four times a second meanwhile, /health answered 200
