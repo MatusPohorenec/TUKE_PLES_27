@@ -1,5 +1,5 @@
 import type {
-  AdminArchivePhoto, AdminAttendee, AdminFeedback, AdminPhoto, AdminPin, ArchiveList, ArchiveMeta, ArchivePatch, AttendeeInput, AttendeeResponse, EventInfo, EventPatch, FeedbackInput, GateResponse,
+  AdminArchivePhoto, AdminAttendee, AdminFeedback, AdminPhoto, AdminPin, ArchiveList, ArchiveMeta, ArchivePatch, AttendeeInput, AttendanceResponse, AttendeeResponse, EventInfo, EventPatch, FeedbackInput, GateResponse,
   GazetteerHit, GlobeResponse, LiveResponse, PhotoStatus, PhotoUpload, PhotoUploadResponse, PinSubmit, PlaceDetail, SubmitResponse,
   SummaryResponse, WallPhoto,
 } from '@ples/shared';
@@ -87,6 +87,8 @@ export const api = {
   // asked every 10 s by every open page: always from the server
   gate: () => request<GateResponse>('/gate', { cache: 'no-store' }),
   attend: (slug: string, body: AttendeeInput) => request<AttendeeResponse>(`/events/${slug}/attendees`, { method: 'POST', json: body }),
+  /** Have the organisers deleted what this browser confirmed? The only read that says which browser asks. */
+  attendance: (slug: string) => request<AttendanceResponse>(`/events/${slug}/attendees/mine`, { cache: 'no-store', headers: { 'x-device-id': deviceId() } }),
   // revalidated at every load (ETag, so an unchanged dataset costs a 304): the server's stale-while-revalidate would
   // otherwise let the browser show the old dataset for one more load after a new one is seeded (the wall loads once)
   globe: () => request<GlobeResponse>('/globe', { cache: 'no-cache' }),

@@ -405,7 +405,11 @@ the phone (since 2026-12-09 evening „Začať deň plesu", section „The ball 
   faculties „FEI TUKE", partner, guest) + optional companion (the user, 2026-10-27: „nech vedia pridať aj doprovod"; pill „Prídem s
   doprovodom" reveals „Meno a priezvisko doprovodu", one companion per confirmation), button „Záväzne potvrdiť účasť",
   privacy line, thank-you card („… aj s doprovodom (…) je potvrdená. Uvidíme sa pod hviezdami."), „Potvrdiť účasť ďalšej
-  osoby"; names confirmed from the browser are remembered (localStorage). From the start of the ball (gate open: live
+  osoby"; names confirmed from the browser are remembered (localStorage) until the organisers delete them: the page
+  asks (GET `/api/events/:slug/attendees/mine` → `{ deleted }`) and then shows the empty form again (the user, 2026-12-29).
+  Only a deletion on record counts (the admin's delete writes the device's HMAC into its audit row), never a device the
+  database does not know: a lost SESSION_SECRET changes every HMAC, and no guest may lose a valid confirmation by it.
+  From the start of the ball (gate open: live
   or closed) the web sends /onboarding to /zapoj-sa (next section); until 2026-12-09 it showed the form and a link.
   Ball info after confirming (the organisers via the user, 2026-12-01: confirm first, then the basics; spec and plan in
   docs/superpowers): `BALL_INFO` in constants.ts = Kedy „sobota 23. januára 2027", Príchod „od 18:15" (since 2026-12-29, before „medzi 18:30 a 18:45"), Kde
@@ -444,7 +448,7 @@ the phone (since 2026-12-09 evening „Začať deň plesu", section „The ball 
   0007; device/IP as HMACs). Admin: GET/DELETE `/api/admin/attendees`, PATCH `/api/admin/attendees/:id` (the address),
   card „Potvrdená účasť (N osôb: X potvrdení, Y s doprovodom)" with the list (columns Doprovod, E-mail), „Stiahnuť CSV"
   (Meno;Príslušnosť;Doprovod;Osôb;Potvrdené;E-mail – semicolons, UTF-8 BOM, formula cells defused) and delete (audit
-  without the name or the address).
+  with the device's HMAC, without the name or the address).
 - Teaser (Teaser.tsx): breathing star, „Pst… ešte je zhasnuté.", the hint (remember every place you have been to, at the
   ball they become stars that accompany you through the night), button „Potvrdiť účasť na plese", „75 rokov TUKE · Do
   videnia pod hviezdami". The lobby's variant has no button. Unknown addresses (no route) get it too (`lost`): before the

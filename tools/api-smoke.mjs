@@ -291,6 +291,11 @@ check('attendance without an address (a page opened before the form asked for it
 const badAddress = await anonymous(() => call('POST', `${EV}/attendees`, { name: 'Skúšobný Hosť', affiliation: 'Hosť', email: 'guest@example.com, eva@example.com' }, { 'x-device-id': device }));
 check('attendance with two addresses in one 400', badAddress.status === 400, `HTTP ${badAddress.status}`);
 check('attendance without a companion', alone.status === 201 && alone.json.companion === null, `${alone.status} ${JSON.stringify(alone.json)}`);
+// a browser remembers its confirmation and asks whether the organisers deleted it since
+const forgotten = async id => anonymous(() => call('GET', `${EV}/attendees/mine`, undefined, id && { 'x-device-id': id }));
+const stands = await forgotten(device);
+check('a confirmation that stands is not reported as deleted', stands.status === 200 && stands.json.deleted === false, `${stands.status} ${JSON.stringify(stands.json)}`);
+check('… only by a page that says which browser it is 400', (await forgotten()).status === 400);
 const badAttendee = await anonymous(() => call('POST', `${EV}/attendees`, { name: 'X', affiliation: '' }, { 'x-device-id': device }));
 check('attendance without name and affiliation 400', badAttendee.status === 400, `HTTP ${badAttendee.status}`);
 const badCompanion = await anonymous(() => call('POST', `${EV}/attendees`, { name: 'Skúšobný Hosť', affiliation: 'Hosť', companion: 'X' }, { 'x-device-id': device }));
@@ -636,7 +641,10 @@ const del = await call('DELETE', `/admin/attendees/${attendee.json.id}`);
 check('admin delete attendance', del.status === 200);
 const delAlone = await call('DELETE', `/admin/attendees/${alone.json.id}`);
 check('admin delete the second attendance', delAlone.status === 200);
+check('a browser with one confirmation left keeps it', (await forgotten(device)).json.deleted === false);
 check('admin delete the third attendance', (await call('DELETE', `/admin/attendees/${waiting.json.id}`)).status === 200);
+check('a browser whose confirmations are all deleted learns so', (await forgotten(device)).json.deleted === true);
+check('a browser the database does not know keeps its confirmation', (await forgotten(crypto.randomUUID().replace(/-/g, ''))).json.deleted === false);
 const delAgain = await call('DELETE', `/admin/attendees/${attendee.json.id}`);
 check('admin delete attendance twice 404', delAgain.status === 404);
 if (venueKey === 'ples' && startNight === 'off') console.log(`note no step leads back to off: the ball stays ${nightOf(await nightTo('before'))}`);

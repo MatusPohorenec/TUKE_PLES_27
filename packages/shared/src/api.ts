@@ -245,3 +245,5 @@ export interface AdminAttendee {
 export interface GateResponse { state: GateState; admin: boolean; status: EventStatus | null; changed: string | null }
 /** `email`: where the confirmation goes; null when none does (no address, or the API sends no mails). */
 export interface AttendeeResponse { id: number; name: string; companion: string | null; email: string | null }
+/** GET …/attendees/mine: true once the organisers have deleted every confirmation of the browser that asks. */
+export interface AttendanceResponse { deleted: boolean }

@@ -195,9 +195,10 @@ export const adminRoutes = new Hono()
 
   .delete('/attendees/:id', async c => {
     const id = idParam(c.req.param('id'));
-    const row = await (await dbOf(c)).deleteFrom('attendees').where('id', '=', id).output('deleted.id').executeTakeFirst();
+    const row = await (await dbOf(c)).deleteFrom('attendees').where('id', '=', id).output('deleted.device_hash').executeTakeFirst();
     if (!row) fail(404, 'not_found', 'Záznam neexistuje.');
-    await audit(c, 'attendee_delete', String(id), null); // the name stays out of the audit log
+    // the name stays out of the audit log; by the device (an HMAC) the guest's browser learns that it may forget the confirmation
+    await audit(c, 'attendee_delete', String(id), { device: row!.device_hash });
     return c.json({ ok: true });
   })
 

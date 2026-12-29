@@ -7,14 +7,16 @@
  *   GET    /api/events/:slug/live?after=<id>    lights since a cursor, uncached (debugging, tools)
  *   GET    /api/events/:slug/summary            all lights aggregated per place (initial load, shared for 2 s)
  *   POST   /api/events/:slug/attendees          confirmation of attendance from /onboarding (only before the ball)
+ *   GET    /api/events/:slug/attendees/mine     have the organisers deleted what this browser confirmed?
  * Lights are accepted while the ball is live (from the day of the ball on); before it (status open) only from a logged-in
  * admin.
  * The guests' photos have routes of their own under the same path (photos.ts); the live feed carries the newest.
  */
 import { Hono } from 'hono';
 import {
-  AttendeeSchema, CEREMONY_SECONDS, LIMITS, PinSubmitSchema, VENUES, nightState, type AttendeeResponse, type EventInfo, type LivePin,
-  type LiveResponse, type LiveTotals, type NightState, type SubmitResponse, type SummaryPlace, type SummaryResponse, type VenueKey,
+  AttendeeSchema, CEREMONY_SECONDS, LIMITS, PinSubmitSchema, VENUES, nightState, type AttendanceResponse, type AttendeeResponse,
+  type EventInfo, type LivePin, type LiveResponse, type LiveTotals, type NightState, type SubmitResponse, type SummaryPlace,
+  type SummaryResponse, type VenueKey,
 } from '@ples/shared';
 import { getDb, isDatabaseConfigured, sql, type Db, type EventRow, type PinRow } from '@ples/db';
 import { guestMails, keepsEmails } from '../lib/guestmail.ts';
@@ -199,6 +201,21 @@ export const eventRoutes = new Hono()
     if (onboarding && email) guestMails.look();
     c.header('Cache-Control', CACHE.none);
     return c.json({ id: row.id, name: input.name, companion, email: onboarding && guestMails.on ? email : null } satisfies AttendeeResponse, 201);
+  })
+
+  // Asked by a browser that remembers its confirmation. Only a deletion on record counts, never a browser the database
+  // does not know: a new SESSION_SECRET changes the hash of every device, and nobody may lose a valid confirmation by it.
+  .get('/:slug/attendees/mine', async c => {
+    const venue = venueOf(c);
+    const ev = await loadEvent(venue, c.req.param('slug'));
+    const device = deviceHash(c);
+    const d = await db(venue);
+    const standing = await d.selectFrom('attendees').select('id').where('event_id', '=', ev.id).where('device_hash', '=', device)
+      .top(1).executeTakeFirst();
+    const deleted = !standing && await d.selectFrom('admin_audit').select('id').where('action', '=', 'attendee_delete')
+      .where(sql<string>`json_value(payload, '$.device')`, '=', device).top(1).executeTakeFirst();
+    c.header('Cache-Control', CACHE.none);
+    return c.json({ deleted: Boolean(deleted) } satisfies AttendanceResponse);
   })
 
   .delete('/:slug/submissions/:id', async c => {

@@ -87,6 +87,19 @@ export default function Onboarding() {
       : err.message));
   }, [venue.event, version]);
 
+  // the organisers may have deleted it since (a test, a mistake): then this browser forgets it and shows the empty form
+  useEffect(() => {
+    if (confirmed.length === 0) return;
+    let outdated = false; // confirmed again before the answer came
+    api.attendance(venue.event).then(({ deleted }) => {
+      if (!deleted || outdated) return;
+      store.set(`${KEY}-${venue.key}`, []);
+      setConfirmed([]);
+      setFormOpen(true);
+    }).catch(() => { /* no answer: the confirmation stays */ });
+    return () => { outdated = true; };
+  }, [venue, confirmed]);
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (name.trim().length < 2) { setError('Napíš svoje meno a priezvisko.'); return; }
