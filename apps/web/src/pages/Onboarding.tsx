@@ -35,7 +35,7 @@ const glue = (text: string) => text.replace(/(^|\s)([aikosuvz])\s+/gi, '$1$2 ')
 
 /** The basics of the ball, shown only once attendance is confirmed. */
 function BallInfo() {
-  const [calendar, otherCalendar] = calendarLinks(navigator.userAgent);
+  const [calendar, otherCalendar] = calendarLinks(navigator.userAgent, navigator.maxTouchPoints);
   const [opened, setOpened] = useState(false);
   const hint = opened && savedHint(navigator.userAgent, navigator.maxTouchPoints);
   return (
@@ -56,7 +56,7 @@ function BallInfo() {
       {/* in this tab: a new one would stay behind empty once the phone's calendar has taken over */}
       <div className="ball-calendar">
         <a className="button" href={calendar.href} onClick={() => setOpened(true)}>{calendar.label}</a>
-        <a href={otherCalendar.href}>{otherCalendar.label}</a>
+        {otherCalendar && <a href={otherCalendar.href}>{otherCalendar.label}</a>}
       </div>
       {hint && <p className="muted ball-calendar-hint">{hint}</p>}
     </section>

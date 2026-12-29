@@ -414,9 +414,10 @@ the phone (since 2026-12-09 evening „Začať deň plesu", section „The ball 
   „Potvrdiť účasť ďalšej osoby"; hidden when closed, kept when the event cannot be loaded (fixed texts). Not secret
   (public repo and bundle), web only; a change of the texts = a new web zip. No start time given (only the arrival).
   Into the calendar (the user, 2026-12-22: for iOS, Android and every phone): under the dress code the button „Pridať do
-  kalendára" and a link to the other way (calendar.ts, no library). Android: Google's link first (`render?action=
-  TEMPLATE`, opens the Google Calendar app), „Iný kalendár" = the file; everything else: the file first, „Google
-  Kalendár" beside it. The file is a static `/ples-tuke-2027.ics` on purpose: Safari offers to add it, and Chrome and
+  kalendára" (calendar.ts, no library): on Android Google's link (`render?action=TEMPLATE`, opens the Google Calendar
+  app), on an iPhone or iPad the file. Only one button there since 2026-12-29 (the user; before, with a small link to the
+  other way); a computer does not tell which calendar its owner uses, so it shows the file and „Google Kalendár" beside
+  it. The file is a static `/ples-tuke-2027.ics` on purpose: Safari offers to add it, and Chrome and
   Firefox on an iPhone (read in their sources) hand only an http(s) address of the type `text/calendar` to Safari's
   view, no blob: or data:, and no `download` attribute. Times are in UTC (`BALL_INFO.starts`/`ends`: 18:15 to 5:00
   the next morning, the end from the user, 2026-12-22). The file is `BALL_ICS` (packages/shared/src/calendar.ts, made from

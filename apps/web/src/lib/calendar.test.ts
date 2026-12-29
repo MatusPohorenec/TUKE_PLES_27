@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { BALL_INFO } from '@ples/shared/constants';
-import { BALL_ENTRY, BALL_FILE, BALL_ICS } from '@ples/shared/calendar';
+import { BALL_ENTRY, BALL_FILE, BALL_ICS, GOOGLE_LINK } from '@ples/shared/calendar';
 import { calendarLinks, savedHint } from './calendar.ts';
 
 const file = readFileSync(new URL(`../../public${BALL_FILE}`, import.meta.url));
@@ -59,22 +59,24 @@ const PHONES = {
 const CHROME_ON_IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/142.0.7444.77 Mobile/15E148 Safari/604.1';
 const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Safari/605.1.15';
 
-test('calendarLinks: Google first on Android, the file first everywhere else, the other one always at hand', () => {
-  for (const [device, userAgent] of Object.entries(PHONES)) {
-    const [first, second] = calendarLinks(userAgent);
-    const google = device === 'android' ? first : second;
-    assert.equal((device === 'android' ? second : first).href, BALL_FILE, device);
-    assert.match(google.href, /^https:\/\/calendar\.google\.com\/calendar\/render\?/, device);
-    assert.equal(first.label, 'Pridať do kalendára');
+test('calendarLinks: one button on a phone or tablet, to Google Calendar on Android, the file on an iPhone or iPad', () => {
+  assert.deepEqual(calendarLinks(PHONES.android, 5), [{ label: 'Pridať do kalendára', href: GOOGLE_LINK }]);
+  for (const userAgent of [PHONES.iphone, CHROME_ON_IPHONE, MAC]) { // iPadOS says it is a Mac, only its touch screen tells
+    assert.deepEqual(calendarLinks(userAgent, 5), [{ label: 'Pridať do kalendára', href: BALL_FILE }], userAgent);
   }
-  assert.equal(calendarLinks(PHONES.android)[1].label, 'Iný kalendár');
-  assert.equal(calendarLinks(PHONES.iphone)[1].label, 'Google Kalendár');
 });
 
-test('calendarLinks: Google gets the same entry, spaces as %20 (its iPhone app shows a + as a plus)', () => {
-  const { href } = calendarLinks(PHONES.android)[0];
-  assert.doesNotMatch(href, /\+/);
-  assert.deepEqual(Object.fromEntries(new URL(href).searchParams), {
+test('calendarLinks: a computer does not tell which calendar its owner uses, so Google is beside the file', () => {
+  for (const [userAgent, touchPoints] of [[PHONES.windows, 0], [PHONES.windows, 10], [MAC, 0]] as const) {
+    assert.deepEqual(calendarLinks(userAgent, touchPoints),
+      [{ label: 'Pridať do kalendára', href: BALL_FILE }, { label: 'Google Kalendár', href: GOOGLE_LINK }], userAgent);
+  }
+});
+
+test('GOOGLE_LINK: the same entry, spaces as %20 (Google\'s iPhone app shows a + as a plus)', () => {
+  assert.doesNotMatch(GOOGLE_LINK, /\+/);
+  assert.match(GOOGLE_LINK, /^https:\/\/calendar\.google\.com\/calendar\/render\?/);
+  assert.deepEqual(Object.fromEntries(new URL(GOOGLE_LINK).searchParams), {
     action: 'TEMPLATE', text: BALL_ENTRY.title, dates: `${BALL_ENTRY.start}/${BALL_ENTRY.end}`, ctz: 'Europe/Bratislava',
     location: BALL_ENTRY.place, details: BALL_ENTRY.text,
   });
