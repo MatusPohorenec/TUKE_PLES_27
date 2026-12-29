@@ -419,7 +419,10 @@ the phone (since 2026-12-09 evening „Začať deň plesu", section „The ball 
   compares them; CRLF, lines ≤ 75 bytes, `*.ics -text` in .gitattributes) with a new DTSTAMP and SEQUENCE + 1; an entry
   already added does not change by itself, only when the guest adds the file again (same UID). TUKE's IIS
   serves the file as `text/calendar` by itself. Google's link checked in Chrome on a computer (title, time, place and
-  text filled in); neither way tried on a real iPhone or Android phone yet.
+  text filled in). On the user's iPhone the file works in Safari (2026-12-29). An iPhone that already has the ball
+  shows the same view with „Delete Event" and no „Add to Calendar", which reads as a page that does not work: after the
+  tap an iPhone or iPad says „Ponúka iPhone len vymazanie udalosti? Ples už v kalendári máš." (`savedHint`, tested).
+  Not tried on a real Android phone yet.
   With it (review findings): the greeting skips titles („Ing. Ján Novák, PhD." → „Ďakujeme, Ján!"), remembered names
   get a non-breaking space after one-letter words („s doprovodom") and no second full stop after „PhD.", and the form
   no longer overflows 24 px at 375 px (the companion pill's hidden checkbox took the text inputs' width: 100%).
@@ -1404,9 +1407,17 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   the user gave the end of the ball, about 5 in the morning (04f167c, on production six minutes later).
   Then guests asked for something official: the e-mail address in the form and a confirmation to every guest (section
   „Notification mails", „The guests' confirmation"; migration 0007).
+- 2026-12-29 (Docker PC): the bursar wrote that the calendar does not work on their iPhone. Production served the file
+  correctly; on the user's iPhone the view showed only „Delete Event", because the ball was already in that calendar
+  (confirmed by the user, adding it works in Safari). Hence the hint (section „Before the ball"). What the bursar saw
+  is not known. The bursar also wants the guests to come from about 18:15 (not final, see „Open questions").
 
 ## Open questions / next
 
+- Arrival (the bursar, 2026-12-29): guests probably from 18:15 instead of 18:30, still to be agreed with the organisers.
+  Once it is final: `BALL_INFO` (arrival, starts), the .ics (new DTSTAMP, SEQUENCE 2) and the start time in
+  calendar.test.ts, then deploy. The page, the calendar and the guests' mail then say the same; guests who have already
+  added the ball keep 18:30 in their calendar.
 - The guests' confirmation (section „Notification mails"): built, **not on production yet**. With the user's OK: migration
   0007 on the ball's TUKE database, then deploy:tuke. Then /health must say `guests: true`, and the first real mail to a
   mailbox outside TUKE shows whether it arrives (inbox or spam). The ~30 who registered before have no address: „Doplniť

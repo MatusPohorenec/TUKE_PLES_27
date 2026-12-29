@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { BALL_INFO } from '@ples/shared/constants';
 import { BALL_ENTRY, BALL_FILE } from '@ples/shared/calendar';
-import { calendarLinks } from './calendar.ts';
+import { calendarLinks, savedHint } from './calendar.ts';
 
 const file = readFileSync(new URL(`../../public${BALL_FILE}`, import.meta.url));
 const lines = file.toString('utf8').split('\r\n');
@@ -52,6 +52,8 @@ const PHONES = {
   iphone: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1',
   windows: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36',
 };
+const CHROME_ON_IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/142.0.7444.77 Mobile/15E148 Safari/604.1';
+const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Safari/605.1.15';
 
 test('calendarLinks: Google first on Android, the file first everywhere else, the other one always at hand', () => {
   for (const [device, userAgent] of Object.entries(PHONES)) {
@@ -72,4 +74,17 @@ test('calendarLinks: Google gets the same entry, spaces as %20 (its iPhone app s
     action: 'TEMPLATE', text: BALL_ENTRY.title, dates: `${BALL_ENTRY.start}/${BALL_ENTRY.end}`, ctz: 'Europe/Bratislava',
     location: BALL_ENTRY.place, details: BALL_ENTRY.text,
   });
+});
+
+test('savedHint: an iPhone or iPad that already has the ball offers only to delete it, the page says why', () => {
+  const says = (device: string) => `Ponúka ${device} len vymazanie udalosti? Ples\u00a0už v\u00a0kalendári máš.`;
+  assert.equal(savedHint(PHONES.iphone, 5), says('iPhone'));
+  assert.equal(savedHint(CHROME_ON_IPHONE, 5), says('iPhone')); // the same view of the system
+  assert.equal(savedHint(MAC, 5), says('iPad')); // iPadOS says it is a Mac, only its touch screen tells
+});
+
+test('savedHint: nothing on devices without that view', () => {
+  assert.equal(savedHint(MAC, 0), null);
+  assert.equal(savedHint(PHONES.android, 5), null);
+  assert.equal(savedHint(PHONES.windows, 10), null); // a laptop with a touch screen
 });

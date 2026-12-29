@@ -14,4 +14,5 @@
 .ball-calendar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 8px; }
 .ball-calendar .button { text-decoration: none; }
 .ball-calendar a:not(.button) { padding: 8px 0; font-weight: 500; color: var(--silver); text-underline-offset: 3px; }
+.ball-calendar-hint { margin: 0; font-size: 14px; }
 .onboarding-done { margin: 0; padding: 10px 14px; border-radius: 12px; border: 1px solid rgba(255, 181, 46, 0.35); color: var(--warm); background: rgba(255, 181, 46, 0.07); }

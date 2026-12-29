@@ -5,6 +5,8 @@
  *   http(s) address of the type text/calendar, no blob: or data:.
  * - Google's link: the Google Calendar app of an Android phone, the web elsewhere (also where a file cannot be opened,
  *   e.g. in the browser inside another app).
+ * An iPhone knows the entry by its id (UID): one it has not got it offers to add, one it has only to delete, which looks
+ * as if the page did not work. Hence savedHint.
  * What the entry says: packages/shared/src/calendar.ts.
  */
 import { BALL_FILE, GOOGLE_LINK } from '@ples/shared/calendar';
@@ -15,4 +17,11 @@ export function calendarLinks(userAgent: string): [first: { label: string; href:
   return /Android/i.test(userAgent)
     ? [{ label, href: GOOGLE_LINK }, { label: 'Iný kalendár', href: BALL_FILE }]
     : [{ label, href: BALL_FILE }, { label: 'Google Kalendár', href: GOOGLE_LINK }];
+}
+
+/** For an iPhone or iPad once the file has been opened: what it means when there is no button to add the ball. */
+export function savedHint(userAgent: string, touchPoints: number): string | null {
+  // iPadOS says it is a Mac, and no Mac has a touch screen
+  const device = /iPhone/.test(userAgent) ? 'iPhone' : /iPad/.test(userAgent) || (/Macintosh/.test(userAgent) && touchPoints > 1) ? 'iPad' : null;
+  return device && `Ponúka ${device} len vymazanie udalosti? Ples\u00a0už v\u00a0kalendári máš.`;
 }
