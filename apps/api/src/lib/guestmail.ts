@@ -7,7 +7,7 @@
  * On with EMAILER_URL and EMAILER_ACCOUNT. NOTIFY_GUESTS_REPLY_TO: who reads the guests' answers; without it the mail
  * says that nobody does.
  */
-import { BALL_INFO, BALL_PAGE, GOOGLE_LINK, LIMITS, VENUES, type VenueKey } from '@ples/shared';
+import { BALL_FILE, BALL_INFO, GOOGLE_LINK, LIMITS, VENUES, type VenueKey } from '@ples/shared';
 import { getDb, isDatabaseConfigured, sql, type Db } from '@ples/db';
 import { NotTaken, emailerConfig, reasonOf, sendMail, type Mail } from './emailer.ts';
 import { esc, pictureRow, sheet, webOf, withCompanion } from './notify.ts';
@@ -55,7 +55,7 @@ export function guestMail({ email, name, companion }: Guest, web?: string, reply
     fact('Dress code', `${BALL_INFO.dressCode} (${BALL_INFO.dressCodeHint})`),
     '</table>',
     `<p style="margin:0 0 14px">Pridať do kalendára: ${[
-      link(GOOGLE_LINK, 'Google'), ...(web ? [link(web + BALL_PAGE, 'Apple, Outlook a iné')] : []),
+      link(GOOGLE_LINK, 'Google'), ...(web ? [link(web + BALL_FILE, 'Apple, Outlook a iné')] : []),
     ].join(' &nbsp;·&nbsp; ')}</p>`,
     replyTo ? '<p style="margin:0 0 14px">Ak by ste nemohli prísť alebo potrebujete niečo zmeniť, odpovedzte na tento e-mail.</p>' : '',
     '<p style="margin:0 0 14px">Tešíme sa na Vás.</p>',
