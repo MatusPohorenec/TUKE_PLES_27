@@ -1421,12 +1421,12 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
 
 - Arrival (the bursar, 2026-12-29): guests probably from 18:15 instead of 18:30, still to be agreed with the organisers.
   Everything for it is ready on the branch `mail-vizual`: the time on the page, in the .ics (SEQUENCE 2) and in the
-  guests' mail, and the approved visual in that mail (its picture says 18:15 too). Once the time is final: merge the
-  branch, then deploy; another time needs a new picture (tools/mail/potvrdenie.html there). Guests who have already added
-  the ball keep 18:30 in their calendar. Test mails built from the branch went to the user on 2026-12-29 through TUKE's
-  emailer, their picture from the branch on GitHub. Idea against the subscription, not tried yet: the ball as an .ics
-  attached to the mail (the emailer can send one file, an .ics as text/calendar); whether Outlook on an iPhone adds it
-  from there is reported both ways.
+  guests' mail, the approved visual in that mail (its picture says 18:15 too) and the ball attached to it for Outlook (the
+  user's decision, 2026-12-29). Once the time is final: merge the branch, then deploy; another time needs a new picture
+  (tools/mail/potvrdenie.html there). Until then the .ics on the web says 18:30, also to a test mail's link „iPhone" (the
+  user noticed, 2026-12-29); a subscription then follows, but guests who have added the ball itself keep 18:30 in their
+  calendar. Test mails built from the branch went to the user on 2026-12-29 through TUKE's emailer, their picture from
+  the branch on GitHub.
 - The guests' confirmation (section „Notification mails"): built, **not on production yet**. With the user's OK: migration
   0007 on the ball's TUKE database, then deploy:tuke. Then /health must say `guests: true`, and the first real mail to a
   mailbox outside TUKE shows whether it arrives (inbox or spam). The ~30 who registered before have no address: „Doplniť
