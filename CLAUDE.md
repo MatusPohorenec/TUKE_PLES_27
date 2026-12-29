@@ -500,10 +500,11 @@ register at any moment. So nothing about the mail may stop or slow a registratio
   by the organisers, formal („Vás") because rectors get it. NOTIFY_GUESTS_REPLY_TO set → the mail asks for an answer when
   something changes and the answers go there; unset → it says that it is automatic. The emailer knows no sender name and
   sends HTML only.
-- Into a calendar (the user, 2026-12-29, after trying all of them on an iPhone): the link „Google"; the link „iPhone" to
-  the .ics on the web (from an app a subscription, section „Before the ball"); for Outlook the same file as an attachment,
-  „Ples TUKE 2027.ics", which its app on an iPhone opens in its own calendar. A mail with a file goes to the emailer as a
-  form (`create-including-attachment`, one file per mail); the organisers' mails have none and stay JSON.
+- Into a calendar (the user, 2026-12-29, after trying all of them on an iPhone; the labels are the user's): „Android" =
+  Google Calendar's link; „iOS" = the .ics on the web (from an app a subscription, section „Before the ball"); for Outlook
+  the same file as an attachment, „Ples TUKE 2027.ics", which its app on an iPhone opens in its own calendar. A mail with
+  a file goes to the emailer as a form (`create-including-attachment`, one file per mail); the organisers' mails have none
+  and stay JSON.
 - The visual (approved by the bursar, 2026-12-29): apps/web/public/mail/potvrdenie.jpg, 1080×1678, made from
   tools/mail/potvrdenie.html (its comment says how). It carries the date, the arrival, the place and the dress code: redo
   it whenever BALL_INFO changes. Outlook on a computer hides pictures until asked and keeps a frame as high as the
@@ -1440,7 +1441,7 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   Everything for it is ready on the branch `mail-vizual`: the time on the page, in the .ics (SEQUENCE 2) and in the
   guests' mail, the approved visual in that mail (its picture says 18:15 too) and the ball attached to it for Outlook (the
   user's decision, 2026-12-29). Once the time is final: merge the branch, then deploy; another time needs a new picture
-  (tools/mail/potvrdenie.html there). Until then the .ics on the web says 18:30, also to a test mail's link „iPhone" (the
+  (tools/mail/potvrdenie.html there). Until then the .ics on the web says 18:30, also to the link in a test mail (the
   user noticed, 2026-12-29); a subscription then follows, but guests who have added the ball itself keep 18:30 in their
   calendar. Test mails built from the branch went to the user on 2026-12-29 through TUKE's emailer, their picture from
   the branch on GitHub.

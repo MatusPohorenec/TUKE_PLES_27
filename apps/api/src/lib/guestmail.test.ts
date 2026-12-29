@@ -28,10 +28,10 @@ test('guestMail: carries the basics of the ball that the page shows', () => {
   assert.ok(html.includes(`href="${BALL_INFO.mapUrl.replaceAll('&', '&amp;')}"`), 'the map');
 });
 
-test('guestMail: three ways into a calendar: Google\'s link, the file on the web for an iPhone, the file in the mail for Outlook', () => {
+test('guestMail: three ways into a calendar: Google\'s link for Android, the file on the web for iOS, the file in the mail for Outlook', () => {
   const { html, file } = guestMail(guest(), WEB);
-  assert.match(html, /<a href="https:\/\/calendar\.google\.com\/calendar\/render\?action=TEMPLATE&amp;[^"]*"[^>]*>Google<\/a>/);
-  assert.match(html, /<a href="https:\/\/ples\.example\.com\/ples-tuke-2027\.ics"[^>]*>iPhone<\/a>/);
+  assert.match(html, /<a href="https:\/\/calendar\.google\.com\/calendar\/render\?action=TEMPLATE&amp;[^"]*"[^>]*>Android<\/a>/);
+  assert.match(html, /<a href="https:\/\/ples\.example\.com\/ples-tuke-2027\.ics"[^>]*>iOS<\/a>/);
   assert.match(text(html), /V Outlooku otvorte prílohu Ples TUKE 2027\.ics\./);
   assert.deepEqual(file, { name: 'Ples TUKE 2027.ics', type: 'text/calendar', content: BALL_ICS });
   // the same evening in both that the mail itself carries (npm test compares the file on the web with BALL_ICS)
@@ -40,7 +40,7 @@ test('guestMail: three ways into a calendar: Google\'s link, the file on the web
   // the address of the web is not known: Google and the file in the mail work without it
   const bare = guestMail(guest());
   assert.match(bare.html, /href="https:\/\/calendar\.google\.com/);
-  assert.doesNotMatch(bare.html, /iPhone/);
+  assert.doesNotMatch(bare.html, /iOS|\.ics"/);
   assert.deepEqual(bare.file, file);
 });
 
