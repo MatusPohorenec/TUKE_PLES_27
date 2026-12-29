@@ -1453,8 +1453,8 @@ Opening = **timeline 1952 → 2027** (~30 s), `GlobeScene.setCooperation(places,
   day load their picture from the branch `mail-vizual` on GitHub (merged; deleting it empties them).
 - The guests' confirmation (section „Notification mails"): on production since 2026-12-29, /health says `guests: true`. The
   first real one belongs to the registration the user asked for (through the production form, to a tuke.sk address): 201,
-  taken by the emailer 0.4 s after the row, nothing about mails in the API's log. Still to see: whether one arrives in a
-  mailbox outside TUKE (inbox or spam). The 34 who registered before have no address: „Doplniť e-mail" in /admin sends
+  taken by the emailer 0.4 s after the row, nothing about mails in the API's log; it and the organisers' mail came to the
+  user's mailbox. Still to see: whether one arrives in a mailbox outside TUKE (inbox or spam). The 34 who registered before have no address: „Doplniť e-mail" in /admin sends
   theirs. Open: whose address goes into NOTIFY_GUESTS_REPLY_TO. The lobby's TUKE database gets 0007 from the native PC
   (this PC's .env.tuke has no MSSQL_VESTIBUL_*); it has no onboarding and runs without it.
 - Notification mails: on since 2026-12-22 08:16 UTC (the user added the four lines to App_Data\.env: the emailer's
